@@ -13,13 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectItem } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -203,22 +197,18 @@ function ProfileTab({
                 <div className="space-y-2">
                   <Label htmlFor="timezone">Timezone</Label>
                   <Select
+                    id="timezone"
                     value={profile.timezone}
-                    onValueChange={(v) =>
-                      setProfile((p) => ({ ...p, timezone: v }))
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, timezone: e.target.value }))
                     }
                     disabled={savingProfile}
                   >
-                    <SelectTrigger id="timezone">
-                      <SelectValue placeholder="Select timezone" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIMEZONES.map((tz) => (
-                        <SelectItem key={tz.value} value={tz.value}>
-                          {tz.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
+                    {TIMEZONES.map((tz) => (
+                      <SelectItem key={tz.value} value={tz.value}>
+                        {tz.label}
+                      </SelectItem>
+                    ))}
                   </Select>
                 </div>
 
@@ -226,22 +216,18 @@ function ProfileTab({
                 <div className="space-y-2">
                   <Label htmlFor="currency">Display Currency</Label>
                   <Select
+                    id="currency"
                     value={profile.currency}
-                    onValueChange={(v) =>
-                      setProfile((p) => ({ ...p, currency: v }))
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, currency: e.target.value }))
                     }
                     disabled={savingProfile}
                   >
-                    <SelectTrigger id="currency">
-                      <SelectValue placeholder="Select currency" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CURRENCIES.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>
-                          {c.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
+                    {CURRENCIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
                   </Select>
                 </div>
               </div>
@@ -402,7 +388,11 @@ function SandboxTab({
     const slippageBps = Number(form.slippageBps);
     const initialBalance = Number(form.initialBalance);
 
-    if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > 500) {
+    if (
+      !Number.isInteger(slippageBps) ||
+      slippageBps < 0 ||
+      slippageBps > 500
+    ) {
       toast.error("Slippage must be an integer between 0 and 500 bps");
       return;
     }
@@ -468,7 +458,11 @@ function SandboxTab({
   }
 
   const fmtUSD = (v: number) =>
-    v.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+    v.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+    });
 
   return (
     <div className="space-y-6">
@@ -521,9 +515,7 @@ function SandboxTab({
 
                 {/* Initial balance */}
                 <div className="space-y-2">
-                  <Label htmlFor="initial-balance">
-                    Initial Balance (USD)
-                  </Label>
+                  <Label htmlFor="initial-balance">Initial Balance (USD)</Label>
                   <Input
                     id="initial-balance"
                     type="number"
@@ -596,8 +588,8 @@ function SandboxTab({
             <div>
               <p className="text-sm font-medium">Reset Sandbox Account</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Permanently deletes all positions, orders, and transactions, then
-                restores cash to the configured initial balance.
+                Permanently deletes all positions, orders, and transactions,
+                then restores cash to the configured initial balance.
               </p>
             </div>
             <Button
@@ -634,7 +626,9 @@ function SandboxTab({
               to{" "}
               <strong>
                 {sandbox
-                  ? fmtUSD(Number(form.initialBalance) || sandbox.initialBalance)
+                  ? fmtUSD(
+                      Number(form.initialBalance) || sandbox.initialBalance,
+                    )
                   : "the initial balance"}
               </strong>
               .{" "}
