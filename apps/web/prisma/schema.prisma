@@ -1,0 +1,374 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────
+// USERS & AUTH
+// ─────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  passwordHash  String?           // null for OAuth-only users
+  timezone      String    @default("America/New_York")
+  currency      String    @default("USD")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  apiKeys       ApiKey[]
+  watchlists    Watchlist[]
+  priceAlerts   PriceAlert[]
+  authAccounts  AuthAccount[]
+  sessions      Session[]
+}
+
+// NextAuth OAuth accounts table
+model AuthAccount {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("auth_accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────────────────────
+// API KEYS (for MCP / programmatic access)
+// ─────────────────────────────────────────────────────
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  keyHash    String    @unique
+  keyPrefix  String
+  scopes     String[]  @default(["sandbox:read", "sandbox:write"])
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revoked    Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────
+// TRADING ACCOUNTS
+// ─────────────────────────────────────────────────────
+
+enum AccountMode {
+  SANDBOX
+  LIVE
+}
+
+model Account {
+  id             String      @id @default(cuid())
+  userId         String
+  mode           AccountMode
+  name           String
+  currency       String      @default("USD")
+  cashBalance    Decimal     @default(100000) @db.Decimal(18, 4)
+  initialBalance Decimal     @default(100000) @db.Decimal(18, 4)
+  snapTradeCxnId String?
+  externalAcctId String?
+  slippageBps    Int         @default(5)
+  active         Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  positions       Position[]
+  orders          Order[]
+  transactions    Transaction[]
+  equitySnapshots EquitySnapshot[]
+  snapTradeCxn    SnapTradeConnection? @relation(fields: [snapTradeCxnId], references: [id])
+
+  @@unique([userId, mode])
+}
+
+// ─────────────────────────────────────────────────────
+// SNAPTRADE (Live mode brokerage connections)
+// ─────────────────────────────────────────────────────
+
+model SnapTradeConnection {
+  id                  String    @id @default(cuid())
+  userId              String
+  snapTradeUserId     String
+  snapTradeUserSecret String
+  authorizationId     String    @unique
+  brokerage           String
+  brokerageName       String
+  status              String    @default("active")
+  connectionType      String    @default("trade")
+  lastSyncedAt        DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  accounts Account[]
+}
+
+// ─────────────────────────────────────────────────────
+// POSITIONS
+// ─────────────────────────────────────────────────────
+
+model Position {
+  id               String   @id @default(cuid())
+  accountId        String
+  symbol           String
+  exchange         String?
+  assetType        String   @default("equity")
+  quantity         Decimal  @db.Decimal(18, 8)
+  averageCost      Decimal  @db.Decimal(18, 4)
+  totalCost        Decimal  @db.Decimal(18, 4)
+  currentPrice     Decimal? @db.Decimal(18, 4)
+  marketValue      Decimal? @db.Decimal(18, 4)
+  unrealizedPnl    Decimal? @db.Decimal(18, 4)
+  unrealizedPnlPct Decimal? @db.Decimal(8, 4)
+  realizedPnl      Decimal  @default(0) @db.Decimal(18, 4)
+  updatedAt        DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, symbol])
+}
+
+// ─────────────────────────────────────────────────────
+// ORDERS
+// ─────────────────────────────────────────────────────
+
+enum OrderSide {
+  BUY
+  SELL
+  SELL_SHORT
+  BUY_TO_COVER
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP
+  STOP_LIMIT
+  TRAILING_STOP
+}
+
+enum TimeInForce {
+  DAY
+  GTC
+  IOC
+  FOK
+}
+
+enum OrderStatus {
+  PENDING_NEW
+  ACCEPTED
+  OPEN
+  PARTIALLY_FILLED
+  FILLED
+  DONE_FOR_DAY
+  CANCELED
+  EXPIRED
+  REPLACED
+  PENDING_CANCEL
+  PENDING_REPLACE
+  REJECTED
+  SUSPENDED
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  accountId       String
+  clientOrderId   String      @unique @default(cuid())
+  externalOrderId String?     @unique
+  symbol          String
+  assetType       String      @default("equity")
+  side            OrderSide
+  orderType       OrderType
+  timeInForce     TimeInForce
+  extendedHours   Boolean     @default(false)
+  qty             Decimal?    @db.Decimal(18, 8)
+  notional        Decimal?    @db.Decimal(18, 4)
+  filledQty       Decimal     @default(0) @db.Decimal(18, 8)
+  filledAvgPrice  Decimal?    @db.Decimal(18, 4)
+  limitPrice      Decimal?    @db.Decimal(18, 4)
+  stopPrice       Decimal?    @db.Decimal(18, 4)
+  trailPercent    Decimal?    @db.Decimal(8, 4)
+  trailPrice      Decimal?    @db.Decimal(18, 4)
+  status          OrderStatus @default(PENDING_NEW)
+  statusMessage   String?
+  submittedAt     DateTime    @default(now())
+  acceptedAt      DateTime?
+  filledAt        DateTime?
+  canceledAt      DateTime?
+  expiresAt       DateTime?
+  updatedAt       DateTime    @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  fills   Fill[]
+}
+
+model Fill {
+  id         String    @id @default(cuid())
+  orderId    String
+  symbol     String
+  side       OrderSide
+  qty        Decimal   @db.Decimal(18, 8)
+  price      Decimal   @db.Decimal(18, 4)
+  commission Decimal   @default(0) @db.Decimal(18, 4)
+  filledAt   DateTime  @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────
+// TRANSACTIONS (cash ledger)
+// ─────────────────────────────────────────────────────
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  BUY
+  SELL
+  DIVIDEND
+  INTEREST
+  FEE
+  ADJUSTMENT
+  SPLIT
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  accountId   String
+  orderId     String?
+  type        TransactionType
+  symbol      String?
+  qty         Decimal?        @db.Decimal(18, 8)
+  price       Decimal?        @db.Decimal(18, 4)
+  amount      Decimal         @db.Decimal(18, 4)
+  balance     Decimal         @db.Decimal(18, 4)
+  description String?
+  occurredAt  DateTime        @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────
+// PORTFOLIO EQUITY SNAPSHOTS
+// ─────────────────────────────────────────────────────
+
+model EquitySnapshot {
+  id          String   @id @default(cuid())
+  accountId   String
+  equity      Decimal  @db.Decimal(18, 4)
+  cash        Decimal  @db.Decimal(18, 4)
+  marketValue Decimal  @db.Decimal(18, 4)
+  snapshotAt  DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, snapshotAt])
+}
+
+// ─────────────────────────────────────────────────────
+// WATCHLISTS
+// ─────────────────────────────────────────────────────
+
+model Watchlist {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items WatchlistItem[]
+}
+
+model WatchlistItem {
+  id          String   @id @default(cuid())
+  watchlistId String
+  symbol      String
+  addedAt     DateTime @default(now())
+
+  watchlist Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+
+  @@unique([watchlistId, symbol])
+}
+
+// ─────────────────────────────────────────────────────
+// PRICE ALERTS
+// ─────────────────────────────────────────────────────
+
+enum AlertCondition {
+  ABOVE
+  BELOW
+  PERCENT_CHANGE_UP
+  PERCENT_CHANGE_DOWN
+}
+
+model PriceAlert {
+  id          String         @id @default(cuid())
+  userId      String
+  symbol      String
+  condition   AlertCondition
+  threshold   Decimal        @db.Decimal(18, 4)
+  note        String?
+  triggered   Boolean        @default(false)
+  triggeredAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────────────
+// MARKET DATA CACHE
+// ─────────────────────────────────────────────────────
+
+model QuoteCache {
+  symbol    String   @id
+  lastPrice Decimal  @db.Decimal(18, 4)
+  bidPrice  Decimal? @db.Decimal(18, 4)
+  askPrice  Decimal? @db.Decimal(18, 4)
+  volume    BigInt?
+  changeAmt Decimal? @db.Decimal(18, 4)
+  changePct Decimal? @db.Decimal(8, 4)
+  updatedAt DateTime @updatedAt
+}

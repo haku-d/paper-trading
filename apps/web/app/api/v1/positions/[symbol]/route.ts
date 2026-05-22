@@ -1,0 +1,98 @@
+// GET    /api/v1/positions/:symbol — get position for a symbol
+// DELETE /api/v1/positions/:symbol — close position at market
+
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+import { fillEngine } from "@/lib/trading/fill-engine";
+import { marketDataService } from "@/lib/market-data/market-data-service";
+import { Decimal } from "@prisma/client/runtime/library";
+
+type Params = { params: Promise<{ symbol: string }> };
+
+// ─── GET ─────────────────────────────────────────────
+
+export async function GET(_req: Request, { params }: Params) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { symbol } = await params;
+  const sym = symbol.toUpperCase();
+
+  const account = await prisma.account.findFirst({
+    where: { userId: session.user.id, mode: "SANDBOX", active: true },
+  });
+
+  if (!account) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  const position = await prisma.position.findUnique({
+    where: { accountId_symbol: { accountId: account.id, symbol: sym } },
+  });
+
+  if (!position) {
+    return NextResponse.json({ error: "Position not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ position });
+}
+
+// ─── DELETE (close position) ──────────────────────────
+
+export async function DELETE(_req: Request, { params }: Params) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { symbol } = await params;
+  const sym = symbol.toUpperCase();
+
+  const account = await prisma.account.findFirst({
+    where: { userId: session.user.id, mode: "SANDBOX", active: true },
+  });
+
+  if (!account) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  const position = await prisma.position.findUnique({
+    where: { accountId_symbol: { accountId: account.id, symbol: sym } },
+  });
+
+  if (!position) {
+    return NextResponse.json({ error: "Position not found" }, { status: 404 });
+  }
+
+  try {
+    // Get current price for market close
+    const quote = await marketDataService.getQuote(sym);
+    const fillPrice = new Decimal(quote.price).toDecimalPlaces(4);
+    const qty = new Decimal(position.quantity);
+
+    // Create a market SELL order and fill it immediately
+    const order = await prisma.order.create({
+      data: {
+        accountId: account.id,
+        symbol: sym,
+        side: "SELL",
+        orderType: "MARKET",
+        timeInForce: "DAY",
+        qty,
+        status: "ACCEPTED",
+        acceptedAt: new Date(),
+      },
+      include: { account: true },
+    });
+
+    await fillEngine.executeFill(order, fillPrice, qty);
+
+    return NextResponse.json({ message: `Position in ${sym} closed`, fillPrice });
+  } catch (err) {
+    console.error("[DELETE /api/v1/positions/:symbol]", err);
+    return NextResponse.json({ error: "Failed to close position" }, { status: 500 });
+  }
+}

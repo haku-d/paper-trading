@@ -1,0 +1,127 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  LayoutDashboard,
+  TrendingUp,
+  BookOpen,
+  BarChart2,
+  Bell,
+  Settings,
+  Key,
+  ChevronLeft,
+  Bot,
+} from "lucide-react";
+import { useState } from "react";
+
+const navItems = [
+  { label: "Dashboard", href: "/", icon: LayoutDashboard },
+  { label: "Portfolio", href: "/portfolio", icon: TrendingUp },
+  { label: "Orders", href: "/orders", icon: BookOpen },
+  { label: "Markets", href: "/markets", icon: BarChart2 },
+  { label: "Alerts", href: "/alerts", icon: Bell },
+];
+
+const bottomNavItems = [
+  { label: "MCP Setup", href: "/mcp", icon: Bot },
+  { label: "API Keys", href: "/settings/api-keys", icon: Key },
+  { label: "Settings", href: "/settings", icon: Settings },
+];
+
+function NavLink({
+  item,
+  isActive,
+  collapsed,
+}: {
+  item: (typeof navItems)[number];
+  isActive: boolean;
+  collapsed: boolean;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href={item.href}
+          className={cn(
+            "flex items-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+            isActive
+              ? "bg-sidebar-primary/10 text-sidebar-primary"
+              : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            collapsed && "justify-center px-2",
+          )}
+        >
+          <item.icon className="size-4 shrink-0" />
+          {!collapsed && <span>{item.label}</span>}
+        </Link>
+      </TooltipTrigger>
+      {collapsed && <TooltipContent side="right">{item.label}</TooltipContent>}
+    </Tooltip>
+  );
+}
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+
+  return (
+    <TooltipProvider delayDuration={0}>
+      <aside
+        className={cn(
+          "relative flex h-full flex-col border-r bg-sidebar transition-all duration-300",
+          collapsed ? "w-14" : "w-56",
+        )}
+      >
+        <ScrollArea className="flex-1 py-2">
+          <nav className="flex flex-col gap-1 px-2">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                isActive={
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href)
+                }
+                collapsed={collapsed}
+              />
+            ))}
+          </nav>
+        </ScrollArea>
+
+        <div className="flex flex-col gap-1 px-2 pb-4">
+          <Separator className="mb-2" />
+          {bottomNavItems.map((item) => (
+            <NavLink
+              key={item.href}
+              item={item}
+              isActive={
+                pathname === item.href || pathname.startsWith(item.href + "/")
+              }
+              collapsed={collapsed}
+            />
+          ))}
+        </div>
+
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className={cn(
+            "absolute -right-3 top-5 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-accent transition-transform z-10",
+            collapsed && "rotate-180",
+          )}
+        >
+          <ChevronLeft className="size-3" />
+        </button>
+      </aside>
+    </TooltipProvider>
+  );
+}

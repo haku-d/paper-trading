@@ -1,0 +1,202 @@
+// ─────────────────────────────────────────────────────
+// MarketDataService — caching layer over Yahoo Finance
+// QuoteCache TTL: 15 seconds
+// ─────────────────────────────────────────────────────
+
+import { prisma } from "@/lib/db";
+import {
+  getQuote as yahooGetQuote,
+  getQuotes as yahooGetQuotes,
+  getBars as yahooGetBars,
+  searchSymbols as yahooSearch,
+  getMarketClock as yahooGetMarketClock,
+  getNews as yahooGetNews,
+} from "./yahoo-finance";
+import type { Bar, BarMeta, MarketClock, MarketState, NewsItem, Quote, SearchResult } from "./types";
+import type { QuoteCache } from "@prisma/client";
+
+// 15-second cache TTL
+const CACHE_TTL_MS = 15_000;
+
+// ─────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────
+
+/**
+ * Build a Quote from cached price fields.
+ * Non-price fields (shortName, exchange, etc.) use the symbol or empty
+ * strings because the QuoteCache schema only stores price data.
+ * The caller is responsible for understanding that cache-sourced quotes
+ * have limited metadata but accurate price data.
+ */
+function buildQuoteFromCache(cached: QuoteCache): Quote {
+  return {
+    symbol: cached.symbol,
+    shortName: cached.symbol,
+    longName: cached.symbol,
+    price: Number(cached.lastPrice),
+    previousClose: 0,
+    change: cached.changeAmt != null ? Number(cached.changeAmt) : 0,
+    changePercent: cached.changePct != null ? Number(cached.changePct) : 0,
+    open: 0,
+    high: 0,
+    low: 0,
+    volume: cached.volume != null ? Number(cached.volume) : 0,
+    currency: "USD",
+    exchange: "",
+    exchangeName: "",
+    marketState: "REGULAR" as MarketState,
+    updatedAt: cached.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Upsert a Quote into the QuoteCache table.
+ * Only price-critical fields are stored per the schema.
+ */
+async function upsertCache(symbol: string, quote: Quote): Promise<void> {
+  try {
+    const volume =
+      quote.volume != null && isFinite(quote.volume)
+        ? BigInt(Math.round(quote.volume))
+        : null;
+
+    await prisma.quoteCache.upsert({
+      where: { symbol },
+      create: {
+        symbol,
+        lastPrice: quote.price,
+        changeAmt: quote.change,
+        changePct: quote.changePercent,
+        volume,
+        bidPrice: null,
+        askPrice: null,
+      },
+      update: {
+        lastPrice: quote.price,
+        changeAmt: quote.change,
+        changePct: quote.changePercent,
+        volume,
+        bidPrice: null,
+        askPrice: null,
+      },
+    });
+  } catch (err) {
+    // Cache write failures are non-fatal
+    console.warn(`[market-data-service] Failed to upsert cache for ${symbol}:`, err);
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// MarketDataService
+// ─────────────────────────────────────────────────────
+
+export class MarketDataService {
+  /**
+   * Get a single quote. Checks the QuoteCache first (15s TTL).
+   * On a cache miss, fetches from Yahoo Finance and updates the cache.
+   */
+  async getQuote(symbol: string): Promise<Quote> {
+    try {
+      const cached = await prisma.quoteCache.findUnique({ where: { symbol } });
+      if (cached && Date.now() - cached.updatedAt.getTime() < CACHE_TTL_MS) {
+        return buildQuoteFromCache(cached);
+      }
+    } catch (err) {
+      console.warn(`[market-data-service] Cache read failed for ${symbol}:`, err);
+    }
+
+    // Cache miss or stale — fetch from Yahoo
+    const quote = await yahooGetQuote(symbol);
+    await upsertCache(symbol, quote);
+    return quote;
+  }
+
+  /**
+   * Get multiple quotes with batch cache lookup.
+   * Fresh cache entries are served immediately; stale/missing ones are
+   * fetched from Yahoo Finance in batches of 20.
+   */
+  async getQuotes(symbols: string[]): Promise<Quote[]> {
+    if (symbols.length === 0) return [];
+
+    const now = Date.now();
+    const staleSymbols: string[] = [];
+    const cacheHits = new Map<string, Quote>();
+
+    // Batch cache lookup
+    try {
+      const cached = await prisma.quoteCache.findMany({
+        where: { symbol: { in: symbols } },
+      });
+
+      const cachedMap = new Map(cached.map((c) => [c.symbol, c]));
+
+      for (const symbol of symbols) {
+        const entry = cachedMap.get(symbol);
+        if (entry && now - entry.updatedAt.getTime() < CACHE_TTL_MS) {
+          cacheHits.set(symbol, buildQuoteFromCache(entry));
+        } else {
+          staleSymbols.push(symbol);
+        }
+      }
+    } catch (err) {
+      // On cache failure, treat all symbols as stale
+      console.warn("[market-data-service] Batch cache read failed:", err);
+      staleSymbols.push(...symbols);
+    }
+
+    // Fetch stale symbols from Yahoo Finance in batches of 20
+    const yahooResults = new Map<string, Quote>();
+    for (let i = 0; i < staleSymbols.length; i += 20) {
+      const batch = staleSymbols.slice(i, i + 20);
+      const quotes = await yahooGetQuotes(batch);
+      for (const quote of quotes) {
+        yahooResults.set(quote.symbol, quote);
+        // Fire-and-forget cache update
+        upsertCache(quote.symbol, quote).catch(() => {});
+      }
+    }
+
+    // Reconstruct in original symbol order
+    const result: Quote[] = [];
+    for (const symbol of symbols) {
+      const quote = cacheHits.get(symbol) ?? yahooResults.get(symbol);
+      if (quote) result.push(quote);
+    }
+
+    return result;
+  }
+
+  /**
+   * Get OHLCV bars for a symbol. No caching — historical data is fetched
+   * fresh from Yahoo Finance on every call.
+   */
+  async getBars(
+    symbol: string,
+    interval: string,
+    range: string
+  ): Promise<{ bars: Bar[]; meta: BarMeta }> {
+    return yahooGetBars(symbol, interval, range);
+  }
+
+  /**
+   * Search for symbols. No caching.
+   */
+  async searchSymbols(query: string): Promise<SearchResult[]> {
+    return yahooSearch(query);
+  }
+
+  /**
+   * Get the current market clock state. No caching.
+   */
+  async getMarketClock(): Promise<MarketClock> {
+    return yahooGetMarketClock();
+  }
+
+  async getNews(symbol: string, limit = 10): Promise<NewsItem[]> {
+    return yahooGetNews(symbol, limit);
+  }
+}
+
+export const marketDataService = new MarketDataService();
