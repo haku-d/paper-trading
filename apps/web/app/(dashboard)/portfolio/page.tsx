@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,10 +10,6 @@ import { cn } from "@/lib/utils";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { Decimal } from "@prisma/client/runtime/library";
-
-interface PageProps {
-  params: Promise<{ id?: string }>;
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -34,10 +31,19 @@ function fmtPct(val: number | null | undefined): string {
 
 // ─── Server fetch ─────────────────────────────────────────────────────────────
 
-async function getPortfolioData(userId: string) {
-  const account = await prisma.account.findFirst({
-    where: { userId, mode: "SANDBOX", active: true },
-  });
+async function getPortfolioData(userId: string, cookieAccountId?: string) {
+  let account = cookieAccountId
+    ? await prisma.account.findFirst({
+        where: { id: cookieAccountId, userId, active: true },
+      })
+    : null;
+
+  if (!account) {
+    account = await prisma.account.findFirst({
+      where: { userId, active: true },
+      orderBy: { createdAt: "asc" },
+    });
+  }
 
   if (!account) {
     return {
@@ -135,11 +141,14 @@ function StatCardSkeleton() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default async function PortfolioPage({ params }: PageProps) {
+export default async function PortfolioPage() {
   const session = await auth();
   const userId = session!.user.id;
 
-  const portfolio = await getPortfolioData(userId);
+  const cookieStore = await cookies();
+  const cookieAccountId = cookieStore.get("active-account-id")?.value;
+
+  const portfolio = await getPortfolioData(userId, cookieAccountId);
 
   const pnlUp = portfolio.unrealizedPnl >= 0;
   const dailyUp = portfolio.dailyPnl >= 0;
