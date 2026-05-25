@@ -13,8 +13,16 @@ import { type Quote } from "@/lib/market-data/types";
 import { cn } from "@/lib/utils";
 
 const MARKET_MOVERS_SYMBOLS = [
-  "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA",
-  "META", "NVDA", "JPM", "V", "WMT",
+  "AAPL",
+  "MSFT",
+  "GOOGL",
+  "AMZN",
+  "TSLA",
+  "META",
+  "NVDA",
+  "JPM",
+  "V",
+  "WMT",
 ];
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
@@ -40,7 +48,9 @@ function MoverRow({ quote }: { quote: Quote }) {
       className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-accent hover:text-accent-foreground transition-colors"
     >
       <div className="flex items-center gap-3 min-w-0">
-        <span className="font-semibold text-sm w-12 shrink-0">{quote.symbol}</span>
+        <span className="font-semibold text-sm w-12 shrink-0">
+          {quote.symbol}
+        </span>
         <span className="text-xs text-muted-foreground truncate hidden sm:block">
           {quote.shortName}
         </span>
@@ -52,7 +62,7 @@ function MoverRow({ quote }: { quote: Quote }) {
             "flex items-center gap-0.5 text-xs font-medium w-20 justify-end",
             isPositive
               ? "text-green-600 dark:text-green-400"
-              : "text-red-600 dark:text-red-400"
+              : "text-red-600 dark:text-red-400",
           )}
         >
           {isPositive ? (
@@ -72,13 +82,16 @@ function MarketMovers() {
   const { data, isLoading } = useSWR<{ quotes: Quote[] }>(
     `/api/v1/market/quotes?symbols=${symbolsParam}`,
     fetcher,
-    { refreshInterval: 30_000 }
+    { refreshInterval: 30_000 },
   );
 
   const quotes = data?.quotes ?? [];
   const sorted = [...quotes].sort((a, b) => b.changePercent - a.changePercent);
   const gainers = sorted.filter((q) => q.changePercent >= 0).slice(0, 5);
-  const losers = [...sorted].reverse().filter((q) => q.changePercent < 0).slice(0, 5);
+  const losers = [...sorted]
+    .reverse()
+    .filter((q) => q.changePercent < 0)
+    .slice(0, 5);
 
   if (isLoading) {
     return (
@@ -111,7 +124,9 @@ function MarketMovers() {
         </CardHeader>
         <CardContent className="px-3 py-0 pb-3">
           {gainers.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">No data</p>
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              No data
+            </p>
           ) : (
             gainers.map((q) => <MoverRow key={q.symbol} quote={q} />)
           )}
@@ -128,7 +143,9 @@ function MarketMovers() {
         </CardHeader>
         <CardContent className="px-3 py-0 pb-3">
           {losers.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">No data</p>
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              No data
+            </p>
           ) : (
             losers.map((q) => <MoverRow key={q.symbol} quote={q} />)
           )}
@@ -155,7 +172,7 @@ export default function MarketsPage() {
       {/* Main grid */}
       <div className="flex gap-6 flex-1 min-h-0">
         {/* Left: Watchlist manager */}
-        <div className="w-80 shrink-0">
+        <div className="w-90 shrink-0">
           <Card className="h-full flex flex-col py-0 overflow-hidden">
             <WatchlistManager />
           </Card>

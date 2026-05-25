@@ -1,0 +1,1000 @@
+/**
+ * Unit tests for SimulatedFillEngine (lib/trading/fill-engine.ts)
+ *
+ * Mocking strategy:
+ *  - `prisma`              → vi.mock("@/lib/db")
+ *  - `marketDataService`   → vi.mock("@/lib/market-data/market-data-service")
+ *  - prisma.$transaction   → executes its callback synchronously with a txMock object
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { Decimal } from "@prisma/client/runtime/library";
+import type { Account, Order, Position } from "@prisma/client";
+
+// ─── Mocks (must be declared before importing the module under test) ──────────
+
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    $transaction: vi.fn(),
+    order: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    fill: { create: vi.fn() },
+    position: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    account: { update: vi.fn() },
+    transaction: { create: vi.fn() },
+    equitySnapshot: { create: vi.fn() },
+  },
+}));
+
+vi.mock("@/lib/market-data/market-data-service", () => ({
+  marketDataService: {
+    getQuote: vi.fn(),
+    getQuotes: vi.fn(),
+  },
+}));
+
+// ─── Imports (after vi.mock) ──────────────────────────────────────────────────
+
+import { prisma } from "@/lib/db";
+import { marketDataService } from "@/lib/market-data/market-data-service";
+import { SimulatedFillEngine } from "@/lib/trading/fill-engine";
+
+// ─── Typed mock helpers ───────────────────────────────────────────────────────
+
+const prismaMock = prisma as unknown as {
+  $transaction: ReturnType<typeof vi.fn>;
+  order: Record<string, ReturnType<typeof vi.fn>>;
+  fill: Record<string, ReturnType<typeof vi.fn>>;
+  position: Record<string, ReturnType<typeof vi.fn>>;
+  account: Record<string, ReturnType<typeof vi.fn>>;
+  transaction: Record<string, ReturnType<typeof vi.fn>>;
+  equitySnapshot: Record<string, ReturnType<typeof vi.fn>>;
+};
+
+const mdsMock = marketDataService as {
+  getQuote: ReturnType<typeof vi.fn>;
+  getQuotes: ReturnType<typeof vi.fn>;
+};
+
+// ─── Fixture factories ────────────────────────────────────────────────────────
+
+function makeAccount(overrides: Partial<Account> = {}): Account {
+  return {
+    id: "acct-1",
+    userId: "user-1",
+    mode: "PAPER",
+    name: "Test Account",
+    currency: "USD",
+    cashBalance: new Decimal("10000"),
+    initialBalance: new Decimal("10000"),
+    slippageBps: 10,
+    active: true,
+    snapTradeCxnId: null,
+    externalAcctId: null,
+    createdAt: new Date("2024-01-01"),
+    updatedAt: new Date("2024-01-01"),
+    ...overrides,
+  };
+}
+
+function makeOrder(overrides: Partial<Order> = {}): Order {
+  return {
+    id: "order-1",
+    accountId: "acct-1",
+    clientOrderId: "client-1",
+    externalOrderId: null,
+    symbol: "AAPL",
+    assetType: "EQUITY",
+    side: "BUY",
+    orderType: "MARKET",
+    timeInForce: "DAY",
+    extendedHours: false,
+    qty: new Decimal("10"),
+    notional: null,
+    filledQty: new Decimal("0"),
+    filledAvgPrice: null,
+    limitPrice: null,
+    stopPrice: null,
+    trailPercent: null,
+    trailPrice: null,
+    status: "PENDING_NEW",
+    statusMessage: null,
+    submittedAt: new Date("2024-01-01"),
+    acceptedAt: null,
+    filledAt: null,
+    canceledAt: null,
+    expiresAt: null,
+    updatedAt: new Date("2024-01-01"),
+    ...overrides,
+  };
+}
+
+function makePosition(overrides: Partial<Position> = {}): Position {
+  return {
+    id: "pos-1",
+    accountId: "acct-1",
+    symbol: "AAPL",
+    exchange: null,
+    assetType: "EQUITY",
+    quantity: new Decimal("10"),
+    averageCost: new Decimal("150"),
+    totalCost: new Decimal("1500"),
+    currentPrice: null,
+    marketValue: null,
+    unrealizedPnl: null,
+    unrealizedPnlPct: null,
+    realizedPnl: new Decimal("0"),
+    updatedAt: new Date("2024-01-01"),
+    ...overrides,
+  };
+}
+
+/** Creates a minimal quote object returned by marketDataService */
+function makeQuote(symbol: string, price: number) {
+  return {
+    symbol,
+    price,
+    shortName: symbol,
+    longName: symbol,
+    previousClose: price - 1,
+    change: 1,
+    changePercent: 0.01,
+    open: price - 0.5,
+    high: price + 1,
+    low: price - 1,
+    volume: 1_000_000,
+    currency: "USD",
+    exchange: "NASDAQ",
+    exchangeName: "NASDAQ",
+    marketState: "REGULAR",
+    updatedAt: new Date(),
+  };
+}
+
+/**
+ * Builds a transaction mock that mirrors the real prisma tx object,
+ * and configures prisma.$transaction to run the callback synchronously.
+ */
+function setupTransactionMock(positionResult: Position | null = null) {
+  const txMock = {
+    fill: { create: vi.fn() },
+    order: { update: vi.fn() },
+    position: {
+      findUnique: vi.fn().mockResolvedValue(positionResult),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    account: { update: vi.fn() },
+    transaction: { create: vi.fn() },
+    equitySnapshot: { create: vi.fn() },
+  };
+
+  prismaMock.$transaction.mockImplementation(
+    async (cb: (tx: typeof txMock) => Promise<void>) => cb(txMock),
+  );
+
+  return txMock;
+}
+
+// ─── Tests ────────────────────────────────────────────────────────────────────
+
+describe("SimulatedFillEngine", () => {
+  let engine: SimulatedFillEngine;
+
+  beforeEach(() => {
+    engine = new SimulatedFillEngine();
+    vi.clearAllMocks();
+  });
+
+  // ── processNewOrder ────────────────────────────────────────────────────────
+
+  describe("processNewOrder", () => {
+    it("warns and returns early when order is not found", async () => {
+      prismaMock.order.findUnique.mockResolvedValue(null);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.processNewOrder("nonexistent-id");
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("nonexistent-id"),
+      );
+      expect(prismaMock.order.update).not.toHaveBeenCalled();
+
+      warn.mockRestore();
+    });
+
+    it("transitions MARKET order to ACCEPTED then triggers immediate fill", async () => {
+      const account = makeAccount();
+      const order = makeOrder({ orderType: "MARKET" });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 150));
+      setupTransactionMock(null);
+
+      await engine.processNewOrder("order-1");
+
+      // First update must set status ACCEPTED
+      expect(prismaMock.order.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: "ACCEPTED" }),
+        }),
+      );
+      // marketDataService must be called for a MARKET order
+      expect(mdsMock.getQuote).toHaveBeenCalledWith("AAPL");
+      // $transaction must be invoked (the fill path)
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("transitions non-MARKET order to ACCEPTED then OPEN (no fill)", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        limitPrice: new Decimal("145"),
+      });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+
+      await engine.processNewOrder("order-1");
+
+      // Must set ACCEPTED first, then OPEN
+      const calls = prismaMock.order.update.mock.calls;
+      expect(calls[0][0].data).toMatchObject({ status: "ACCEPTED" });
+      expect(calls[1][0].data).toMatchObject({ status: "OPEN" });
+      // No fill should happen
+      expect(mdsMock.getQuote).not.toHaveBeenCalled();
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── _processMarketOrder (via processNewOrder) ──────────────────────────────
+
+  describe("_processMarketOrder (via processNewOrder)", () => {
+    it("applies buy-side slippage and fills at adjusted price", async () => {
+      const account = makeAccount({ slippageBps: 10 }); // 10bps = 0.1%
+      const order = makeOrder({ orderType: "MARKET", qty: new Decimal("5") });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 100)); // raw price = 100
+      const txMock = setupTransactionMock(null);
+
+      await engine.processNewOrder("order-1");
+
+      // Expected fill price: 100 * (1 + 0.001) = 100.1, rounded to 4dp = 100.1
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.price).toFixed(4)).toBe("100.1000");
+    });
+
+    it("applies sell-side slippage and fills at adjusted price", async () => {
+      const account = makeAccount({ slippageBps: 10 });
+      const order = makeOrder({
+        orderType: "MARKET",
+        side: "SELL",
+        qty: new Decimal("5"),
+      });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 100));
+      // Existing position so sell path doesn't short-circuit
+      const existingPosition = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      const txMock = setupTransactionMock(existingPosition);
+
+      await engine.processNewOrder("order-1");
+
+      // Expected fill price: 100 * (1 - 0.001) = 99.9
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.price).toFixed(4)).toBe("99.9000");
+    });
+
+    it("rejects order when getQuote throws", async () => {
+      const account = makeAccount();
+      const order = makeOrder({ orderType: "MARKET" });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockRejectedValue(new Error("network error"));
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await engine.processNewOrder("order-1");
+
+      expect(prismaMock.order.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: "REJECTED",
+            statusMessage: expect.stringContaining("Failed"),
+          }),
+        }),
+      );
+
+      errSpy.mockRestore();
+    });
+
+    it("rejects order when qty and notional are both null", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "MARKET",
+        qty: null,
+        notional: null,
+      });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 150));
+
+      await engine.processNewOrder("order-1");
+
+      expect(prismaMock.order.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: "REJECTED",
+            statusMessage: expect.stringContaining("quantity"),
+          }),
+        }),
+      );
+    });
+
+    it("resolves qty from notional when qty is null", async () => {
+      // Use slippageBps: 0 so fill price stays exactly at the quote price,
+      // making the notional → qty arithmetic exact: 1000 / 100 = 10.00000000
+      const account = makeAccount({ slippageBps: 0 });
+      // notional = 1000, price = 100 → qty = 10.00000000
+      const order = makeOrder({
+        orderType: "MARKET",
+        qty: null,
+        notional: new Decimal("1000"),
+      });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 100));
+      const txMock = setupTransactionMock(null);
+
+      await engine.processNewOrder("order-1");
+
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.qty).toFixed(8)).toBe("10.00000000");
+    });
+  });
+
+  // ── _executeFill — BUY side ────────────────────────────────────────────────
+
+  describe("_executeFill — BUY (via executeFill)", () => {
+    it("creates a new position when none exists", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("10000") });
+      const order = makeOrder({ side: "BUY", qty: new Decimal("10") });
+      const txMock = setupTransactionMock(null); // no existing position
+
+      const fillPrice = new Decimal("150");
+      const qty = new Decimal("10");
+
+      await engine.executeFill({ ...order, account }, fillPrice, qty);
+
+      expect(txMock.position.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            symbol: "AAPL",
+            quantity: qty,
+            averageCost: fillPrice,
+          }),
+        }),
+      );
+      expect(txMock.position.update).not.toHaveBeenCalled();
+    });
+
+    it("updates existing position with blended average cost", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("10000") });
+      const order = makeOrder({ side: "BUY", qty: new Decimal("10") });
+      // Existing: 10 shares @ 100 → totalCost = 1000
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      const txMock = setupTransactionMock(existing);
+
+      // New fill: 10 shares @ 150 → totalCost += 1500 → newTotal = 2500, newAvg = 125
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("150"),
+        new Decimal("10"),
+      );
+
+      const updateCall = txMock.position.update.mock.calls[0][0];
+      expect(new Decimal(updateCall.data.quantity).toFixed(0)).toBe("20");
+      expect(new Decimal(updateCall.data.averageCost).toFixed(4)).toBe(
+        "125.0000",
+      );
+      expect(new Decimal(updateCall.data.totalCost).toFixed(4)).toBe(
+        "2500.0000",
+      );
+    });
+
+    it("debits cashBalance by tradeAmount", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("10000") });
+      const order = makeOrder({ side: "BUY", qty: new Decimal("10") });
+      const txMock = setupTransactionMock(null);
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("150"),
+        new Decimal("10"),
+      );
+
+      // tradeAmount = 150 * 10 = 1500, newBalance = 10000 - 1500 = 8500
+      const accountUpdate = txMock.account.update.mock.calls[0][0];
+      expect(new Decimal(accountUpdate.data.cashBalance).toFixed(4)).toBe(
+        "8500.0000",
+      );
+    });
+
+    it("creates a BUY transaction ledger entry with correct description", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("10000") });
+      const order = makeOrder({ side: "BUY", qty: new Decimal("5") });
+      const txMock = setupTransactionMock(null);
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("100"),
+        new Decimal("5"),
+      );
+
+      const txEntry = txMock.transaction.create.mock.calls[0][0].data;
+      expect(txEntry.type).toBe("BUY");
+      expect(txEntry.description).toMatch(/Bought 5 AAPL @ \$100\.00/);
+    });
+
+    it("inserts an equity snapshot after fill", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("5000") });
+      const order = makeOrder({ side: "BUY", qty: new Decimal("1") });
+      // After fill, position.findMany returns a single position
+      const txMock = setupTransactionMock(null);
+      txMock.position.findMany.mockResolvedValue([
+        makePosition({
+          quantity: new Decimal("1"),
+          averageCost: new Decimal("100"),
+          currentPrice: null,
+        }),
+      ]);
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("100"),
+        new Decimal("1"),
+      );
+
+      expect(txMock.equitySnapshot.create).toHaveBeenCalledOnce();
+      const snap = txMock.equitySnapshot.create.mock.calls[0][0].data;
+      // cash = 5000 - 100 = 4900; marketValue ≈ 100 (averageCost proxy); equity ≈ 5000
+      expect(snap).toHaveProperty("equity");
+      expect(snap).toHaveProperty("cash");
+      expect(snap).toHaveProperty("marketValue");
+    });
+  });
+
+  // ── _executeFill — SELL side ───────────────────────────────────────────────
+
+  describe("_executeFill — SELL (via executeFill)", () => {
+    it("deletes position on full close (newQty = 0)", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("0") });
+      const order = makeOrder({ side: "SELL", qty: new Decimal("10") });
+      // Existing: exactly 10 shares
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      const txMock = setupTransactionMock(existing);
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("150"),
+        new Decimal("10"),
+      );
+
+      expect(txMock.position.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "pos-1" } }),
+      );
+      expect(txMock.position.update).not.toHaveBeenCalled();
+    });
+
+    it("updates position qty and realized P&L on partial close", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("0") });
+      const order = makeOrder({ side: "SELL", qty: new Decimal("5") });
+      // Existing: 10 shares @ 100
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+        realizedPnl: new Decimal("0"),
+      });
+      const txMock = setupTransactionMock(existing);
+
+      // Sell 5 @ 150 → realizedPnl = (150-100)*5 = 250
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("150"),
+        new Decimal("5"),
+      );
+
+      const updateCall = txMock.position.update.mock.calls[0][0];
+      expect(new Decimal(updateCall.data.quantity).toFixed(0)).toBe("5");
+      expect(new Decimal(updateCall.data.realizedPnl).toFixed(4)).toBe(
+        "250.0000",
+      );
+    });
+
+    it("credits cashBalance by tradeAmount on sell", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("0") });
+      const order = makeOrder({ side: "SELL", qty: new Decimal("10") });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      const txMock = setupTransactionMock(existing);
+
+      // Sell 10 @ 150 → proceeds = 1500, newCash = 0 + 1500 = 1500
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("150"),
+        new Decimal("10"),
+      );
+
+      const accountUpdate = txMock.account.update.mock.calls[0][0];
+      expect(new Decimal(accountUpdate.data.cashBalance).toFixed(4)).toBe(
+        "1500.0000",
+      );
+    });
+
+    it("creates a SELL transaction ledger entry with correct description", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("0") });
+      const order = makeOrder({ side: "SELL", qty: new Decimal("3") });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      const txMock = setupTransactionMock(existing);
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("200"),
+        new Decimal("3"),
+      );
+
+      const txEntry = txMock.transaction.create.mock.calls[0][0].data;
+      expect(txEntry.type).toBe("SELL");
+      expect(txEntry.description).toMatch(/Sold 3 AAPL @ \$200\.00/);
+    });
+
+    it("skips position changes when no existing position on sell", async () => {
+      const account = makeAccount({ cashBalance: new Decimal("0") });
+      const order = makeOrder({ side: "SELL", qty: new Decimal("5") });
+      const txMock = setupTransactionMock(null); // no existing position
+
+      // Should not throw; account cash and ledger still processed
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("100"),
+        new Decimal("5"),
+      );
+
+      expect(txMock.position.update).not.toHaveBeenCalled();
+      expect(txMock.position.delete).not.toHaveBeenCalled();
+      // Cash and transaction ledger still happen
+      expect(txMock.account.update).toHaveBeenCalledOnce();
+      expect(txMock.transaction.create).toHaveBeenCalledOnce();
+    });
+  });
+
+  // ── processPendingOrders ───────────────────────────────────────────────────
+
+  describe("processPendingOrders", () => {
+    it("returns early when there are no open orders", async () => {
+      prismaMock.order.findMany.mockResolvedValue([]);
+
+      await engine.processPendingOrders();
+
+      expect(mdsMock.getQuotes).not.toHaveBeenCalled();
+    });
+
+    it("fills LIMIT BUY when currentPrice <= limitPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        side: "BUY",
+        limitPrice: new Decimal("150"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([
+        { symbol: "AAPL", price: 145 }, // price < limit → fill at limit
+      ]);
+      setupTransactionMock(null);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("does NOT fill LIMIT BUY when currentPrice > limitPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        side: "BUY",
+        limitPrice: new Decimal("150"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([
+        { symbol: "AAPL", price: 155 }, // price > limit → no fill
+      ]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("fills LIMIT SELL when currentPrice >= limitPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        side: "SELL",
+        limitPrice: new Decimal("150"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("100"),
+        totalCost: new Decimal("1000"),
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 155 }]);
+      setupTransactionMock(existing);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("fills STOP BUY when currentPrice >= stopPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP",
+        side: "BUY",
+        stopPrice: new Decimal("140"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 145 }]);
+      setupTransactionMock(null);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("does NOT fill STOP BUY when currentPrice < stopPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP",
+        side: "BUY",
+        stopPrice: new Decimal("140"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 135 }]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("fills STOP SELL when currentPrice <= stopPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP",
+        side: "SELL",
+        stopPrice: new Decimal("130"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("150"),
+        totalCost: new Decimal("1500"),
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 125 }]);
+      setupTransactionMock(existing);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("fills STOP_LIMIT BUY when stop triggered and price within limit range", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP_LIMIT",
+        side: "BUY",
+        stopPrice: new Decimal("140"),
+        limitPrice: new Decimal("145"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      // stop=140 triggered (price 142 >= 140), price 142 <= limit 145 → fill at limit
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 142 }]);
+      setupTransactionMock(null);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("does NOT fill STOP_LIMIT BUY when price exceeds limit", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP_LIMIT",
+        side: "BUY",
+        stopPrice: new Decimal("140"),
+        limitPrice: new Decimal("145"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      // price 148 >= stop 140 but 148 > limit 145 → no fill
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 148 }]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("fills TRAILING_STOP BUY when price >= trailPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "TRAILING_STOP",
+        side: "BUY",
+        trailPrice: new Decimal("145"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 150 }]);
+      setupTransactionMock(null);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("fills TRAILING_STOP SELL when price <= trailPrice", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "TRAILING_STOP",
+        side: "SELL",
+        trailPrice: new Decimal("130"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("150"),
+        totalCost: new Decimal("1500"),
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 125 }]);
+      setupTransactionMock(existing);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("skips an order when no quote is available for its symbol", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        side: "BUY",
+        limitPrice: new Decimal("100"),
+        qty: new Decimal("1"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      // Quote map is empty — no quote for AAPL
+      mdsMock.getQuotes.mockResolvedValue([]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("logs an error but continues when _executeFill throws on one order", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "LIMIT",
+        side: "BUY",
+        limitPrice: new Decimal("150"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 145 }]);
+      prismaMock.$transaction.mockRejectedValue(new Error("db error"));
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(engine.processPendingOrders()).resolves.not.toThrow();
+      expect(errSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Failed to fill order"),
+        expect.any(Error),
+      );
+
+      errSpy.mockRestore();
+    });
+  });
+
+  // ── expireDayOrders ────────────────────────────────────────────────────────
+
+  describe("expireDayOrders", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("does NOT expire orders before 4 PM ET", async () => {
+      // 3:59 PM ET = 19:59 UTC (EST = UTC-5, so 4PM ET = 21:00 UTC; here using approximate)
+      // Use a time that is unambiguously before 4 PM ET regardless of DST
+      // 2024-01-15 15:00:00 ET = 2024-01-15 20:00:00 UTC
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2024-01-15T20:00:00.000Z")); // 15:00 ET (EST, UTC-5)
+
+      await engine.expireDayOrders();
+
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("expires DAY orders at/after 4 PM ET and logs when count > 0", async () => {
+      // 2024-01-15 21:00 UTC = 16:00 ET (EST, UTC-5)
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2024-01-15T21:05:00.000Z")); // 16:05 ET
+
+      prismaMock.order.updateMany.mockResolvedValue({ count: 3 });
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await engine.expireDayOrders();
+
+      expect(prismaMock.order.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ timeInForce: "DAY" }),
+          data: expect.objectContaining({ status: "DONE_FOR_DAY" }),
+        }),
+      );
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Expired 3 DAY orders"),
+      );
+
+      logSpy.mockRestore();
+    });
+
+    it("does NOT log when no orders were expired", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2024-01-15T21:05:00.000Z")); // after 4 PM ET
+
+      prismaMock.order.updateMany.mockResolvedValue({ count: 0 });
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await engine.expireDayOrders();
+
+      expect(logSpy).not.toHaveBeenCalled();
+
+      logSpy.mockRestore();
+    });
+  });
+
+  // ── _checkFillCondition edge cases ────────────────────────────────────────
+
+  describe("_checkFillCondition (via processPendingOrders)", () => {
+    it("returns null for STOP_LIMIT SELL when price is above limit", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP_LIMIT",
+        side: "SELL",
+        stopPrice: new Decimal("130"),
+        limitPrice: new Decimal("125"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      // price 122 <= stop 130 but 122 < limit 125 → no fill (price below limit)
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 122 }]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("fills STOP_LIMIT SELL when price is between stop and limit", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "STOP_LIMIT",
+        side: "SELL",
+        stopPrice: new Decimal("130"),
+        limitPrice: new Decimal("125"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("150"),
+        totalCost: new Decimal("1500"),
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      // price 127: 127 <= stop 130 and 127 >= limit 125 → fill at limit (125)
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 127 }]);
+      setupTransactionMock(existing);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+    });
+
+    it("returns null for TRAILING_STOP when trailPrice is null", async () => {
+      const account = makeAccount();
+      const order = makeOrder({
+        orderType: "TRAILING_STOP",
+        side: "BUY",
+        trailPrice: null,
+        trailPercent: null,
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 150 }]);
+
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── _resolveQty edge cases ────────────────────────────────────────────────
+
+  describe("_resolveQty (via processNewOrder)", () => {
+    it("prefers qty over notional when both are set", async () => {
+      const account = makeAccount();
+      // qty=5, notional=1000 — should use qty=5 (not 1000/price)
+      const order = makeOrder({
+        orderType: "MARKET",
+        qty: new Decimal("5"),
+        notional: new Decimal("1000"),
+      });
+      prismaMock.order.findUnique.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 100));
+      const txMock = setupTransactionMock(null);
+
+      await engine.processNewOrder("order-1");
+
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.qty).toFixed(0)).toBe("5");
+    });
+  });
+});

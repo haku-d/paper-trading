@@ -12,7 +12,15 @@ import {
   getMarketClock as yahooGetMarketClock,
   getNews as yahooGetNews,
 } from "./yahoo-finance";
-import type { Bar, BarMeta, MarketClock, MarketState, NewsItem, Quote, SearchResult } from "./types";
+import type {
+  Bar,
+  BarMeta,
+  MarketClock,
+  MarketState,
+  NewsItem,
+  Quote,
+  SearchResult,
+} from "./types";
 import type { QuoteCache } from "@prisma/client";
 
 // 15-second cache TTL
@@ -32,8 +40,8 @@ const CACHE_TTL_MS = 15_000;
 function buildQuoteFromCache(cached: QuoteCache): Quote {
   return {
     symbol: cached.symbol,
-    shortName: cached.symbol,
-    longName: cached.symbol,
+    shortName: cached.shortName ?? cached.symbol,
+    longName: cached.shortName ?? cached.symbol,
     price: Number(cached.lastPrice),
     previousClose: 0,
     change: cached.changeAmt != null ? Number(cached.changeAmt) : 0,
@@ -61,10 +69,17 @@ async function upsertCache(symbol: string, quote: Quote): Promise<void> {
         ? BigInt(Math.round(quote.volume))
         : null;
 
+    // Only store shortName when it differs from the symbol (i.e. a real name was returned)
+    const shortName =
+      quote.shortName && quote.shortName !== symbol
+        ? quote.shortName
+        : undefined;
+
     await prisma.quoteCache.upsert({
       where: { symbol },
       create: {
         symbol,
+        shortName,
         lastPrice: quote.price,
         changeAmt: quote.change,
         changePct: quote.changePercent,
@@ -73,6 +88,7 @@ async function upsertCache(symbol: string, quote: Quote): Promise<void> {
         askPrice: null,
       },
       update: {
+        ...(shortName !== undefined ? { shortName } : {}),
         lastPrice: quote.price,
         changeAmt: quote.change,
         changePct: quote.changePercent,
@@ -83,7 +99,10 @@ async function upsertCache(symbol: string, quote: Quote): Promise<void> {
     });
   } catch (err) {
     // Cache write failures are non-fatal
-    console.warn(`[market-data-service] Failed to upsert cache for ${symbol}:`, err);
+    console.warn(
+      `[market-data-service] Failed to upsert cache for ${symbol}:`,
+      err,
+    );
   }
 }
 
@@ -103,7 +122,10 @@ export class MarketDataService {
         return buildQuoteFromCache(cached);
       }
     } catch (err) {
-      console.warn(`[market-data-service] Cache read failed for ${symbol}:`, err);
+      console.warn(
+        `[market-data-service] Cache read failed for ${symbol}:`,
+        err,
+      );
     }
 
     // Cache miss or stale — fetch from Yahoo
@@ -175,7 +197,7 @@ export class MarketDataService {
   async getBars(
     symbol: string,
     interval: string,
-    range: string
+    range: string,
   ): Promise<{ bars: Bar[]; meta: BarMeta }> {
     return yahooGetBars(symbol, interval, range);
   }

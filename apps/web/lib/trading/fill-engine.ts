@@ -32,7 +32,11 @@ function isBuySide(side: OrderSide): boolean {
  * Buys execute at a slightly higher price; sells at a slightly lower price.
  * 1 bps = 0.0001 = 0.01%
  */
-function applySlippage(price: number, side: OrderSide, slippageBps: number): number {
+function applySlippage(
+  price: number,
+  side: OrderSide,
+  slippageBps: number,
+): number {
   const factor = slippageBps / 10_000;
   return isBuySide(side) ? price * (1 + factor) : price * (1 - factor);
 }
@@ -180,7 +184,10 @@ export class SimulatedFillEngine {
         // SELL / SELL_SHORT — use average cost for realized P&L
         if (existing && new Decimal(existing.quantity).gte(qty)) {
           const avgCost = new Decimal(existing.averageCost);
-          const realizedPnl = fillPrice.sub(avgCost).mul(qty).toDecimalPlaces(4);
+          const realizedPnl = fillPrice
+            .sub(avgCost)
+            .mul(qty)
+            .toDecimalPlaces(4);
           const newQty = new Decimal(existing.quantity).sub(qty);
 
           if (newQty.lte(0)) {
@@ -324,7 +331,9 @@ export class SimulatedFillEngine {
       });
 
       if (result.count > 0) {
-        console.log(`[FillEngine] Expired ${result.count} DAY orders at market close`);
+        console.log(
+          `[FillEngine] Expired ${result.count} DAY orders at market close`,
+        );
       }
     }
   }
@@ -332,7 +341,10 @@ export class SimulatedFillEngine {
   // ── Private helpers ────────────────────────────────
 
   /** Returns the fill price if order conditions are satisfied, else null. */
-  private _checkFillCondition(order: Order, currentPrice: number): Decimal | null {
+  private _checkFillCondition(
+    order: Order,
+    currentPrice: number,
+  ): Decimal | null {
     const isBuy = isBuySide(order.side);
 
     if (order.orderType === "LIMIT") {
@@ -350,15 +362,19 @@ export class SimulatedFillEngine {
       const stop = Number(order.stopPrice);
       const limit = Number(order.limitPrice);
       // Buy stop-limit: stop triggered when price >= stop, fill at limit (if still reachable)
-      if (isBuy && currentPrice >= stop && currentPrice <= limit) return new Decimal(limit);
+      if (isBuy && currentPrice >= stop && currentPrice <= limit)
+        return new Decimal(limit);
       // Sell stop-limit: stop triggered when price <= stop, fill at limit (if still reachable)
-      if (!isBuy && currentPrice <= stop && currentPrice >= limit) return new Decimal(limit);
+      if (!isBuy && currentPrice <= stop && currentPrice >= limit)
+        return new Decimal(limit);
     } else if (order.orderType === "TRAILING_STOP") {
       // Simple trailing stop: treat trailPrice as an absolute stop floor/ceiling
       const trailStop = order.trailPrice ? Number(order.trailPrice) : null;
       if (trailStop !== null) {
-        if (isBuy && currentPrice >= trailStop) return new Decimal(currentPrice);
-        if (!isBuy && currentPrice <= trailStop) return new Decimal(currentPrice);
+        if (isBuy && currentPrice >= trailStop)
+          return new Decimal(currentPrice);
+        if (!isBuy && currentPrice <= trailStop)
+          return new Decimal(currentPrice);
       }
     }
 

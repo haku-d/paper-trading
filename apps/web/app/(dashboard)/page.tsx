@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { cookies } from "next/headers";
 import { cn } from "@/lib/utils";
 import { prisma } from "@/lib/db";
 import {
@@ -18,6 +19,8 @@ import {
   Activity,
   ArrowRight,
   BarChart2,
+  FlaskConical,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { DashboardWatchlistWidget } from "@/components/market/DashboardWatchlistWidget";
@@ -28,9 +31,23 @@ export default async function DashboardPage() {
   const session = await auth();
   const userId = session!.user.id;
 
-  const account = await prisma.account.findFirst({
-    where: { userId, mode: "SANDBOX", active: true },
-  });
+  // Read the active account from the cookie set by the client-side store.
+  // Fall back to the first active account if the cookie is absent or stale.
+  const cookieStore = await cookies();
+  const cookieAccountId = cookieStore.get("active-account-id")?.value;
+
+  let account = cookieAccountId
+    ? await prisma.account.findFirst({
+        where: { id: cookieAccountId, userId, active: true },
+      })
+    : null;
+
+  if (!account) {
+    account = await prisma.account.findFirst({
+      where: { userId, active: true },
+      orderBy: { createdAt: "asc" },
+    });
+  }
 
   // ── Portfolio data (computed, same logic as GET /api/v1/portfolio) ─────────
 
@@ -251,13 +268,33 @@ export default async function DashboardPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Welcome back,{" "}
-            <span className="font-medium text-foreground">
-              {session?.user?.name ?? session?.user?.email}
-            </span>
-            . Your paper trading account is ready.
-          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <p className="text-muted-foreground text-sm">
+              Welcome back,{" "}
+              <span className="font-medium text-foreground">
+                {session?.user?.name ?? session?.user?.email}
+              </span>
+              .
+            </p>
+            {account && (
+              <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium">
+                {account.mode === "SANDBOX" ? (
+                  <FlaskConical className="size-3 text-muted-foreground" />
+                ) : (
+                  <Zap className="size-3 text-orange-500" />
+                )}
+                <span
+                  className={
+                    account.mode === "LIVE"
+                      ? "text-orange-600 dark:text-orange-400"
+                      : ""
+                  }
+                >
+                  {account.name}
+                </span>
+              </span>
+            )}
+          </div>
         </div>
         <Button asChild className="shrink-0">
           <Link href="/orders">

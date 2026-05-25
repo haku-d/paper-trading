@@ -23,6 +23,23 @@ async function main() {
     );
   }
 
+  // Resolve the account to scope this key to (prefer SANDBOX, fall back to first)
+  const account = await prisma.account.findFirst({
+    where: { userId: user.id, active: true },
+    orderBy: [{ mode: "asc" }, { createdAt: "asc" }],
+  });
+
+  if (!account) {
+    throw new Error(
+      `No active account found for user ${user.email}. Create an account first.`,
+    );
+  }
+
+  const scopes =
+    account.mode === "SANDBOX"
+      ? ["sandbox:read", "sandbox:write"]
+      : ["live:read", "live:write"];
+
   const plaintext = makePlaintextKey();
   const keyHash = await bcrypt.hash(plaintext, 12);
   const keyPrefix = plaintext.slice(0, 8);
@@ -30,21 +47,31 @@ async function main() {
   const key = await prisma.apiKey.create({
     data: {
       userId: user.id,
+      accountId: account.id,
       name: "MCP Test Key",
       keyHash,
       keyPrefix,
-      scopes: ["sandbox:read", "sandbox:write"],
+      scopes,
       revoked: false,
     },
   });
 
-  console.log(JSON.stringify({
-    userId: user.id,
-    email: user.email,
-    apiKeyId: key.id,
-    keyPrefix,
-    plaintextKey: plaintext,
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        userId: user.id,
+        email: user.email,
+        apiKeyId: key.id,
+        accountId: account.id,
+        accountName: account.name,
+        accountMode: account.mode,
+        keyPrefix,
+        plaintextKey: plaintext,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 main()

@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ModeToggle } from "./ModeToggle";
+import { AccountSwitcher } from "./AccountSwitcher";
 import { Bell, Settings, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -39,7 +39,7 @@ export function TopBar() {
 
       <div className="flex-1" />
 
-      <ModeToggle />
+      <AccountSwitcher />
 
       <Button variant="ghost" size="icon" className="relative">
         <Bell className="size-4" />

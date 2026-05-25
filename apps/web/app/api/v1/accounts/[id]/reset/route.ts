@@ -1,0 +1,56 @@
+// POST /api/v1/accounts/[id]/reset — wipe all trading data and restore cash
+
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/db";
+
+export async function POST(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  const account = await prisma.account.findFirst({
+    where: { id, userId: session.user.id, active: true },
+  });
+  if (!account) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+  if (account.mode !== "SANDBOX") {
+    return NextResponse.json(
+      { error: "Only sandbox accounts can be reset" },
+      { status: 400 },
+    );
+  }
+
+  const initialBalance = account.initialBalance;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.position.deleteMany({ where: { accountId: account.id } });
+    await tx.order.deleteMany({ where: { accountId: account.id } });
+    await tx.transaction.deleteMany({ where: { accountId: account.id } });
+    await tx.equitySnapshot.deleteMany({ where: { accountId: account.id } });
+
+    await tx.account.update({
+      where: { id: account.id },
+      data: { cashBalance: initialBalance },
+    });
+
+    await tx.transaction.create({
+      data: {
+        accountId: account.id,
+        type: "DEPOSIT",
+        amount: initialBalance,
+        balance: initialBalance,
+        description: "Account reset — initial deposit",
+      },
+    });
+  });
+
+  return NextResponse.json({ success: true, cashBalance: Number(initialBalance) });
+}

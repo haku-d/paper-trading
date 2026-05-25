@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 
@@ -17,6 +18,7 @@ export async function GET(request: Request) {
       currency: true,
       cashBalance: true,
       initialBalance: true,
+      slippageBps: true,
       createdAt: true,
       updatedAt: true,
     },
@@ -24,4 +26,62 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.json({ accounts });
+}
+
+const CreateAccountSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100),
+  mode: z.enum(["SANDBOX", "LIVE"]),
+  initialBalance: z
+    .number()
+    .min(1000, "Initial balance must be at least $1,000")
+    .max(10_000_000, "Initial balance cannot exceed $10,000,000")
+    .optional(),
+});
+
+export async function POST(request: Request) {
+  const requestAuth = await authenticateRequest(request);
+  if (!requestAuth?.userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = CreateAccountSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 422 },
+    );
+  }
+
+  const { name, mode, initialBalance = 100_000 } = parsed.data;
+  const balance = mode === "SANDBOX" ? initialBalance : 0;
+
+  const account = await prisma.account.create({
+    data: {
+      userId: requestAuth.userId,
+      mode,
+      name,
+      currency: "USD",
+      cashBalance: balance,
+      initialBalance: balance,
+    },
+    select: {
+      id: true,
+      mode: true,
+      name: true,
+      currency: true,
+      cashBalance: true,
+      initialBalance: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return NextResponse.json({ account }, { status: 201 });
 }

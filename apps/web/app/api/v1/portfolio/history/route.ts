@@ -1,19 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 
 type Period = "1d" | "1w" | "1m" | "3m" | "1y" | "all";
 
 function getStartDate(period: Period): Date | null {
   const now = Date.now();
   switch (period) {
-    case "1d": return new Date(now - 24 * 60 * 60 * 1000);
-    case "1w": return new Date(now - 7 * 24 * 60 * 60 * 1000);
-    case "1m": return new Date(now - 30 * 24 * 60 * 60 * 1000);
-    case "3m": return new Date(now - 90 * 24 * 60 * 60 * 1000);
-    case "1y": return new Date(now - 365 * 24 * 60 * 60 * 1000);
-    case "all": return null;
-    default: return new Date(now - 30 * 24 * 60 * 60 * 1000);
+    case "1d":
+      return new Date(now - 24 * 60 * 60 * 1000);
+    case "1w":
+      return new Date(now - 7 * 24 * 60 * 60 * 1000);
+    case "1m":
+      return new Date(now - 30 * 24 * 60 * 60 * 1000);
+    case "3m":
+      return new Date(now - 90 * 24 * 60 * 60 * 1000);
+    case "1y":
+      return new Date(now - 365 * 24 * 60 * 60 * 1000);
+    case "all":
+      return null;
+    default:
+      return new Date(now - 30 * 24 * 60 * 60 * 1000);
   }
 }
 
@@ -23,9 +31,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, req);
 
   if (!account) {
     return NextResponse.json({ snapshots: [] });

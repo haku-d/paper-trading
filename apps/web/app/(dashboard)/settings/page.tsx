@@ -26,7 +26,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TIMEZONES, CURRENCIES } from "@/lib/validations/auth";
-import { AlertTriangle, RotateCcw, Save, KeyRound } from "lucide-react";
+import {
+  AlertTriangle,
+  RotateCcw,
+  Save,
+  KeyRound,
+  FlaskConical,
+  Zap,
+} from "lucide-react";
 import Link from "next/link";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -38,12 +45,14 @@ interface ProfileData {
   currency: string;
 }
 
-interface SandboxSettings {
+interface AccountSettings {
   id: string;
+  mode: "SANDBOX" | "LIVE";
   name: string;
-  slippageBps: number;
-  initialBalance: number;
+  currency: string;
   cashBalance: number;
+  initialBalance: number;
+  slippageBps: number;
 }
 
 // ─── Skeleton loader ────────────────────────────────────────────────────────
@@ -353,52 +362,46 @@ function ProfileTab({
 
 // ─── Sandbox Tab ────────────────────────────────────────────────────────────
 
-function SandboxTab({
-  loading,
-  sandbox,
-  setSandbox,
+// ─── Account Card (one per account) ───────────────────────────────────────
+
+function AccountCard({
+  account: initialAccount,
+  isActive,
 }: {
-  loading: boolean;
-  sandbox: SandboxSettings | null;
-  setSandbox: React.Dispatch<React.SetStateAction<SandboxSettings | null>>;
+  account: AccountSettings;
+  isActive: boolean;
 }) {
+  const [account, setAccount] = React.useState(initialAccount);
   const [form, setForm] = React.useState({
-    name: "",
-    initialBalance: "",
-    slippageBps: "",
+    name: initialAccount.name,
+    initialBalance: String(initialAccount.initialBalance),
+    slippageBps: String(initialAccount.slippageBps),
   });
   const [saving, setSaving] = React.useState(false);
   const [resetDialogOpen, setResetDialogOpen] = React.useState(false);
   const [resetting, setResetting] = React.useState(false);
   const [confirmText, setConfirmText] = React.useState("");
 
-  // Sync form from loaded sandbox data
-  React.useEffect(() => {
-    if (sandbox) {
-      setForm({
-        name: sandbox.name,
-        initialBalance: String(sandbox.initialBalance),
-        slippageBps: String(sandbox.slippageBps),
-      });
-    }
-  }, [sandbox]);
+  const isSandbox = account.mode === "SANDBOX";
 
-  async function handleSaveSettings(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     const slippageBps = Number(form.slippageBps);
     const initialBalance = Number(form.initialBalance);
 
-    if (
-      !Number.isInteger(slippageBps) ||
-      slippageBps < 0 ||
-      slippageBps > 500
-    ) {
-      toast.error("Slippage must be an integer between 0 and 500 bps");
-      return;
-    }
-    if (initialBalance < 1000 || initialBalance > 10_000_000) {
-      toast.error("Initial balance must be between $1,000 and $10,000,000");
-      return;
+    if (isSandbox) {
+      if (
+        !Number.isInteger(slippageBps) ||
+        slippageBps < 0 ||
+        slippageBps > 500
+      ) {
+        toast.error("Slippage must be an integer between 0 and 500 bps");
+        return;
+      }
+      if (initialBalance < 1000 || initialBalance > 10_000_000) {
+        toast.error("Initial balance must be between $1,000 and $10,000,000");
+        return;
+      }
     }
     if (!form.name.trim()) {
       toast.error("Account name cannot be empty");
@@ -407,22 +410,28 @@ function SandboxTab({
 
     setSaving(true);
     try {
-      const res = await fetch("/api/v1/accounts/settings", {
+      const body: Record<string, unknown> = { name: form.name.trim() };
+      if (isSandbox) {
+        body.slippageBps = slippageBps;
+        body.initialBalance = initialBalance;
+      }
+      const res = await fetch(`/api/v1/accounts/${account.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          initialBalance,
-          slippageBps,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? "Failed to save settings");
         return;
       }
-      setSandbox(data.settings);
-      toast.success("Sandbox settings saved");
+      setAccount({
+        ...account,
+        ...data.account,
+        cashBalance: Number(data.account.cashBalance),
+        initialBalance: Number(data.account.initialBalance),
+      });
+      toast.success("Account settings saved");
     } catch {
       toast.error("Failed to save settings");
     } finally {
@@ -433,7 +442,7 @@ function SandboxTab({
   async function handleReset() {
     setResetting(true);
     try {
-      const res = await fetch("/api/v1/accounts/sandbox/reset", {
+      const res = await fetch(`/api/v1/accounts/${account.id}/reset`, {
         method: "POST",
       });
       const data = await res.json();
@@ -441,14 +450,11 @@ function SandboxTab({
         toast.error(data.error ?? "Reset failed");
         return;
       }
-      // Update the displayed cash balance
-      setSandbox((prev) =>
-        prev ? { ...prev, cashBalance: data.cashBalance } : prev,
-      );
+      setAccount((prev) => ({ ...prev, cashBalance: data.cashBalance }));
       setResetDialogOpen(false);
       setConfirmText("");
       toast.success(
-        `Sandbox reset — cash restored to $${data.cashBalance.toLocaleString()}`,
+        `Account reset — cash restored to $${data.cashBalance.toLocaleString()}`,
       );
     } catch {
       toast.error("Reset failed");
@@ -464,149 +470,168 @@ function SandboxTab({
       minimumFractionDigits: 2,
     });
 
+  const ModeIcon = isSandbox ? FlaskConical : Zap;
+
   return (
-    <div className="space-y-6">
-      {/* ── Account settings ─────────────────────────────────────────────── */}
+    <>
       <Card>
         <CardHeader>
-          <CardTitle>Account Settings</CardTitle>
+          <div className="flex items-center gap-2">
+            <ModeIcon className="size-4 text-muted-foreground shrink-0" />
+            <CardTitle className="text-base">{account.name}</CardTitle>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                isSandbox
+                  ? "bg-muted text-muted-foreground"
+                  : "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+              }`}
+            >
+              {isSandbox ? "Sandbox" : "Live"}
+            </span>
+            {isActive && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                Active
+              </span>
+            )}
+          </div>
           <CardDescription>
-            Configure the name, starting balance, and fill simulation for your
-            sandbox account.
+            {isSandbox
+              ? "Configure name, starting balance, and fill simulation."
+              : "Configure name. Balance is synced from your connected brokerage."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {loading || !sandbox ? (
+          <form onSubmit={handleSave} className="space-y-5">
             <div className="grid gap-5 sm:grid-cols-2">
-              <FieldSkeleton />
-              <FieldSkeleton />
-              <FieldSkeleton />
-            </div>
-          ) : (
-            <form onSubmit={handleSaveSettings} className="space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                {/* Account name */}
-                <div className="space-y-2">
-                  <Label htmlFor="account-name">Account Name</Label>
-                  <Input
-                    id="account-name"
-                    placeholder="Paper Account"
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, name: e.target.value }))
-                    }
-                    maxLength={100}
-                    disabled={saving}
-                  />
-                </div>
-
-                {/* Current cash balance (read-only) */}
-                <div className="space-y-2">
-                  <Label>Current Cash Balance</Label>
-                  <Input
-                    value={fmtUSD(sandbox.cashBalance)}
-                    disabled
-                    className="bg-muted/50 font-mono"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Live balance — changes with trades.
-                  </p>
-                </div>
-
-                {/* Initial balance */}
-                <div className="space-y-2">
-                  <Label htmlFor="initial-balance">Initial Balance (USD)</Label>
-                  <Input
-                    id="initial-balance"
-                    type="number"
-                    min={1000}
-                    max={10_000_000}
-                    step={1000}
-                    placeholder="100000"
-                    value={form.initialBalance}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        initialBalance: e.target.value,
-                      }))
-                    }
-                    disabled={saving}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Cash amount restored when you reset the account.
-                  </p>
-                </div>
-
-                {/* Slippage */}
-                <div className="space-y-2">
-                  <Label htmlFor="slippage">
-                    Simulated Slippage (basis points)
-                  </Label>
-                  <Input
-                    id="slippage"
-                    type="number"
-                    min={0}
-                    max={500}
-                    step={1}
-                    placeholder="5"
-                    value={form.slippageBps}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, slippageBps: e.target.value }))
-                    }
-                    disabled={saving}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Applied to market-order fills. 5 bps = 0.05%.
-                  </p>
-                </div>
+              {/* Account name */}
+              <div className="space-y-2">
+                <Label htmlFor={`name-${account.id}`}>Account Name</Label>
+                <Input
+                  id={`name-${account.id}`}
+                  placeholder="My Account"
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, name: e.target.value }))
+                  }
+                  maxLength={100}
+                  disabled={saving}
+                />
               </div>
 
-              <div className="flex justify-end pt-1">
-                <Button type="submit" disabled={saving}>
-                  <Save className="size-4" />
-                  {saving ? "Saving…" : "Save Settings"}
+              {/* Current cash balance (read-only) */}
+              <div className="space-y-2">
+                <Label>Current Cash Balance</Label>
+                <Input
+                  value={fmtUSD(account.cashBalance)}
+                  disabled
+                  className="bg-muted/50 font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {isSandbox
+                    ? "Live balance — changes with trades."
+                    : "Synced from your connected brokerage."}
+                </p>
+              </div>
+
+              {/* Sandbox-only fields */}
+              {isSandbox && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor={`initial-balance-${account.id}`}>
+                      Initial Balance (USD)
+                    </Label>
+                    <Input
+                      id={`initial-balance-${account.id}`}
+                      type="number"
+                      min={1000}
+                      max={10_000_000}
+                      step={1000}
+                      placeholder="100000"
+                      value={form.initialBalance}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          initialBalance: e.target.value,
+                        }))
+                      }
+                      disabled={saving}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Cash amount restored when you reset this account.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor={`slippage-${account.id}`}>
+                      Simulated Slippage (basis points)
+                    </Label>
+                    <Input
+                      id={`slippage-${account.id}`}
+                      type="number"
+                      min={0}
+                      max={500}
+                      step={1}
+                      placeholder="5"
+                      value={form.slippageBps}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, slippageBps: e.target.value }))
+                      }
+                      disabled={saving}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Applied to market-order fills. 5 bps = 0.05%.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <Button type="submit" disabled={saving}>
+                <Save className="size-4" />
+                {saving ? "Saving…" : "Save Settings"}
+              </Button>
+            </div>
+          </form>
+
+          {/* Sandbox-only danger zone */}
+          {isSandbox && (
+            <>
+              <Separator className="my-6" />
+              <div className="flex items-center gap-2 mb-1">
+                <AlertTriangle className="size-4 text-destructive" />
+                <p className="text-sm font-semibold text-destructive">
+                  Danger Zone
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground mb-4">
+                Irreversible actions that affect this sandbox account.
+              </p>
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                <div>
+                  <p className="text-sm font-medium">Reset Account</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Deletes all positions, orders, and transactions, then
+                    restores cash to the configured initial balance.
+                  </p>
+                </div>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => setResetDialogOpen(true)}
+                  type="button"
+                >
+                  <RotateCcw className="size-4" />
+                  Reset
                 </Button>
               </div>
-            </form>
+            </>
           )}
         </CardContent>
       </Card>
 
-      {/* ── Danger zone ──────────────────────────────────────────────────── */}
-      <Card className="border-destructive/40">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 text-destructive" />
-            <CardTitle className="text-destructive">Danger Zone</CardTitle>
-          </div>
-          <CardDescription>
-            Irreversible actions that affect your sandbox account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-            <div>
-              <p className="text-sm font-medium">Reset Sandbox Account</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Permanently deletes all positions, orders, and transactions,
-                then restores cash to the configured initial balance.
-              </p>
-            </div>
-            <Button
-              variant="destructive"
-              size="sm"
-              className="shrink-0"
-              onClick={() => setResetDialogOpen(true)}
-              disabled={loading || !sandbox}
-            >
-              <RotateCcw className="size-4" />
-              Reset
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ── Reset confirmation dialog ─────────────────────────────────────── */}
+      {/* Reset confirmation dialog */}
       <Dialog
         open={resetDialogOpen}
         onOpenChange={(open) => {
@@ -618,18 +643,13 @@ function SandboxTab({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="size-4" />
-              Reset Sandbox Account?
+              Reset &quot;{account.name}&quot;?
             </DialogTitle>
             <DialogDescription className="pt-1">
               This will permanently delete all positions, orders, fills, and
-              transactions in your sandbox account. Your cash will be restored
-              to{" "}
+              transactions. Cash will be restored to{" "}
               <strong>
-                {sandbox
-                  ? fmtUSD(
-                      Number(form.initialBalance) || sandbox.initialBalance,
-                    )
-                  : "the initial balance"}
+                {fmtUSD(Number(form.initialBalance) || account.initialBalance)}
               </strong>
               .{" "}
               <span className="font-semibold text-foreground">
@@ -637,21 +657,19 @@ function SandboxTab({
               </span>
             </DialogDescription>
           </DialogHeader>
-
           <div className="space-y-2 py-2">
-            <Label htmlFor="confirm-reset" className="text-sm">
+            <Label htmlFor={`confirm-reset-${account.id}`} className="text-sm">
               Type <span className="font-mono font-semibold">RESET</span> to
               confirm
             </Label>
             <Input
-              id="confirm-reset"
+              id={`confirm-reset-${account.id}`}
               placeholder="RESET"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               disabled={resetting}
             />
           </div>
-
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               variant="outline"
@@ -674,6 +692,88 @@ function SandboxTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+// ─── Accounts Tab ───────────────────────────────────────────────────────────
+
+function AccountsTab() {
+  const [loading, setLoading] = React.useState(true);
+  const [accounts, setAccounts] = React.useState<AccountSettings[]>([]);
+  const activeAccountId = React.useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => {
+      try {
+        const raw = localStorage.getItem("trading-mode");
+        return raw
+          ? ((JSON.parse(raw) as { state?: { activeAccountId?: string } }).state
+              ?.activeAccountId ?? null)
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+
+  React.useEffect(() => {
+    fetch("/api/v1/accounts")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.accounts) setAccounts(data.accounts as AccountSettings[]);
+      })
+      .catch(() => toast.error("Failed to load accounts"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        {[0, 1].map((i) => (
+          <Card key={i}>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-4 rounded" />
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-4 w-14 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-64 mt-1" />
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FieldSkeleton />
+                <FieldSkeleton />
+                <FieldSkeleton />
+                <FieldSkeleton />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (accounts.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No accounts found. Create one from the account switcher in the top bar.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {accounts.map((account) => (
+        <AccountCard
+          key={account.id}
+          account={account}
+          isActive={account.id === activeAccountId}
+        />
+      ))}
     </div>
   );
 }
@@ -688,36 +788,22 @@ export default function SettingsPage() {
     timezone: "America/New_York",
     currency: "USD",
   });
-  const [sandbox, setSandbox] = React.useState<SandboxSettings | null>(null);
 
   React.useEffect(() => {
-    async function fetchData() {
-      try {
-        const [profileRes, settingsRes] = await Promise.all([
-          fetch("/api/v1/auth/me"),
-          fetch("/api/v1/accounts/settings"),
-        ]);
-        const profileData = await profileRes.json();
-        const settingsData = await settingsRes.json();
-
-        if (profileData.user) {
+    fetch("/api/v1/auth/me")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.user) {
           setProfile({
-            email: profileData.user.email ?? "",
-            name: profileData.user.name ?? "",
-            timezone: profileData.user.timezone ?? "America/New_York",
-            currency: profileData.user.currency ?? "USD",
+            email: data.user.email ?? "",
+            name: data.user.name ?? "",
+            timezone: data.user.timezone ?? "America/New_York",
+            currency: data.user.currency ?? "USD",
           });
         }
-        if (settingsData.settings) {
-          setSandbox(settingsData.settings as SandboxSettings);
-        }
-      } catch {
-        toast.error("Failed to load settings");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchData();
+      })
+      .catch(() => toast.error("Failed to load profile"))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -726,7 +812,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Manage your profile and sandbox account preferences.
+          Manage your profile and trading account preferences.
         </p>
       </div>
 
@@ -735,7 +821,7 @@ export default function SettingsPage() {
       <Tabs defaultValue="profile">
         <TabsList>
           <TabsTrigger value="profile">Profile</TabsTrigger>
-          <TabsTrigger value="sandbox">Sandbox Account</TabsTrigger>
+          <TabsTrigger value="accounts">Accounts</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6">
@@ -746,12 +832,8 @@ export default function SettingsPage() {
           />
         </TabsContent>
 
-        <TabsContent value="sandbox" className="mt-6">
-          <SandboxTab
-            loading={loading}
-            sandbox={sandbox}
-            setSandbox={setSandbox}
-          />
+        <TabsContent value="accounts" className="mt-6">
+          <AccountsTab />
         </TabsContent>
       </Tabs>
     </div>

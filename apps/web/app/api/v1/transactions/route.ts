@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 
 export async function GET(req: NextRequest) {
   const requestAuth = await authenticateRequest(req);
@@ -8,9 +9,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, req);
 
   if (!account) {
     return NextResponse.json({ transactions: [] });

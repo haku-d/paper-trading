@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -30,9 +31,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, FlaskConical, Plus, Trash2, Zap } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────
+
+interface AccountSummary {
+  id: string;
+  name: string;
+  mode: "SANDBOX" | "LIVE";
+}
 
 interface ApiKey {
   id: string;
@@ -42,6 +49,7 @@ interface ApiKey {
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
+  account: AccountSummary | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────
@@ -55,18 +63,42 @@ function formatDate(iso: string | null): string {
   });
 }
 
+function ModeBadge({ mode }: { mode: "SANDBOX" | "LIVE" }) {
+  if (mode === "SANDBOX") {
+    return (
+      <Badge variant="secondary" className="gap-1 text-xs font-normal">
+        <FlaskConical className="size-3" />
+        Sandbox
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      variant="default"
+      className="gap-1 text-xs font-normal bg-emerald-600 hover:bg-emerald-700"
+    >
+      <Zap className="size-3" />
+      Live
+    </Badge>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────
 
 export default function ApiKeysPage() {
   const [keys, setKeys] = React.useState<ApiKey[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const [keysLoading, setKeysLoading] = React.useState(true);
+  const [accounts, setAccounts] = React.useState<AccountSummary[]>([]);
+  const [accountsLoading, setAccountsLoading] = React.useState(true);
+
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [nameInput, setNameInput] = React.useState("");
+  const [selectedAccountId, setSelectedAccountId] = React.useState("");
   const [creating, setCreating] = React.useState(false);
   const [plaintextKey, setPlaintextKey] = React.useState<string | null>(null);
   const [revokingId, setRevokingId] = React.useState<string | null>(null);
 
-  // ── Fetch keys on mount ───────────────────────────────
+  // ── Fetch keys ────────────────────────────────────────
 
   async function fetchKeys() {
     try {
@@ -77,25 +109,44 @@ export default function ApiKeysPage() {
     } catch {
       toast.error("Failed to load API keys");
     } finally {
-      setLoading(false);
+      setKeysLoading(false);
+    }
+  }
+
+  // ── Fetch accounts ────────────────────────────────────
+
+  async function fetchAccounts() {
+    try {
+      const res = await fetch("/api/v1/accounts");
+      if (!res.ok) throw new Error("Failed to load accounts");
+      const data = await res.json();
+      setAccounts(data.accounts ?? []);
+    } catch {
+      toast.error("Failed to load accounts");
+    } finally {
+      setAccountsLoading(false);
     }
   }
 
   React.useEffect(() => {
     fetchKeys();
+    fetchAccounts();
   }, []);
 
   // ── Create key ────────────────────────────────────────
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!nameInput.trim()) return;
+    if (!nameInput.trim() || !selectedAccountId) return;
     setCreating(true);
     try {
       const res = await fetch("/api/v1/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: nameInput.trim() }),
+        body: JSON.stringify({
+          name: nameInput.trim(),
+          accountId: selectedAccountId,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -105,6 +156,7 @@ export default function ApiKeysPage() {
       setPlaintextKey(data.plaintextKey);
       setKeys((prev) => [data.apiKey, ...prev]);
       setNameInput("");
+      setSelectedAccountId("");
     } catch {
       toast.error("Failed to create API key");
     } finally {
@@ -137,6 +189,7 @@ export default function ApiKeysPage() {
     if (!open) {
       setPlaintextKey(null);
       setNameInput("");
+      setSelectedAccountId("");
     }
     setDialogOpen(open);
   }
@@ -156,7 +209,8 @@ export default function ApiKeysPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">API Keys</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Generate keys for MCP / programmatic access.
+            Generate keys for MCP / programmatic access. Each key is scoped to a
+            specific trading account.
           </p>
         </div>
         <Button onClick={() => setDialogOpen(true)} className="shrink-0">
@@ -170,7 +224,8 @@ export default function ApiKeysPage() {
         <CardHeader>
           <CardTitle>Your Keys</CardTitle>
           <CardDescription>
-            Active API keys for your account. Revoke keys you no longer need.
+            Active API keys. Each key can only access the account it was created
+            for. Revoke keys you no longer need.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
@@ -179,6 +234,7 @@ export default function ApiKeysPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
+                  <TableHead>Account</TableHead>
                   <TableHead>Prefix</TableHead>
                   <TableHead>Scopes</TableHead>
                   <TableHead>Created</TableHead>
@@ -187,11 +243,14 @@ export default function ApiKeysPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
+                {keysLoading ? (
                   Array.from({ length: 3 }).map((_, i) => (
                     <TableRow key={i}>
                       <TableCell>
                         <Skeleton className="h-4 w-32" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-5 w-28 rounded-full" />
                       </TableCell>
                       <TableCell>
                         <Skeleton className="h-4 w-20" />
@@ -213,7 +272,7 @@ export default function ApiKeysPage() {
                 ) : keys.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={6}
+                      colSpan={7}
                       className="h-24 text-center text-muted-foreground text-sm"
                     >
                       No API keys yet. Create one to get started.
@@ -223,6 +282,18 @@ export default function ApiKeysPage() {
                   keys.map((key) => (
                     <TableRow key={key.id}>
                       <TableCell className="font-medium">{key.name}</TableCell>
+                      <TableCell>
+                        {key.account ? (
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm">{key.account.name}</span>
+                            <ModeBadge mode={key.account.mode} />
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            —
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">
                           {key.keyPrefix}…
@@ -304,7 +375,7 @@ export default function ApiKeysPage() {
               </DialogFooter>
             </div>
           ) : (
-            /* ── Name form ── */
+            /* ── Create form ── */
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="key-name">Key Name</Label>
@@ -318,13 +389,42 @@ export default function ApiKeysPage() {
                   autoFocus
                 />
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="key-account">Trading Account</Label>
+                {accountsLoading ? (
+                  <Skeleton className="h-9 w-full" />
+                ) : (
+                  <Select
+                    id="key-account"
+                    value={selectedAccountId}
+                    onChange={(e) => setSelectedAccountId(e.target.value)}
+                    placeholder="Select an account…"
+                    required
+                  >
+                    {accounts.map((acct) => (
+                      <SelectItem key={acct.id} value={acct.id}>
+                        {acct.name} (
+                        {acct.mode === "SANDBOX" ? "Sandbox" : "Live"})
+                      </SelectItem>
+                    ))}
+                  </Select>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  The key will only be able to access this account.
+                </p>
+              </div>
+
               <DialogFooter>
                 <DialogClose asChild>
                   <Button type="button" variant="outline">
                     Cancel
                   </Button>
                 </DialogClose>
-                <Button type="submit" disabled={creating || !nameInput.trim()}>
+                <Button
+                  type="submit"
+                  disabled={creating || !nameInput.trim() || !selectedAccountId}
+                >
                   {creating ? "Creating…" : "Create"}
                 </Button>
               </DialogFooter>

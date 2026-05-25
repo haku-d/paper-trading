@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { PlaceOrderSchema } from "@/lib/validations/order";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 
 // ─── GET ─────────────────────────────────────────────
 
@@ -16,13 +17,11 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const status = searchParams.get("status");         // e.g. "open" | "filled" | "canceled"
+  const status = searchParams.get("status"); // e.g. "open" | "filled" | "canceled"
   const symbol = searchParams.get("symbol");
   const limit = Math.min(parseInt(searchParams.get("limit") ?? "50"), 200);
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
     return NextResponse.json({ orders: [] });
@@ -31,9 +30,11 @@ export async function GET(request: Request) {
   // Map friendly status string to DB enum values
   const statusFilter: string[] | undefined = (() => {
     if (!status) return undefined;
-    if (status === "open") return ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"];
+    if (status === "open")
+      return ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"];
     if (status === "filled") return ["FILLED"];
-    if (status === "canceled") return ["CANCELED", "DONE_FOR_DAY", "EXPIRED", "REJECTED"];
+    if (status === "canceled")
+      return ["CANCELED", "DONE_FOR_DAY", "EXPIRED", "REJECTED"];
     return undefined;
   })();
 
@@ -72,7 +73,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ orders });
   } catch (err) {
     console.error("[GET /api/v1/orders]", err);
-    return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to fetch orders" },
+      { status: 500 },
+    );
   }
 }
 
@@ -102,12 +106,13 @@ export async function POST(request: Request) {
   const input = parsed.data;
 
   // Find the user's sandbox account
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
-    return NextResponse.json({ error: "Sandbox account not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Sandbox account not found" },
+      { status: 404 },
+    );
   }
 
   // ── Buying-power check for buy orders ─────────────
@@ -126,11 +131,14 @@ export async function POST(request: Request) {
         const cachedQuote = await prisma.quoteCache.findUnique({
           where: { symbol: input.symbol },
         });
-        const estimatedPrice = cachedQuote ? Number(cachedQuote.lastPrice) * 1.01 : 0;
+        const estimatedPrice = cachedQuote
+          ? Number(cachedQuote.lastPrice) * 1.01
+          : 0;
         estimatedCost = estimatedPrice > 0 ? input.qty * estimatedPrice : 0;
       } else {
         // LIMIT order: use the limit price as the cost estimate
-        estimatedCost = input.qty * (input.limit_price ?? input.stop_price ?? 0);
+        estimatedCost =
+          input.qty * (input.limit_price ?? input.stop_price ?? 0);
       }
     } else {
       estimatedCost = 0;
@@ -145,9 +153,11 @@ export async function POST(request: Request) {
   }
 
   // ── Sell-side: verify position exists ──────────────
-  if ((input.side === "SELL") && input.qty) {
+  if (input.side === "SELL" && input.qty) {
     const position = await prisma.position.findUnique({
-      where: { accountId_symbol: { accountId: account.id, symbol: input.symbol } },
+      where: {
+        accountId_symbol: { accountId: account.id, symbol: input.symbol },
+      },
     });
     const held = position ? Number(position.quantity) : 0;
     if (held < input.qty) {
@@ -180,13 +190,19 @@ export async function POST(request: Request) {
 
     // Fire-and-forget: process asynchronously so the response returns quickly
     fillEngine.processNewOrder(order.id).catch((err) => {
-      console.error(`[POST /api/v1/orders] processNewOrder error for ${order.id}:`, err);
+      console.error(
+        `[POST /api/v1/orders] processNewOrder error for ${order.id}:`,
+        err,
+      );
     });
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (err) {
     console.error("[POST /api/v1/orders]", err);
-    return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to create order" },
+      { status: 500 },
+    );
   }
 }
 
@@ -201,12 +217,13 @@ export async function DELETE(request: Request) {
   const { searchParams } = new URL(request.url);
   const symbol = searchParams.get("symbol");
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
-    return NextResponse.json({ error: "Sandbox account not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Sandbox account not found" },
+      { status: 404 },
+    );
   }
 
   try {
@@ -222,6 +239,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ canceledCount: result.count });
   } catch (err) {
     console.error("[DELETE /api/v1/orders]", err);
-    return NextResponse.json({ error: "Failed to cancel orders" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to cancel orders" },
+      { status: 500 },
+    );
   }
 }

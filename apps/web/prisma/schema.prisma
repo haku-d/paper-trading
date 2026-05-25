@@ -78,6 +78,7 @@ model VerificationToken {
 model ApiKey {
   id         String    @id @default(cuid())
   userId     String
+  accountId  String?
   name       String
   keyHash    String    @unique
   keyPrefix  String
@@ -87,7 +88,8 @@ model ApiKey {
   revoked    Boolean   @default(false)
   createdAt  DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
 }
 
 // ─────────────────────────────────────────────────────
@@ -120,8 +122,8 @@ model Account {
   transactions    Transaction[]
   equitySnapshots EquitySnapshot[]
   snapTradeCxn    SnapTradeConnection? @relation(fields: [snapTradeCxnId], references: [id])
+  apiKeys         ApiKey[]
 
-  @@unique([userId, mode])
 }
 
 // ─────────────────────────────────────────────────────
@@ -364,6 +366,7 @@ model PriceAlert {
 
 model QuoteCache {
   symbol    String   @id
+  shortName String?
   lastPrice Decimal  @db.Decimal(18, 4)
   bidPrice  Decimal? @db.Decimal(18, 4)
   askPrice  Decimal? @db.Decimal(18, 4)

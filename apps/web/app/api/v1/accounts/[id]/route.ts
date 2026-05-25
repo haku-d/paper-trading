@@ -1,0 +1,86 @@
+// PATCH /api/v1/accounts/[id] — update name, slippage, or initial balance
+
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { authenticateRequest } from "@/lib/auth/request-auth";
+
+const UpdateAccountSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100).optional(),
+  slippageBps: z
+    .number()
+    .int()
+    .min(0, "Slippage cannot be negative")
+    .max(500, "Slippage cannot exceed 500 bps")
+    .optional(),
+  initialBalance: z
+    .number()
+    .min(1000, "Initial balance must be at least $1,000")
+    .max(10_000_000, "Initial balance cannot exceed $10,000,000")
+    .optional(),
+});
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const requestAuth = await authenticateRequest(request);
+  if (!requestAuth?.userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  const account = await prisma.account.findFirst({
+    where: { id, userId: requestAuth.userId, active: true },
+  });
+  if (!account) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = UpdateAccountSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 422 },
+    );
+  }
+
+  const { name, slippageBps, initialBalance } = parsed.data;
+  if (name === undefined && slippageBps === undefined && initialBalance === undefined) {
+    return NextResponse.json({ error: "No fields to update" }, { status: 400 });
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (name !== undefined) updateData.name = name;
+  // slippage and initial balance are sandbox-only concepts
+  if (slippageBps !== undefined && account.mode === "SANDBOX") {
+    updateData.slippageBps = slippageBps;
+  }
+  if (initialBalance !== undefined && account.mode === "SANDBOX") {
+    updateData.initialBalance = initialBalance;
+  }
+
+  const updated = await prisma.account.update({
+    where: { id: account.id },
+    data: updateData,
+    select: {
+      id: true,
+      mode: true,
+      name: true,
+      currency: true,
+      cashBalance: true,
+      initialBalance: true,
+      slippageBps: true,
+    },
+  });
+
+  return NextResponse.json({ account: updated });
+}

@@ -4,14 +4,20 @@ import { prisma } from "@/lib/db";
 
 export type RequestAuth = {
   userId: string;
+  accountId: string | null;
   scopes: string[];
   mode: "api_key" | "session";
 };
 
 const DEFAULT_SCOPES = ["sandbox:read", "sandbox:write"];
 
-export async function authenticateRequest(request: Request): Promise<RequestAuth | null> {
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+export async function authenticateRequest(
+  request: Request,
+): Promise<RequestAuth | null> {
+  const bearer = request.headers
+    .get("authorization")
+    ?.replace(/^Bearer\s+/i, "")
+    .trim();
 
   if (bearer?.startsWith("pt_")) {
     const prefix = bearer.slice(0, 8);
@@ -34,6 +40,7 @@ export async function authenticateRequest(request: Request): Promise<RequestAuth
 
     return {
       userId: key.userId,
+      accountId: key.accountId ?? null,
       scopes: key.scopes.length > 0 ? key.scopes : DEFAULT_SCOPES,
       mode: "api_key",
     };
@@ -44,6 +51,7 @@ export async function authenticateRequest(request: Request): Promise<RequestAuth
 
   return {
     userId: session.user.id,
+    accountId: null,
     scopes: DEFAULT_SCOPES,
     mode: "session",
   };

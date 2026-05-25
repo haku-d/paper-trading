@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 
 export async function GET(request: Request) {
   const requestAuth = await authenticateRequest(request);
@@ -11,9 +12,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
     return NextResponse.json({ positions: [] });
@@ -41,12 +40,14 @@ export async function GET(request: Request) {
 
   // Compute unrealized P&L and update currentPrice in DB (fire-and-forget)
   const enriched = positions.map((p) => {
-    const currentPrice = quoteMap.get(p.symbol) ?? Number(p.currentPrice) ?? Number(p.averageCost);
+    const currentPrice =
+      quoteMap.get(p.symbol) ?? Number(p.currentPrice) ?? Number(p.averageCost);
     const qty = Number(p.quantity);
     const avgCost = Number(p.averageCost);
     const marketValue = currentPrice * qty;
     const unrealizedPnl = (currentPrice - avgCost) * qty;
-    const unrealizedPnlPct = avgCost > 0 ? ((currentPrice - avgCost) / avgCost) * 100 : 0;
+    const unrealizedPnlPct =
+      avgCost > 0 ? ((currentPrice - avgCost) / avgCost) * 100 : 0;
 
     // Fire-and-forget price update
     if (quoteMap.has(p.symbol)) {

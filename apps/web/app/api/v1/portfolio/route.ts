@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { Decimal } from "@prisma/client/runtime/library";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 
 export async function GET(request: Request) {
   const requestAuth = await authenticateRequest(request);
@@ -10,9 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const account = await prisma.account.findFirst({
-    where: { userId: requestAuth.userId, mode: "SANDBOX", active: true },
-  });
+  const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
     return NextResponse.json({
@@ -48,7 +47,8 @@ export async function GET(request: Request) {
     const quoteMap = new Map(quotes.map((q) => [q.symbol, q.price]));
 
     for (const p of positions) {
-      const currentPrice = quoteMap.get(p.symbol) ?? Number(p.currentPrice ?? p.averageCost);
+      const currentPrice =
+        quoteMap.get(p.symbol) ?? Number(p.currentPrice ?? p.averageCost);
       const qty = Number(p.quantity);
       marketValue += currentPrice * qty;
       unrealizedPnl += Number(p.unrealizedPnl ?? new Decimal(0));
@@ -68,7 +68,9 @@ export async function GET(request: Request) {
     orderBy: { snapshotAt: "desc" },
   });
 
-  const baseEquity = lastSnapshot ? Number(lastSnapshot.equity) : initialBalance;
+  const baseEquity = lastSnapshot
+    ? Number(lastSnapshot.equity)
+    : initialBalance;
   const dailyPnl = equity - baseEquity;
   const dailyPnlPct = baseEquity !== 0 ? (dailyPnl / baseEquity) * 100 : 0;
 
