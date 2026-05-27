@@ -16,6 +16,17 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useTradingModeStore } from "@/store/trading-mode";
 import { PlusCircle, X } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -64,7 +75,13 @@ function sideBadgeClass(side: string) {
     : "border-transparent bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-400";
 }
 
-type BadgeVariant = "default" | "secondary" | "destructive" | "outline" | "success" | "warning";
+type BadgeVariant =
+  | "default"
+  | "secondary"
+  | "destructive"
+  | "outline"
+  | "success"
+  | "warning";
 
 function statusBadgeVariant(status: string): BadgeVariant {
   switch (status) {
@@ -152,8 +169,8 @@ function OrderTableBody({
           order.limitPrice != null
             ? fmtCurrency(order.limitPrice)
             : order.stopPrice != null
-            ? fmtCurrency(order.stopPrice)
-            : "—";
+              ? fmtCurrency(order.stopPrice)
+              : "—";
 
         return (
           <TableRow key={order.id}>
@@ -288,16 +305,27 @@ export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
   });
 
   const [cancelingId, setCancelingId] = React.useState<string | null>(null);
+  const [liveConfirmId, setLiveConfirmId] = React.useState<string | null>(null);
+  const mode = useTradingModeStore((s) => s.mode);
 
   const openOrders = openData?.orders ?? [];
   // History = everything that is NOT in an "open" status bucket
   const historyOrders = (allData?.orders ?? []).filter(
-    (o) => !OPEN_STATUSES.has(o.status)
+    (o) => !OPEN_STATUSES.has(o.status),
   );
 
-  // ─── Cancel handler ───────────────────────────────────────────────────────
+  // ─── Cancel handler ─────────────────────────────────────────────────────
 
   async function handleCancel(id: string) {
+    // Live mode: require confirmation before canceling
+    if (mode === "live") {
+      setLiveConfirmId(id);
+      return;
+    }
+    await performCancel(id);
+  }
+
+  async function performCancel(id: string) {
     setCancelingId(id);
     try {
       const res = await fetch(`/api/v1/orders/${id}`, { method: "DELETE" });
@@ -318,67 +346,106 @@ export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {openOrders.length > 0 && (
-            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
-              {openOrders.length} open
-            </span>
-          )}
-        </div>
-        <Button size="sm" onClick={() => onPlaceOrder?.()}>
-          <PlusCircle className="size-4" />
-          Place Order
-        </Button>
-      </div>
-
-      {/* Tabs */}
-      <Tabs defaultValue="open">
-        <TabsList>
-          <TabsTrigger value="open" className="gap-1.5">
-            Open
+    <>
+      <div className="space-y-4">
+        {/* Toolbar */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
             {openOrders.length > 0 && (
-              <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-px text-[10px] font-bold leading-none">
-                {openOrders.length}
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+                {openOrders.length} open
               </span>
             )}
-          </TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
-        </TabsList>
+          </div>
+          <Button size="sm" onClick={() => onPlaceOrder?.()}>
+            <PlusCircle className="size-4" />
+            Place Order
+          </Button>
+        </div>
 
-        {/* Open orders tab */}
-        <TabsContent value="open" className="mt-3">
-          {openLoading ? (
-            <div className="space-y-2 pt-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : (
-            <OrderTable
-              orders={openOrders}
-              showCancel
-              onCancel={handleCancel}
-              cancelingId={cancelingId}
-            />
-          )}
-        </TabsContent>
+        {/* Tabs */}
+        <Tabs defaultValue="open">
+          <TabsList>
+            <TabsTrigger value="open" className="gap-1.5">
+              Open
+              {openOrders.length > 0 && (
+                <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-px text-[10px] font-bold leading-none">
+                  {openOrders.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+          </TabsList>
 
-        {/* History tab */}
-        <TabsContent value="history" className="mt-3">
-          {allLoading ? (
-            <div className="space-y-2 pt-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          ) : (
-            <OrderTable orders={historyOrders} showCancel={false} />
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
+          {/* Open orders tab */}
+          <TabsContent value="open" className="mt-3">
+            {openLoading ? (
+              <div className="space-y-2 pt-2">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : (
+              <OrderTable
+                orders={openOrders}
+                showCancel
+                onCancel={handleCancel}
+                cancelingId={cancelingId}
+              />
+            )}
+          </TabsContent>
+
+          {/* History tab */}
+          <TabsContent value="history" className="mt-3">
+            {allLoading ? (
+              <div className="space-y-2 pt-2">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : (
+              <OrderTable orders={historyOrders} showCancel={false} />
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Live cancel confirmation dialog */}
+      <AlertDialog
+        open={liveConfirmId !== null}
+        onOpenChange={(open) => {
+          if (!open) setLiveConfirmId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel live order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancellation request will be sent to your brokerage. The
+              order may already be partially or fully filled before the
+              cancellation is processed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelingId !== null}>
+              Go Back
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancelingId !== null}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                if (liveConfirmId) {
+                  const id = liveConfirmId;
+                  setLiveConfirmId(null);
+                  await performCancel(id);
+                }
+              }}
+            >
+              {cancelingId !== null ? "Canceling…" : "Cancel Order"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

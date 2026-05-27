@@ -6,15 +6,16 @@ export function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     importAndStartOrderMonitor();
     importAndStartSnapshotter();
+    importAndStartLiveSyncer();
   }
 }
 
 export async function cleanup() {
   await importAndStopSnapshotter();
   await importAndStopOrderMonitor();
+  await importAndStopLiveSyncer();
 }
 
-// Lazy imports to avoid circular deps and ensure Node.js-only code stays out of Edge
 async function importAndStartOrderMonitor() {
   const { startOrderMonitor } = await import("./lib/trading/order-monitor");
   startOrderMonitor();
@@ -35,4 +36,16 @@ async function importAndStopSnapshotter() {
   const { stopEquitySnapshotter } =
     await import("./lib/trading/equity-snapshotter");
   stopEquitySnapshotter();
+}
+
+async function importAndStartLiveSyncer() {
+  const { startLiveAccountSyncer } =
+    await import("./lib/trading/live-account-syncer");
+  startLiveAccountSyncer();
+}
+
+async function importAndStopLiveSyncer() {
+  const { stopLiveAccountSyncer } =
+    await import("./lib/trading/live-account-syncer");
+  stopLiveAccountSyncer();
 }

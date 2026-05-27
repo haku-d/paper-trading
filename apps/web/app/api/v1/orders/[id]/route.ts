@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ReplaceOrderSchema } from "@/lib/validations/order";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { liveOrderEngine } from "@/lib/trading/live-order-engine";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -114,6 +115,7 @@ export async function DELETE(_req: Request, { params }: Params) {
 
   const order = await prisma.order.findFirst({
     where: { id, account: { userId: requestAuth.userId } },
+    include: { account: true },
   });
 
   if (!order) {
@@ -126,6 +128,21 @@ export async function DELETE(_req: Request, { params }: Params) {
       { error: `Cannot cancel order with status ${order.status}` },
       { status: 422 },
     );
+  }
+
+  if (order.account?.mode === "LIVE") {
+    // Route through live engine — calls SnapTrade and updates DB
+    try {
+      await liveOrderEngine.cancelOrder(order.id);
+    } catch (err) {
+      console.error("[DELETE /api/v1/orders/:id] live cancelOrder error:", err);
+      return NextResponse.json(
+        { error: (err as Error).message ?? "Failed to cancel live order" },
+        { status: 500 },
+      );
+    }
+    const updated = await prisma.order.findUnique({ where: { id } });
+    return NextResponse.json({ order: updated });
   }
 
   const updated = await prisma.order.update({

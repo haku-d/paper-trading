@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { PlaceOrderSchema } from "@/lib/validations/order";
 import { fillEngine } from "@/lib/trading/fill-engine";
+import { liveOrderEngine } from "@/lib/trading/live-order-engine";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 
@@ -109,62 +110,59 @@ export async function POST(request: Request) {
   const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
-    return NextResponse.json(
-      { error: "Sandbox account not found" },
-      { status: 404 },
-    );
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
-  // ── Buying-power check for buy orders ─────────────
-  const isBuy = input.side === "BUY" || input.side === "BUY_TO_COVER";
-  if (isBuy) {
-    const cashBalance = Number(account.cashBalance);
-    let estimatedCost: number;
+  // ── Buying-power / position checks (sandbox only) ──
+  // LIVE accounts: SnapTrade's impact check handles brokerage-side validation
+  if (account.mode !== "LIVE") {
+    // ── Buying-power check for buy orders ─────────────
+    const isBuy = input.side === "BUY" || input.side === "BUY_TO_COVER";
+    if (isBuy) {
+      const cashBalance = Number(account.cashBalance);
+      let estimatedCost: number;
 
-    if (input.notional) {
-      estimatedCost = input.notional;
-    } else if (input.qty) {
-      if (input.type === "MARKET") {
-        // Rough estimate — we don't want to hit the market data API for every validation,
-        // but we'll do a quick check with a 1% buffer.
-        // Actual fill will be validated by the engine; this is a best-effort guard.
-        const cachedQuote = await prisma.quoteCache.findUnique({
-          where: { symbol: input.symbol },
-        });
-        const estimatedPrice = cachedQuote
-          ? Number(cachedQuote.lastPrice) * 1.01
-          : 0;
-        estimatedCost = estimatedPrice > 0 ? input.qty * estimatedPrice : 0;
+      if (input.notional) {
+        estimatedCost = input.notional;
+      } else if (input.qty) {
+        if (input.type === "MARKET") {
+          const cachedQuote = await prisma.quoteCache.findUnique({
+            where: { symbol: input.symbol },
+          });
+          const estimatedPrice = cachedQuote
+            ? Number(cachedQuote.lastPrice) * 1.01
+            : 0;
+          estimatedCost = estimatedPrice > 0 ? input.qty * estimatedPrice : 0;
+        } else {
+          estimatedCost =
+            input.qty * (input.limit_price ?? input.stop_price ?? 0);
+        }
       } else {
-        // LIMIT order: use the limit price as the cost estimate
-        estimatedCost =
-          input.qty * (input.limit_price ?? input.stop_price ?? 0);
+        estimatedCost = 0;
       }
-    } else {
-      estimatedCost = 0;
+
+      if (estimatedCost > 0 && cashBalance < estimatedCost) {
+        return NextResponse.json(
+          { error: "Insufficient buying power", cashBalance, estimatedCost },
+          { status: 422 },
+        );
+      }
     }
 
-    if (estimatedCost > 0 && cashBalance < estimatedCost) {
-      return NextResponse.json(
-        { error: "Insufficient buying power", cashBalance, estimatedCost },
-        { status: 422 },
-      );
-    }
-  }
-
-  // ── Sell-side: verify position exists ──────────────
-  if (input.side === "SELL" && input.qty) {
-    const position = await prisma.position.findUnique({
-      where: {
-        accountId_symbol: { accountId: account.id, symbol: input.symbol },
-      },
-    });
-    const held = position ? Number(position.quantity) : 0;
-    if (held < input.qty) {
-      return NextResponse.json(
-        { error: "Insufficient shares", held, requested: input.qty },
-        { status: 422 },
-      );
+    // ── Sell-side: verify position exists ──────────────
+    if (input.side === "SELL" && input.qty) {
+      const position = await prisma.position.findUnique({
+        where: {
+          accountId_symbol: { accountId: account.id, symbol: input.symbol },
+        },
+      });
+      const held = position ? Number(position.quantity) : 0;
+      if (held < input.qty) {
+        return NextResponse.json(
+          { error: "Insufficient shares", held, requested: input.qty },
+          { status: 422 },
+        );
+      }
     }
   }
 
@@ -189,7 +187,8 @@ export async function POST(request: Request) {
     });
 
     // Fire-and-forget: process asynchronously so the response returns quickly
-    fillEngine.processNewOrder(order.id).catch((err) => {
+    const engine = account.mode === "LIVE" ? liveOrderEngine : fillEngine;
+    engine.processNewOrder(order.id).catch((err) => {
       console.error(
         `[POST /api/v1/orders] processNewOrder error for ${order.id}:`,
         err,
@@ -220,10 +219,7 @@ export async function DELETE(request: Request) {
   const account = await resolveAccount(requestAuth, request);
 
   if (!account) {
-    return NextResponse.json(
-      { error: "Sandbox account not found" },
-      { status: 404 },
-    );
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
   try {

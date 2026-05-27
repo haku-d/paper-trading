@@ -134,17 +134,20 @@ model SnapTradeConnection {
   id                  String    @id @default(cuid())
   userId              String
   snapTradeUserId     String
+  /// Stored AES-256-GCM encrypted as "iv:authTag:ciphertext" — never expose in API responses
   snapTradeUserSecret String
   authorizationId     String    @unique
   brokerage           String
   brokerageName       String
-  status              String    @default("active")
+  status              String    @default("active")  // "pending" | "active" | "removed" | "error"
   connectionType      String    @default("trade")
   lastSyncedAt        DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
   accounts Account[]
+
+  @@index([userId])
 }
 
 // ─────────────────────────────────────────────────────

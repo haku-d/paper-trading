@@ -7,7 +7,10 @@ import type { RequestAuth } from "./request-auth";
  * 2. For session auth, try the `active-account-id` cookie.
  * 3. Fall back to the user's first active SANDBOX account.
  */
-export async function resolveAccount(requestAuth: RequestAuth, request?: Request) {
+export async function resolveAccount(
+  requestAuth: RequestAuth,
+  request?: Request,
+) {
   // API key explicitly pinned to an account
   if (requestAuth.accountId) {
     return prisma.account.findFirst({
@@ -19,7 +22,7 @@ export async function resolveAccount(requestAuth: RequestAuth, request?: Request
     });
   }
 
-  // Session auth: honour the active-account-id cookie
+  // Session auth: honour the active-account-id cookie (works for both SANDBOX and LIVE)
   if (requestAuth.mode === "session" && request) {
     const cookieHeader = request.headers.get("cookie") ?? "";
     const match = cookieHeader.match(/(?:^|;\s*)active-account-id=([^;]+)/);

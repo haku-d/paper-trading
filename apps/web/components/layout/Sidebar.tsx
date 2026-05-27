@@ -21,6 +21,7 @@ import {
   Key,
   ChevronLeft,
   Bot,
+  Zap,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -34,6 +35,7 @@ const navItems = [
 
 const bottomNavItems = [
   { label: "MCP Setup", href: "/mcp", icon: Bot },
+  { label: "Brokerage", href: "/settings/brokerage", icon: Zap },
   { label: "API Keys", href: "/settings/api-keys", icon: Key },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
