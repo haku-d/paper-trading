@@ -28,11 +28,9 @@ export class SnapTradeService {
     if (existing) {
       return {
         snapUserId: existing.snapTradeUserId,
-        userSecret: decrypt(existing.snapTradeUserSecret),
+        userSecret: await decrypt(existing.snapTradeUserSecret),
       };
     }
-
-    console.log(`UserId: ${userId}`);
 
     const sdk = getSdk();
     const res = await sdk.authentication.registerSnapTradeUser({ userId });
@@ -56,7 +54,7 @@ export class SnapTradeService {
       create: {
         userId,
         snapTradeUserId: snapUserId,
-        snapTradeUserSecret: encrypt(userSecret),
+        snapTradeUserSecret: await encrypt(userSecret),
         authorizationId: `pending-${userId}`,
         brokerage: "",
         brokerageName: "",
@@ -64,7 +62,7 @@ export class SnapTradeService {
       },
       update: {
         snapTradeUserId: snapUserId,
-        snapTradeUserSecret: encrypt(userSecret),
+        snapTradeUserSecret: await encrypt(userSecret),
         brokerage: "",
         brokerageName: "",
         status: "pending",
@@ -75,12 +73,67 @@ export class SnapTradeService {
   }
 
   /**
+   * For personal-key plans that have already registered a SnapTrade user:
+   * validate the supplied credentials, persist them, then return a portal URL.
+   */
+  async getLoginPortalUrlForExistingUser(
+    userId: string,
+    snapTradeUserId: string,
+    snapTradeUserSecret: string,
+    options?: { broker?: string; reconnect?: string; customRedirect?: string },
+  ): Promise<string> {
+    const sdk = getSdk();
+
+    // Attempt login first — this validates the credentials before we persist anything
+    const res = await sdk.authentication.loginSnapTradeUser({
+      userId: snapTradeUserId,
+      userSecret: snapTradeUserSecret,
+      broker: options?.broker,
+      reconnect: options?.reconnect,
+      connectionType: "trade",
+      customRedirect: options?.customRedirect,
+    } as Parameters<typeof sdk.authentication.loginSnapTradeUser>[0]);
+
+    const redirectURI = (res.data as Record<string, unknown>).redirectURI as
+      | string
+      | undefined;
+    if (!redirectURI) {
+      throw new Error(
+        `SnapTrade loginSnapTradeUser did not return a redirectURI. Response: ${JSON.stringify(res.data)}`,
+      );
+    }
+
+    // Credentials are valid — upsert so they're used for all future calls
+    await prisma.snapTradeConnection.upsert({
+      where: { authorizationId: `pending-${userId}` },
+      create: {
+        userId,
+        snapTradeUserId,
+        snapTradeUserSecret: await encrypt(snapTradeUserSecret),
+        authorizationId: `pending-${userId}`,
+        brokerage: "",
+        brokerageName: "",
+        status: "pending",
+      },
+      update: {
+        snapTradeUserId,
+        snapTradeUserSecret: await encrypt(snapTradeUserSecret),
+        brokerage: "",
+        brokerageName: "",
+        status: "pending",
+      },
+    });
+
+    return redirectURI;
+  }
+
+  /**
    * Generate an OAuth portal URL for the user to connect their brokerage.
    * broker is optional (e.g. "WEALTHSIMPLE"); omit to show broker picker.
    */
   async getLoginPortalUrl(
     userId: string,
-    options?: { broker?: string; reconnect?: string },
+    options?: { broker?: string; reconnect?: string; customRedirect?: string },
   ): Promise<string> {
     const sdk = getSdk();
     const { snapUserId, userSecret } = await this.ensureUser(userId);
@@ -91,6 +144,7 @@ export class SnapTradeService {
       broker: options?.broker,
       reconnect: options?.reconnect,
       connectionType: "trade",
+      customRedirect: options?.customRedirect,
     } as Parameters<typeof sdk.authentication.loginSnapTradeUser>[0]);
 
     const redirectURI = (res.data as Record<string, unknown>).redirectURI as
@@ -102,6 +156,88 @@ export class SnapTradeService {
       );
     }
     return redirectURI;
+  }
+
+  // ── Connection sync ────────────────────────────────────
+
+  /**
+   * Fetch live SnapTrade authorizations and promote any pending DB records to active.
+   * Call this after the OAuth portal redirect as a fallback when webhooks are unavailable.
+   */
+  async syncConnections(
+    userId: string,
+  ): Promise<{ id: string; brokerage: string; brokerageName: string }[]> {
+    const { snapUserId, userSecret } = await this.ensureUser(userId);
+    const sdk = getSdk();
+
+    const res = await sdk.connections.listBrokerageAuthorizations({
+      userId: snapUserId,
+      userSecret,
+    });
+
+    const authorizations = (res.data ?? []) as Array<{
+      id?: string;
+      brokerage?: { slug?: string; name?: string };
+    }>;
+
+    for (const auth of authorizations) {
+      if (!auth.id) continue;
+
+      const existing = await prisma.snapTradeConnection.findFirst({
+        where: { authorizationId: auth.id },
+      });
+
+      if (existing) {
+        // Ensure status is active (may have been set to removed by stale webhook)
+        if (existing.status !== "active") {
+          await prisma.snapTradeConnection.update({
+            where: { id: existing.id },
+            data: {
+              status: "active",
+              brokerage: auth.brokerage?.slug ?? existing.brokerage,
+              brokerageName: auth.brokerage?.name ?? existing.brokerageName,
+            },
+          });
+        }
+      } else {
+        // Find the pending record for this user and promote it
+        const pending = await prisma.snapTradeConnection.findFirst({
+          where: { userId, status: "pending" },
+          orderBy: { createdAt: "desc" },
+        });
+
+        if (pending) {
+          await prisma.snapTradeConnection.update({
+            where: { id: pending.id },
+            data: {
+              authorizationId: auth.id,
+              brokerage: auth.brokerage?.slug ?? "",
+              brokerageName: auth.brokerage?.name ?? "",
+              status: "active",
+            },
+          });
+        } else {
+          // No pending record — create a fresh active connection
+          await prisma.snapTradeConnection.create({
+            data: {
+              userId,
+              snapTradeUserId: snapUserId,
+              snapTradeUserSecret: await encrypt(userSecret),
+              authorizationId: auth.id,
+              brokerage: auth.brokerage?.slug ?? "",
+              brokerageName: auth.brokerage?.name ?? "",
+              status: "active",
+            },
+          });
+        }
+      }
+    }
+
+    const active = await prisma.snapTradeConnection.findMany({
+      where: { userId, status: "active" },
+      select: { id: true, brokerage: true, brokerageName: true },
+    });
+    return active;
   }
 
   // ── Connections ────────────────────────────────────────
@@ -149,7 +285,7 @@ export class SnapTradeService {
 
     const sdk = getSdk();
     const snapUserId = connection.snapTradeUserId;
-    const userSecret = decrypt(connection.snapTradeUserSecret);
+    const userSecret = await decrypt(connection.snapTradeUserSecret);
     const externalAcctId = account.externalAcctId;
 
     // 1. Balances
@@ -258,7 +394,7 @@ export class SnapTradeService {
 
     const sdk = getSdk();
     const snapUserId = connection.snapTradeUserId;
-    const userSecret = decrypt(connection.snapTradeUserSecret);
+    const userSecret = await decrypt(connection.snapTradeUserSecret);
 
     const universalSymbolId = await this._resolveUniversalSymbolId(
       snapUserId,
@@ -319,7 +455,7 @@ export class SnapTradeService {
 
     const sdk = getSdk();
     const snapUserId = connection.snapTradeUserId;
-    const userSecret = decrypt(connection.snapTradeUserSecret);
+    const userSecret = await decrypt(connection.snapTradeUserSecret);
 
     await sdk.trading.cancelUserAccountOrder({
       userId: snapUserId,

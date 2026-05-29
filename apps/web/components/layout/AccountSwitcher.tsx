@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
+import { useRouter } from "next/navigation";
 import { FlaskConical, Zap, ChevronsUpDown, Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -259,6 +260,7 @@ function CreateAccountDialog({
 export function AccountSwitcher() {
   const { activeAccountId, setAccount } = useTradingModeStore();
   const [createOpen, setCreateOpen] = React.useState(false);
+  const router = useRouter();
 
   const { data, isLoading, mutate } = useSWR<{ accounts: TradingAccount[] }>(
     "/api/v1/accounts",
@@ -289,6 +291,7 @@ export function AccountSwitcher() {
       { revalidate: false },
     );
     setAccount(account.id, toStoreMode(account.mode));
+    router.refresh();
   }
 
   if (isLoading) {
@@ -329,7 +332,10 @@ export function AccountSwitcher() {
           {accounts.map((account) => (
             <DropdownMenuItem
               key={account.id}
-              onSelect={() => setAccount(account.id, toStoreMode(account.mode))}
+              onSelect={() => {
+                setAccount(account.id, toStoreMode(account.mode));
+                router.refresh();
+              }}
               className="gap-2"
             >
               <ModeIcon

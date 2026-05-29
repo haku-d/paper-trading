@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConnectionCard } from "@/components/settings/ConnectionCard";
 import { ConnectBrokerageButton } from "@/components/settings/ConnectBrokerageButton";
+import { ConnectExistingSnapTradeDialog } from "@/components/settings/ConnectExistingSnapTradeDialog";
 import { Zap } from "lucide-react";
 
 interface LinkedAccount {
@@ -49,7 +50,9 @@ export default function BrokeragePage() {
     <div className="max-w-2xl space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Brokerage Connections</h1>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Brokerage Connections
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Connect your brokerage account to enable live trading. Your orders
           will be executed in real time through SnapTrade.
@@ -68,12 +71,18 @@ export default function BrokeragePage() {
           <div className="flex size-12 items-center justify-center rounded-full bg-orange-500/15 mb-4">
             <Zap className="size-6 text-orange-500" />
           </div>
-          <h2 className="font-semibold text-lg mb-1">No brokerages connected</h2>
+          <h2 className="font-semibold text-lg mb-1">
+            No brokerages connected
+          </h2>
           <p className="text-sm text-muted-foreground max-w-xs mb-6">
             Connect your Wealthsimple (or any supported broker) account to start
             live trading from this app.
           </p>
           <ConnectBrokerageButton
+            knownConnectionIds={connectionIds}
+            onConnected={handleConnected}
+          />
+          <ConnectExistingSnapTradeDialog
             knownConnectionIds={connectionIds}
             onConnected={handleConnected}
           />
@@ -89,8 +98,13 @@ export default function BrokeragePage() {
             />
           ))}
 
-          <div className="pt-2">
+          <div className="pt-2 flex flex-wrap gap-2">
             <ConnectBrokerageButton
+              knownConnectionIds={connectionIds}
+              onConnected={handleConnected}
+              className="w-full sm:w-auto"
+            />
+            <ConnectExistingSnapTradeDialog
               knownConnectionIds={connectionIds}
               onConnected={handleConnected}
               className="w-full sm:w-auto"

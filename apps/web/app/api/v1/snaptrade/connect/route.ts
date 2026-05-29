@@ -1,5 +1,5 @@
 // POST /api/v1/snaptrade/connect
-// Body: { broker?: string, reconnect?: string }
+// Body: { broker?: string, reconnect?: string, callbackUrl?: string }
 // Returns: { redirectURI: string }
 
 import { NextResponse } from "next/server";
@@ -10,6 +10,7 @@ import { z } from "zod";
 const ConnectSchema = z.object({
   broker: z.string().optional(),
   reconnect: z.string().optional(),
+  callbackUrl: z.string().url().optional(),
 });
 
 export async function POST(request: Request) {
@@ -31,10 +32,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const redirectURI = await snapTradeService.getLoginPortalUrl(
-      auth.userId,
-      parsed.data,
-    );
+    const redirectURI = await snapTradeService.getLoginPortalUrl(auth.userId, {
+      broker: parsed.data.broker,
+      reconnect: parsed.data.reconnect,
+      customRedirect: parsed.data.callbackUrl,
+    });
     return NextResponse.json({ redirectURI });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -42,7 +44,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "Failed to generate SnapTrade login URL",
-        // expose detail in non-production environments to aid debugging
         ...(process.env.NODE_ENV !== "production" && { detail }),
       },
       { status: 500 },

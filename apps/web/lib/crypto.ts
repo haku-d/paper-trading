@@ -1,45 +1,77 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+const ALGORITHM = "AES-GCM";
+const TAG_LENGTH_BITS = 128; // 16 bytes
+const TAG_LENGTH_BYTES = TAG_LENGTH_BITS / 8;
 
-const ALGORITHM = "aes-256-gcm";
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const buf = new ArrayBuffer(hex.length / 2);
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 /** Lazily resolved 32-byte key from ENCRYPTION_KEY env var. */
-function getKey(): Buffer {
+async function getKey(): Promise<CryptoKey> {
   const hex = process.env.ENCRYPTION_KEY;
   if (!hex) throw new Error("ENCRYPTION_KEY environment variable is not set");
   if (hex.length !== 64)
     throw new Error(
       "ENCRYPTION_KEY must be a 64-character hex string (32 bytes)",
     );
-  return Buffer.from(hex, "hex");
+  return globalThis.crypto.subtle.importKey(
+    "raw",
+    hexToBytes(hex),
+    { name: ALGORITHM },
+    false,
+    ["encrypt", "decrypt"],
+  );
 }
 
 /** Encrypts plaintext → "iv:authTag:ciphertext" (all hex-encoded, colon-delimited) */
-export function encrypt(plaintext: string): string {
-  const KEY = getKey();
-  const iv = randomBytes(12); // 96-bit IV for GCM
-  const cipher = createCipheriv(ALGORITHM, KEY, iv);
-  const encrypted = Buffer.concat([
-    cipher.update(plaintext, "utf8"),
-    cipher.final(),
-  ]);
-  const authTag = cipher.getAuthTag();
-  return [
-    iv.toString("hex"),
-    authTag.toString("hex"),
-    encrypted.toString("hex"),
-  ].join(":");
+export async function encrypt(plaintext: string): Promise<string> {
+  const key = await getKey();
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12)); // 96-bit IV for GCM
+  const result = await globalThis.crypto.subtle.encrypt(
+    { name: ALGORITHM, iv, tagLength: TAG_LENGTH_BITS },
+    key,
+    new TextEncoder().encode(plaintext),
+  );
+  // Web Crypto appends the auth tag to the end of the ciphertext buffer
+  const resultBytes = new Uint8Array(result);
+  const ciphertext = resultBytes.slice(
+    0,
+    resultBytes.length - TAG_LENGTH_BYTES,
+  );
+  const authTag = resultBytes.slice(resultBytes.length - TAG_LENGTH_BYTES);
+  return [bytesToHex(iv), bytesToHex(authTag), bytesToHex(ciphertext)].join(
+    ":",
+  );
 }
 
 /** Decrypts "iv:authTag:ciphertext" → plaintext */
-export function decrypt(encoded: string): string {
-  const KEY = getKey();
+export async function decrypt(encoded: string): Promise<string> {
+  const key = await getKey();
   const [ivHex, authTagHex, encryptedHex] = encoded.split(":");
-  const iv = Buffer.from(ivHex, "hex");
-  const authTag = Buffer.from(authTagHex, "hex");
-  const encrypted = Buffer.from(encryptedHex, "hex");
-  const decipher = createDecipheriv(ALGORITHM, KEY, iv);
-  decipher.setAuthTag(authTag);
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
-    "utf8",
+  const iv = hexToBytes(ivHex);
+  const authTag = hexToBytes(authTagHex);
+  const ciphertext = hexToBytes(encryptedHex);
+  // Web Crypto expects ciphertext || authTag concatenated
+  const combined = new Uint8Array(
+    new ArrayBuffer(ciphertext.length + authTag.length),
   );
+  combined.set(ciphertext);
+  combined.set(authTag, ciphertext.length);
+  const result = await globalThis.crypto.subtle.decrypt(
+    { name: ALGORITHM, iv, tagLength: TAG_LENGTH_BITS },
+    key,
+    combined,
+  );
+  return new TextDecoder().decode(result);
 }
