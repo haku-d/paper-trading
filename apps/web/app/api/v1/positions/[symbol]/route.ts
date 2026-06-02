@@ -7,6 +7,8 @@ import { prisma } from "@/lib/db";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { Decimal } from "@prisma/client/runtime/library";
+import { rateLimit } from "@/lib/rate-limit";
+import { SymbolSchema } from "@/lib/validations/common";
 
 type Params = { params: Promise<{ symbol: string }> };
 
@@ -19,7 +21,11 @@ export async function GET(_req: Request, { params }: Params) {
   }
 
   const { symbol } = await params;
-  const sym = symbol.toUpperCase();
+  const parsedSymbol = SymbolSchema.safeParse(decodeURIComponent(symbol));
+  if (!parsedSymbol.success) {
+    return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+  }
+  const sym = parsedSymbol.data;
 
   const account = await prisma.account.findFirst({
     where: { userId: session.user.id, mode: "SANDBOX", active: true },
@@ -48,8 +54,18 @@ export async function DELETE(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const limited = rateLimit(`positions:close:${session.user.id}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   const { symbol } = await params;
-  const sym = symbol.toUpperCase();
+  const parsedSymbol = SymbolSchema.safeParse(decodeURIComponent(symbol));
+  if (!parsedSymbol.success) {
+    return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+  }
+  const sym = parsedSymbol.data;
 
   const account = await prisma.account.findFirst({
     where: { userId: session.user.id, mode: "SANDBOX", active: true },

@@ -1,6 +1,8 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { checkPriceAlertsForQuotes } from "@/lib/services/price-alerts";
+import { SymbolSchema } from "@/lib/validations/common";
 
 // GET /api/v1/market/stream?symbols=AAPL,MSFT,...
 // Server-Sent Events — streams live quote updates every 15 seconds
@@ -16,7 +18,9 @@ export async function GET(request: Request) {
 
   const symbols = symbolsParam
     .split(",")
-    .map((s) => s.trim().toUpperCase())
+    .map((s) => SymbolSchema.safeParse(s))
+    .filter((result) => result.success)
+    .map((result) => result.data)
     .filter(Boolean)
     .slice(0, 50);
 
@@ -54,6 +58,13 @@ export async function GET(request: Request) {
         for (const quote of initialQuotes) {
           send(`data: ${JSON.stringify({ type: "quote", data: quote })}\n\n`);
         }
+        const alerts = await checkPriceAlertsForQuotes(
+          session.user.id,
+          initialQuotes,
+        );
+        for (const alert of alerts) {
+          send(`data: ${JSON.stringify({ type: "alert", data: alert })}\n\n`);
+        }
       } catch (err) {
         console.warn("[SSE] Initial quote fetch failed:", err);
       }
@@ -69,6 +80,13 @@ export async function GET(request: Request) {
           const quotes = await marketDataService.getQuotes(symbols);
           for (const quote of quotes) {
             send(`data: ${JSON.stringify({ type: "quote", data: quote })}\n\n`);
+          }
+          const alerts = await checkPriceAlertsForQuotes(
+            session.user.id,
+            quotes,
+          );
+          for (const alert of alerts) {
+            send(`data: ${JSON.stringify({ type: "alert", data: alert })}\n\n`);
           }
         } catch (err) {
           console.warn("[SSE] Polling quote fetch failed:", err);

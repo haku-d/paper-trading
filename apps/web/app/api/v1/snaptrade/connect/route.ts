@@ -6,10 +6,12 @@ import { NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { snapTradeService } from "@/lib/services/snaptrade";
 import { z } from "zod";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema, ShortTextSchema } from "@/lib/validations/common";
 
 const ConnectSchema = z.object({
-  broker: z.string().optional(),
-  reconnect: z.string().optional(),
+  broker: ShortTextSchema(64, "Broker").optional(),
+  reconnect: RouteIdSchema.optional(),
   callbackUrl: z.string().url().optional(),
 });
 
@@ -18,6 +20,12 @@ export async function POST(request: Request) {
   if (!auth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`snaptrade:connect:${auth.userId}`, {
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {

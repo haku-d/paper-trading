@@ -36,8 +36,8 @@ const prismaMock = prisma as unknown as {
   position: { findUnique: ReturnType<typeof vi.fn> };
   order: { create: ReturnType<typeof vi.fn> };
 };
-const mdsMock = marketDataService as { getQuote: ReturnType<typeof vi.fn> };
-const fillEngineMock = fillEngine as { executeFill: ReturnType<typeof vi.fn> };
+const mdsMock = marketDataService as unknown as { getQuote: ReturnType<typeof vi.fn> };
+const fillEngineMock = fillEngine as unknown as { executeFill: ReturnType<typeof vi.fn> };
 
 const ctx = (symbol: string) => ({ params: Promise.resolve({ symbol }) });
 

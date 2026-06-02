@@ -25,7 +25,7 @@ import { fillEngine } from "@/lib/trading/fill-engine";
 import { DELETE, GET, POST } from "./route";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
-const fillEngineMock = fillEngine as {
+const fillEngineMock = fillEngine as unknown as {
   processNewOrder: ReturnType<typeof vi.fn>;
 };
 const prismaMock = prisma as unknown as {

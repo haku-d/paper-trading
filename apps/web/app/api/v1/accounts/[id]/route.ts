@@ -4,9 +4,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema, ShortTextSchema } from "@/lib/validations/common";
 
 const UpdateAccountSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100).optional(),
+  name: ShortTextSchema(100, "Name").optional(),
   slippageBps: z
     .number()
     .int()
@@ -29,7 +31,17 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`accounts:update:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid account id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   const account = await prisma.account.findFirst({
     where: { id, userId: requestAuth.userId, active: true },

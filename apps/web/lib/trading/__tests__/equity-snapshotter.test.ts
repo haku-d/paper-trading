@@ -26,7 +26,7 @@ describe("equity-snapshotter", () => {
     position: { findMany: ReturnType<typeof vi.fn> };
     equitySnapshot: { create: ReturnType<typeof vi.fn> };
   };
-  const mdsMock = marketDataService as {
+const mdsMock = marketDataService as unknown as {
     getQuotes: ReturnType<typeof vi.fn>;
   };
 

@@ -5,6 +5,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { z } from "zod";
+import { rateLimit } from "@/lib/rate-limit";
+import { ShortTextSchema } from "@/lib/validations/common";
 
 const UpdateSettingsSchema = z.object({
   slippageBps: z
@@ -13,7 +15,7 @@ const UpdateSettingsSchema = z.object({
     .min(0, "Slippage cannot be negative")
     .max(500, "Slippage cannot exceed 500 bps (5%)")
     .optional(),
-  name: z.string().min(1).max(100).optional(),
+  name: ShortTextSchema(100, "Name").optional(),
   initialBalance: z
     .number()
     .min(1000, "Initial balance must be at least $1,000")
@@ -61,6 +63,12 @@ export async function PATCH(request: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`accounts:settings:${session.user.id}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {

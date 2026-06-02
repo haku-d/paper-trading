@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -8,7 +9,7 @@ import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
-function loadEnvFile(filePath: string) {
+export function loadEnvFile(filePath: string) {
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, "utf8");
   for (const line of content.split(/\r?\n/)) {
@@ -43,11 +44,6 @@ const httpPort = Number(getArg("--port") ?? process.env.MCP_HTTP_PORT ?? "3001")
 const transportMode = getArg("--transport") ?? "stdio";
 const host = process.env.MCP_HTTP_HOST ?? "127.0.0.1";
 
-if (!apiKey) {
-  console.error("TRADING_API_KEY is required");
-  process.exit(1);
-}
-
 function getArg(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] : undefined;
@@ -73,7 +69,7 @@ function asError(err: unknown) {
   };
 }
 
-async function api(path: string, init?: RequestInit): Promise<unknown> {
+export async function api(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
     headers: {
@@ -93,7 +89,7 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
   return json;
 }
 
-async function resolveWatchlistId(idOrName: string): Promise<string> {
+export async function resolveWatchlistId(idOrName: string): Promise<string> {
   const data = await api("/watchlists");
   const watchlists = (data as { watchlists?: Array<{ id: string; name: string }> }).watchlists ?? [];
   const byId = watchlists.find((w) => w.id === idOrName);
@@ -103,7 +99,7 @@ async function resolveWatchlistId(idOrName: string): Promise<string> {
   throw new Error(`Watchlist not found: ${idOrName}`);
 }
 
-function buildServer(): McpServer {
+export function buildServer(): McpServer {
   const server = new McpServer({ name: "paper-trader", version: "0.0.0" });
 
   // Account & portfolio
@@ -470,8 +466,20 @@ async function startHttp() {
   });
 }
 
-if (transportMode === "http") {
-  await startHttp();
-} else {
-  await startStdio();
+export async function main() {
+  if (!apiKey) {
+    console.error("TRADING_API_KEY is required");
+    process.exit(1);
+  }
+
+  if (transportMode === "http") {
+    await startHttp();
+  } else {
+    await startStdio();
+  }
+}
+
+const entrypoint = process.argv[1] ? path.resolve(process.argv[1]) : "";
+if (entrypoint && fileURLToPath(import.meta.url) === entrypoint) {
+  await main();
 }

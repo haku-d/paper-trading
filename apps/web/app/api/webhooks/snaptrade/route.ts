@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { createHmac } from "crypto";
 import { prisma } from "@/lib/db";
 import { snapTradeService } from "@/lib/services/snaptrade";
+import { rateLimit, requestRateLimitKey } from "@/lib/rate-limit";
 
 function verifySignature(rawBody: string, signature: string): boolean {
   const expected = createHmac("sha256", process.env.SNAPTRADE_CONSUMER_KEY!)
@@ -14,6 +15,12 @@ function verifySignature(rawBody: string, signature: string): boolean {
 }
 
 export async function POST(request: Request) {
+  const limited = rateLimit(requestRateLimitKey(request, "webhooks:snaptrade"), {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   const rawBody = await request.text();
   const signature = request.headers.get("Signature") ?? "";
 

@@ -7,6 +7,8 @@ import { prisma } from "@/lib/db";
 import { ReplaceOrderSchema } from "@/lib/validations/order";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { liveOrderEngine } from "@/lib/trading/live-order-engine";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema } from "@/lib/validations/common";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -18,7 +20,11 @@ export async function GET(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid order id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   const order = await prisma.order.findFirst({
     where: { id, account: { userId: requestAuth.userId } },
@@ -40,7 +46,17 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`orders:replace:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid order id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   let body: unknown;
   try {
@@ -111,7 +127,17 @@ export async function DELETE(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`orders:cancel:${requestAuth.userId}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid order id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   const order = await prisma.order.findFirst({
     where: { id, account: { userId: requestAuth.userId } },

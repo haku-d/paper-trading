@@ -3,6 +3,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema } from "@/lib/validations/common";
 
 export async function POST(
   _request: Request,
@@ -13,7 +15,17 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`accounts:reset:${session.user.id}`, {
+    limit: 5,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid account id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   const account = await prisma.account.findFirst({
     where: { id, userId: session.user.id, active: true },

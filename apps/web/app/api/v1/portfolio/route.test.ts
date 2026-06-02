@@ -29,7 +29,7 @@ const prismaMock = prisma as unknown as {
   position: { findMany: ReturnType<typeof vi.fn> };
   equitySnapshot: { findFirst: ReturnType<typeof vi.fn> };
 };
-const mdsMock = marketDataService as {
+const mdsMock = marketDataService as unknown as {
   getQuotes: ReturnType<typeof vi.fn>;
 };
 

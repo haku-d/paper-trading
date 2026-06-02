@@ -3,15 +3,12 @@
 import * as React from "react";
 import useSWR from "swr";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuoteRow } from "./QuoteRow";
 import { type WatchlistSummary, type WatchlistDetail, type Quote } from "@/lib/market-data/types";
 import { cn } from "@/lib/utils";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
-
-const MAX_SYMBOLS = 5;
 
 interface DashboardWatchlistWidgetProps {
   className?: string;
@@ -32,8 +29,7 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
 
   const [quotes, setQuotes] = React.useState<Record<string, Quote>>({});
 
-  const symbols =
-    detailData?.watchlist?.items.slice(0, MAX_SYMBOLS).map((i) => i.symbol) ?? [];
+  const symbols = detailData?.watchlist?.items.map((i) => i.symbol) ?? [];
 
   // SSE for live prices
   React.useEffect(() => {
@@ -99,19 +95,6 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
 
   return (
     <div className={cn("space-y-1", className)}>
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-muted-foreground font-medium">
-          {defaultWatchlist.name}
-        </span>
-        <Link
-          href="/markets"
-          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        >
-          View All
-          <ArrowRight className="size-3" />
-        </Link>
-      </div>
-
       {symbols.map((symbol) => (
         <QuoteRow
           key={symbol}
@@ -119,15 +102,6 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
           quote={quotes[symbol] ?? null}
         />
       ))}
-
-      {(detailData?.watchlist?.items?.length ?? 0) > MAX_SYMBOLS && (
-        <Link
-          href="/markets"
-          className="block text-center text-xs text-muted-foreground hover:text-foreground py-1 transition-colors"
-        >
-          +{(detailData?.watchlist?.items?.length ?? 0) - MAX_SYMBOLS} more symbols
-        </Link>
-      )}
     </div>
   );
 }

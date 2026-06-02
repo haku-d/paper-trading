@@ -3,9 +3,16 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { registerSchema } from "@/lib/validations/auth";
 import type { Prisma } from "@prisma/client";
+import { rateLimit, requestRateLimitKey } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = rateLimit(requestRateLimitKey(req, "auth:register"), {
+      limit: 10,
+      windowMs: 60_000,
+    });
+    if (limited) return limited;
+
     const body = await req.json();
 
     // Validate input

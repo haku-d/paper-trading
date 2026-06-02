@@ -8,6 +8,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     account: {
       findMany: vi.fn(),
+      create: vi.fn(),
     },
   },
 }));
@@ -20,6 +21,7 @@ const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const prismaMock = prisma as unknown as {
   account: {
     findMany: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -61,6 +63,7 @@ describe("GET /api/v1/accounts", () => {
         currency: true,
         cashBalance: true,
         initialBalance: true,
+        slippageBps: true,
         createdAt: true,
         updatedAt: true,
       },

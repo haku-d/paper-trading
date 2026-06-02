@@ -33,7 +33,12 @@ export const CURRENCIES = [
 export type Currency = (typeof CURRENCIES)[number]["value"];
 
 export const updateProfileSchema = z.object({
-  name: z.string().max(100).nullable().optional(),
+  name: z
+    .preprocess(
+      (value) => (typeof value === "string" ? value.trim() : value),
+      z.string().max(100).nullable().optional(),
+    )
+    .transform((value) => (value === "" ? null : value)),
   timezone: z
     .string()
     .max(60)
@@ -58,8 +63,12 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const registerSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  email: z.string().email("Invalid email address"),
+  name: z.string().trim().min(1).max(100).optional(),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Invalid email address"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -67,7 +76,11 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Invalid email address"),
   password: z.string().min(1, "Password is required"),
 });
 

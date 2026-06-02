@@ -13,7 +13,7 @@ type OrderMonitorModule = typeof import("@/lib/trading/order-monitor");
 
 describe("order-monitor", () => {
   let monitor: OrderMonitorModule;
-  const fillEngineMock = fillEngine as {
+const fillEngineMock = fillEngine as unknown as {
     processPendingOrders: ReturnType<typeof vi.fn>;
     expireDayOrders: ReturnType<typeof vi.fn>;
   };

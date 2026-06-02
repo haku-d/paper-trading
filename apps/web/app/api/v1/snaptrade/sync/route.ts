@@ -5,12 +5,19 @@
 import { NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { snapTradeService } from "@/lib/services/snaptrade";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`snaptrade:sync:${auth.userId}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   try {
     const connections = await snapTradeService.syncConnections(auth.userId);

@@ -4,7 +4,6 @@ import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Table,
   TableHeader,
@@ -50,6 +49,7 @@ interface Order {
 
 export interface OrderBlotterProps {
   onPlaceOrder?: (symbol?: string) => void;
+  symbol?: string | null;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -138,25 +138,21 @@ function fmtTime(iso: string): string {
 
 function OrderTableBody({
   orders,
-  showCancel,
   onCancel,
   cancelingId,
 }: {
   orders: Order[];
-  showCancel: boolean;
   onCancel?: (id: string) => void;
   cancelingId?: string | null;
 }) {
-  const colspan = showCancel ? 11 : 10;
-
   if (!orders.length) {
     return (
       <TableRow>
         <TableCell
-          colSpan={colspan}
+          colSpan={11}
           className="py-12 text-center text-sm text-muted-foreground"
         >
-          {showCancel ? "No open orders" : "No order history"}
+          No orders
         </TableCell>
       </TableRow>
     );
@@ -171,6 +167,7 @@ function OrderTableBody({
             : order.stopPrice != null
               ? fmtCurrency(order.stopPrice)
               : "—";
+        const canCancel = OPEN_STATUSES.has(order.status);
 
         return (
           <TableRow key={order.id}>
@@ -219,8 +216,8 @@ function OrderTableBody({
               {fmtTime(order.submittedAt)}
             </TableCell>
 
-            {showCancel && (
-              <TableCell>
+            <TableCell>
+              {canCancel && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -232,8 +229,8 @@ function OrderTableBody({
                   <X className="size-3.5" />
                   <span className="sr-only">Cancel order</span>
                 </Button>
-              </TableCell>
-            )}
+              )}
+            </TableCell>
           </TableRow>
         );
       })}
@@ -245,12 +242,10 @@ function OrderTableBody({
 
 function OrderTable({
   orders,
-  showCancel,
   onCancel,
   cancelingId,
 }: {
   orders: Order[];
-  showCancel: boolean;
   onCancel?: (id: string) => void;
   cancelingId?: string | null;
 }) {
@@ -268,13 +263,12 @@ function OrderTable({
           <TableHead className="text-right">Filled Qty</TableHead>
           <TableHead className="text-right">Avg Fill</TableHead>
           <TableHead>Time</TableHead>
-          {showCancel && <TableHead className="w-10" />}
+          <TableHead className="w-10" />
         </TableRow>
       </TableHeader>
       <TableBody>
         <OrderTableBody
           orders={orders}
-          showCancel={showCancel}
           onCancel={onCancel}
           cancelingId={cancelingId}
         />
@@ -285,22 +279,19 @@ function OrderTable({
 
 // ─── OrderBlotter ─────────────────────────────────────────────────────────────
 
-export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
-  // Open orders — refresh every 3 s so fills show up quickly
-  const {
-    data: openData,
-    isLoading: openLoading,
-    mutate: mutateOpen,
-  } = useSWR<{ orders: Order[] }>("/api/v1/orders?status=open", fetcher, {
-    refreshInterval: 3000,
-  });
+export function OrderBlotter({ onPlaceOrder, symbol }: OrderBlotterProps) {
+  const selectedSymbol = symbol?.trim().toUpperCase();
+  const symbolQuery = selectedSymbol
+    ? `&symbol=${encodeURIComponent(selectedSymbol)}`
+    : "";
+  const allOrdersKey = `/api/v1/orders?limit=100${symbolQuery}`;
 
-  // All orders for history tab — refresh less aggressively
+  // All orders — refresh every 3 s so fills show up quickly.
   const {
     data: allData,
     isLoading: allLoading,
     mutate: mutateAll,
-  } = useSWR<{ orders: Order[] }>("/api/v1/orders?limit=100", fetcher, {
+  } = useSWR<{ orders: Order[] }>(allOrdersKey, fetcher, {
     refreshInterval: 10000,
   });
 
@@ -308,11 +299,10 @@ export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
   const [liveConfirmId, setLiveConfirmId] = React.useState<string | null>(null);
   const mode = useTradingModeStore((s) => s.mode);
 
-  const openOrders = openData?.orders ?? [];
-  // History = everything that is NOT in an "open" status bucket
-  const historyOrders = (allData?.orders ?? []).filter(
-    (o) => !OPEN_STATUSES.has(o.status),
-  );
+  const orders = allData?.orders ?? [];
+  const openOrderCount = orders.filter((o) =>
+    OPEN_STATUSES.has(o.status),
+  ).length;
 
   // ─── Cancel handler ─────────────────────────────────────────────────────
 
@@ -331,7 +321,7 @@ export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
       const res = await fetch(`/api/v1/orders/${id}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Order canceled");
-        await Promise.all([mutateOpen(), mutateAll()]);
+        await mutateAll();
       } else {
         const json = await res.json();
         toast.error(json?.error ?? "Failed to cancel order");
@@ -351,63 +341,31 @@ export function OrderBlotter({ onPlaceOrder }: OrderBlotterProps) {
         {/* Toolbar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            {openOrders.length > 0 && (
+            {openOrderCount > 0 && (
               <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
-                {openOrders.length} open
+                {openOrderCount} open
               </span>
             )}
           </div>
-          <Button size="sm" onClick={() => onPlaceOrder?.()}>
+          <Button size="sm" onClick={() => onPlaceOrder?.(selectedSymbol)}>
             <PlusCircle className="size-4" />
             Place Order
           </Button>
         </div>
 
-        {/* Tabs */}
-        <Tabs defaultValue="open">
-          <TabsList>
-            <TabsTrigger value="open" className="gap-1.5">
-              Open
-              {openOrders.length > 0 && (
-                <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-px text-[10px] font-bold leading-none">
-                  {openOrders.length}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="history">History</TabsTrigger>
-          </TabsList>
-
-          {/* Open orders tab */}
-          <TabsContent value="open" className="mt-3">
-            {openLoading ? (
-              <div className="space-y-2 pt-2">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : (
-              <OrderTable
-                orders={openOrders}
-                showCancel
-                onCancel={handleCancel}
-                cancelingId={cancelingId}
-              />
-            )}
-          </TabsContent>
-
-          {/* History tab */}
-          <TabsContent value="history" className="mt-3">
-            {allLoading ? (
-              <div className="space-y-2 pt-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : (
-              <OrderTable orders={historyOrders} showCancel={false} />
-            )}
-          </TabsContent>
-        </Tabs>
+        {allLoading ? (
+          <div className="space-y-2 pt-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </div>
+        ) : (
+          <OrderTable
+            orders={orders}
+            onCancel={handleCancel}
+            cancelingId={cancelingId}
+          />
+        )}
       </div>
 
       {/* Live cancel confirmation dialog */}

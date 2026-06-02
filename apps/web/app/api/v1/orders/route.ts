@@ -8,6 +8,8 @@ import { fillEngine } from "@/lib/trading/fill-engine";
 import { liveOrderEngine } from "@/lib/trading/live-order-engine";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
+import { rateLimit } from "@/lib/rate-limit";
+import { SymbolSchema } from "@/lib/validations/common";
 
 // ─── GET ─────────────────────────────────────────────
 
@@ -19,7 +21,13 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status"); // e.g. "open" | "filled" | "canceled"
-  const symbol = searchParams.get("symbol");
+  const parsedSymbol = searchParams.get("symbol")
+    ? SymbolSchema.safeParse(searchParams.get("symbol"))
+    : null;
+  if (parsedSymbol && !parsedSymbol.success) {
+    return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+  }
+  const symbol = parsedSymbol?.data;
   const limit = Math.min(parseInt(searchParams.get("limit") ?? "50"), 200);
 
   const account = await resolveAccount(requestAuth, request);
@@ -44,7 +52,7 @@ export async function GET(request: Request) {
       where: {
         accountId: account.id,
         ...(statusFilter && { status: { in: statusFilter as never[] } }),
-        ...(symbol && { symbol: symbol.toUpperCase() }),
+        ...(symbol && { symbol }),
       },
       orderBy: { submittedAt: "desc" },
       take: limit,
@@ -88,6 +96,12 @@ export async function POST(request: Request) {
   if (!requestAuth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`orders:create:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {
@@ -213,8 +227,20 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const limited = rateLimit(`orders:cancel-all:${requestAuth.userId}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
-  const symbol = searchParams.get("symbol");
+  const parsedSymbol = searchParams.get("symbol")
+    ? SymbolSchema.safeParse(searchParams.get("symbol"))
+    : null;
+  if (parsedSymbol && !parsedSymbol.success) {
+    return NextResponse.json({ error: "Invalid symbol" }, { status: 400 });
+  }
+  const symbol = parsedSymbol?.data;
 
   const account = await resolveAccount(requestAuth, request);
 
@@ -227,7 +253,7 @@ export async function DELETE(request: Request) {
       where: {
         accountId: account.id,
         status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
-        ...(symbol && { symbol: symbol.toUpperCase() }),
+        ...(symbol && { symbol }),
       },
       data: { status: "CANCELED", canceledAt: new Date() },
     });

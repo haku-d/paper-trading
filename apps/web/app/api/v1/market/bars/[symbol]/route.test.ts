@@ -15,7 +15,7 @@ import { marketDataService } from "@/lib/market-data/market-data-service";
 import { GET } from "./route";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
-const mdsMock = marketDataService as { getBars: ReturnType<typeof vi.fn> };
+const mdsMock = marketDataService as unknown as { getBars: ReturnType<typeof vi.fn> };
 
 describe("GET /api/v1/market/bars/[symbol]", () => {
   beforeEach(() => vi.clearAllMocks());

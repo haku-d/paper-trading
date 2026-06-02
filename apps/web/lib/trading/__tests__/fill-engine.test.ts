@@ -61,7 +61,7 @@ const prismaMock = prisma as unknown as {
   equitySnapshot: Record<string, ReturnType<typeof vi.fn>>;
 };
 
-const mdsMock = marketDataService as {
+const mdsMock = marketDataService as unknown as {
   getQuote: ReturnType<typeof vi.fn>;
   getQuotes: ReturnType<typeof vi.fn>;
 };
@@ -72,7 +72,7 @@ function makeAccount(overrides: Partial<Account> = {}): Account {
   return {
     id: "acct-1",
     userId: "user-1",
-    mode: "PAPER",
+    mode: "SANDBOX",
     name: "Test Account",
     currency: "USD",
     cashBalance: new Decimal("10000"),

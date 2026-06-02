@@ -3,6 +3,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema } from "@/lib/validations/common";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,7 +16,17 @@ export async function DELETE(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`api-keys:delete:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid API key id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   const apiKey = await prisma.apiKey.findFirst({
     where: { id, userId: requestAuth.userId, revoked: false },

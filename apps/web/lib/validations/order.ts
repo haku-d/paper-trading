@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SymbolSchema } from "./common";
 
 // ─────────────────────────────────────────────────────
 // Order placement validation schema
@@ -6,11 +7,7 @@ import { z } from "zod";
 
 export const PlaceOrderSchema = z
   .object({
-    symbol: z
-      .string()
-      .min(1, "Symbol is required")
-      .max(10, "Symbol too long")
-      .transform((s) => s.toUpperCase()),
+    symbol: SymbolSchema,
     side: z.enum(["BUY", "SELL", "SELL_SHORT", "BUY_TO_COVER"]),
     type: z.enum(["MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP"]),
     time_in_force: z.enum(["DAY", "GTC", "IOC", "FOK"]).default("DAY"),

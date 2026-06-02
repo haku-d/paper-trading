@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { AddSymbolSchema } from "@/lib/validations/watchlist";
 import { Prisma } from "@prisma/client";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema } from "@/lib/validations/common";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -13,7 +15,17 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`watchlists:add-symbol:${requestAuth.userId}`, {
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid watchlist id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   let body: unknown;
   try {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { CreateWatchlistSchema } from "@/lib/validations/watchlist";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
 
 // GET /api/v1/watchlists — list all watchlists for the authenticated user
 export async function GET(request: Request) {
@@ -46,6 +47,12 @@ export async function POST(request: Request) {
   if (!requestAuth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`watchlists:create:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {

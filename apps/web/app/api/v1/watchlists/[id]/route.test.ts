@@ -33,7 +33,7 @@ const prismaMock = prisma as unknown as {
     delete: ReturnType<typeof vi.fn>;
   };
 };
-const mdsMock = marketDataService as { getQuotes: ReturnType<typeof vi.fn> };
+const mdsMock = marketDataService as unknown as { getQuotes: ReturnType<typeof vi.fn> };
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe("/api/v1/watchlists/[id]", () => {

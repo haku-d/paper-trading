@@ -24,6 +24,7 @@ interface CandlestickChartProps {
   symbol: string;
   currency?: string;
   className?: string;
+  height?: number;
   selectedRange?: ChartRange;
   onRangeChange?: (range: ChartRange) => void;
 }
@@ -33,6 +34,7 @@ export function CandlestickChart({
   symbol,
   currency = "USD",
   className,
+  height = 400,
   selectedRange = "1y",
   onRangeChange,
 }: CandlestickChartProps) {
@@ -46,7 +48,7 @@ export function CandlestickChart({
 
     const chart = createChart(containerRef.current, {
       width: containerRef.current.clientWidth,
-      height: 400,
+      height,
       layout: {
         background: { color: "transparent" },
         textColor: "#9CA3AF",
@@ -98,7 +100,7 @@ export function CandlestickChart({
       chartRef.current = null;
       seriesRef.current = null;
     };
-  }, []);
+  }, [height]);
 
   // Update data when bars change
   React.useEffect(() => {
@@ -127,7 +129,7 @@ export function CandlestickChart({
             <Skeleton key={p.range} className="h-8 w-10" />
           ))}
         </div>
-        <Skeleton className="h-[400px] w-full rounded-lg" />
+        <Skeleton className="w-full rounded-lg" style={{ height }} />
       </div>
     );
   }
@@ -153,7 +155,7 @@ export function CandlestickChart({
       <div
         ref={containerRef}
         className="w-full rounded-lg overflow-hidden border bg-card"
-        style={{ height: 400 }}
+        style={{ height }}
         aria-label={`${symbol} candlestick chart`}
       />
     </div>

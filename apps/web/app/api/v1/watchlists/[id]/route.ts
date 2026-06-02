@@ -4,6 +4,8 @@ import { UpdateWatchlistSchema } from "@/lib/validations/watchlist";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import type { Quote } from "@/lib/market-data/types";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema } from "@/lib/validations/common";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -17,7 +19,11 @@ export async function GET(_request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid watchlist id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   try {
     const watchlist = await prisma.watchlist.findUnique({
@@ -80,7 +86,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`watchlists:update:${requestAuth.userId}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid watchlist id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   let body: unknown;
   try {
@@ -126,7 +142,17 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { id } = await params;
+  const limited = rateLimit(`watchlists:delete:${requestAuth.userId}`, {
+    limit: 30,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
+  const parsedId = RouteIdSchema.safeParse((await params).id);
+  if (!parsedId.success) {
+    return NextResponse.json({ error: "Invalid watchlist id" }, { status: 400 });
+  }
+  const id = parsedId.data;
 
   try {
     // Verify ownership before deletion

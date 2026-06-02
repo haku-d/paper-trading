@@ -6,6 +6,7 @@ import {
   updateProfileSchema,
   changePasswordSchema,
 } from "@/lib/validations/auth";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function GET() {
   const session = await auth();
@@ -38,6 +39,12 @@ export async function PATCH(req: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`auth:me:${session.user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {

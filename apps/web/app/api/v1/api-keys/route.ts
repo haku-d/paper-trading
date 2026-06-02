@@ -4,8 +4,16 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { RouteIdSchema, ShortTextSchema } from "@/lib/validations/common";
+
+const CreateApiKeySchema = z.object({
+  name: ShortTextSchema(64, "Name"),
+  accountId: RouteIdSchema,
+});
 
 // ─── GET ─────────────────────────────────────────────
 
@@ -51,6 +59,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const limited = rateLimit(`api-keys:create:${requestAuth.userId}`, {
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -58,27 +72,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const { name, accountId } = body as { name?: unknown; accountId?: unknown };
+  const parsed = CreateApiKeySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 422 },
+    );
+  }
 
-  if (typeof name !== "string" || name.trim().length === 0) {
-    return NextResponse.json({ error: "Name is required" }, { status: 422 });
-  }
-  if (name.trim().length > 64) {
-    return NextResponse.json(
-      { error: "Name must be 64 characters or fewer" },
-      { status: 422 },
-    );
-  }
-  if (typeof accountId !== "string" || accountId.trim().length === 0) {
-    return NextResponse.json(
-      { error: "accountId is required" },
-      { status: 422 },
-    );
-  }
+  const { name, accountId } = parsed.data;
 
   // Verify the account belongs to this user
   const account = await prisma.account.findFirst({
-    where: { id: accountId.trim(), userId: requestAuth.userId, active: true },
+    where: { id: accountId, userId: requestAuth.userId, active: true },
     select: { id: true, mode: true },
   });
 
@@ -101,7 +107,7 @@ export async function POST(request: Request) {
       data: {
         userId: requestAuth.userId,
         accountId: account.id,
-        name: name.trim(),
+        name,
         keyHash,
         keyPrefix,
         scopes,

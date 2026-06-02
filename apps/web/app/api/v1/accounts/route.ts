@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { ShortTextSchema } from "@/lib/validations/common";
 
 export async function GET(request: Request) {
   const requestAuth = await authenticateRequest(request);
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
 }
 
 const CreateAccountSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
+  name: ShortTextSchema(100, "Name"),
   mode: z.enum(["SANDBOX", "LIVE"]),
   initialBalance: z
     .number()
@@ -43,6 +45,12 @@ export async function POST(request: Request) {
   if (!requestAuth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`accounts:create:${requestAuth.userId}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   let body: unknown;
   try {

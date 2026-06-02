@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { SymbolSchema } from "@/lib/validations/common";
 
 // GET /api/v1/market/news?symbol=AAPL&limit=10
 export async function GET(request: Request) {
@@ -10,15 +11,16 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const symbol = searchParams.get("symbol")?.trim().toUpperCase() ?? "";
+  const parsedSymbol = SymbolSchema.safeParse(searchParams.get("symbol") ?? "");
   const limit = Math.max(1, Math.min(Number(searchParams.get("limit") ?? "10"), 50));
 
-  if (!symbol) {
+  if (!parsedSymbol.success) {
     return NextResponse.json(
-      { error: "symbol query parameter is required", news: [] },
+      { error: "Invalid or missing symbol query parameter", news: [] },
       { status: 400 },
     );
   }
+  const symbol = parsedSymbol.data;
 
   try {
     const news = await marketDataService.getNews(symbol, limit);

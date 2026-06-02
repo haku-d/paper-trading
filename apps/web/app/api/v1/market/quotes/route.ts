@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { SymbolSchema } from "@/lib/validations/common";
 
 // GET /api/v1/market/quotes?symbols=AAPL,MSFT,...
 export async function GET(request: Request) {
@@ -21,7 +22,9 @@ export async function GET(request: Request) {
 
   const symbols = symbolsParam
     .split(",")
-    .map((s) => s.trim().toUpperCase())
+    .map((s) => SymbolSchema.safeParse(s))
+    .filter((result) => result.success)
+    .map((result) => result.data)
     .filter(Boolean)
     .slice(0, 50); // max 50 symbols per request
 

@@ -6,12 +6,19 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST() {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const limited = rateLimit(`accounts:sandbox-reset:${session.user.id}`, {
+    limit: 5,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
 
   const account = await prisma.account.findFirst({
     where: { userId: session.user.id, mode: "SANDBOX", active: true },
