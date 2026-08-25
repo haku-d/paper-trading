@@ -4,12 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "turbo run dev",
-    "build": "turbo run build",
+    "build": "pnpm run db:deploy && pnpm run db:seed && turbo run build",
+    "build:app": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "db:push": "turbo run db:push",
     "db:migrate": "turbo run db:migrate",
+    "db:deploy": "pnpm --filter web exec prisma migrate deploy",
+    "db:seed": "pnpm --filter web db:seed",
     "db:studio": "turbo run db:studio"
   },
   "devDependencies": {
