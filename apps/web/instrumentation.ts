@@ -1,51 +1,17 @@
 // instrumentation.ts — runs once when the Next.js server initialises
 // https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
 
-export function register() {
-  // Only run in Node.js runtime (not Edge)
+export async function register() {
+  // Keep Node-only dependencies out of non-Node instrumentation bundles.
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    importAndStartOrderMonitor();
-    importAndStartSnapshotter();
-    importAndStartLiveSyncer();
+    const { registerNodeInstrumentation } = await import("./instrumentation-node");
+    registerNodeInstrumentation();
   }
 }
 
 export async function cleanup() {
-  await importAndStopSnapshotter();
-  await importAndStopOrderMonitor();
-  await importAndStopLiveSyncer();
-}
-
-async function importAndStartOrderMonitor() {
-  const { startOrderMonitor } = await import("./lib/trading/order-monitor");
-  startOrderMonitor();
-}
-
-async function importAndStopOrderMonitor() {
-  const { stopOrderMonitor } = await import("./lib/trading/order-monitor");
-  stopOrderMonitor();
-}
-
-async function importAndStartSnapshotter() {
-  const { startEquitySnapshotter } =
-    await import("./lib/trading/equity-snapshotter");
-  startEquitySnapshotter();
-}
-
-async function importAndStopSnapshotter() {
-  const { stopEquitySnapshotter } =
-    await import("./lib/trading/equity-snapshotter");
-  stopEquitySnapshotter();
-}
-
-async function importAndStartLiveSyncer() {
-  const { startLiveAccountSyncer } =
-    await import("./lib/trading/live-account-syncer");
-  startLiveAccountSyncer();
-}
-
-async function importAndStopLiveSyncer() {
-  const { stopLiveAccountSyncer } =
-    await import("./lib/trading/live-account-syncer");
-  stopLiveAccountSyncer();
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { cleanupNodeInstrumentation } = await import("./instrumentation-node");
+    cleanupNodeInstrumentation();
+  }
 }

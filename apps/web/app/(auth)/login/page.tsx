@@ -86,9 +86,9 @@ function LoginForm() {
             {loading ? "Signing in…" : "Sign in"}
           </Button>
           <p className="text-sm text-muted-foreground text-center">
-            Don&apos;t have an account?{" "}
+            Need an account?{" "}
             <Link href="/register" className="text-primary hover:underline">
-              Create one
+              Request access
             </Link>
           </p>
         </CardFooter>

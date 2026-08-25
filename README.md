@@ -56,6 +56,16 @@ pnpm build
 
 See `docs/testing.md` for lifecycle coverage and the manual E2E smoke test.
 
+## Docker Compose Deployment
+
+```powershell
+Copy-Item .env.production.example .env.production
+# Edit .env.production with production secrets and URLs.
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+The production Compose stack runs PostgreSQL, applies Prisma migrations, starts the standalone Next.js app, and exposes a health check at `/api/health`. See `docs/deployment.md` for deployment commands and required environment variables.
+
 ## MCP Server
 
 ```powershell

@@ -71,6 +71,24 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+enum AccountRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model AccountRequest {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  status      AccountRequestStatus @default(PENDING)
+  requestedAt DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  reviewedAt  DateTime?
+  note        String?
+
+  @@index([status, requestedAt])
+}
+
 // ─────────────────────────────────────────────────────
 // API KEYS (for MCP / programmatic access)
 // ─────────────────────────────────────────────────────

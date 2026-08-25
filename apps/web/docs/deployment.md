@@ -27,20 +27,44 @@ pnpm --filter web prisma migrate deploy
 
 ## Docker Compose
 
-Use the production compose file when you want one host to run both the app and database:
+Use the production compose file when you want one host to run both the app and database. It builds a standalone Next.js runtime image, waits for PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the `web` service.
 
 ```powershell
-Copy-Item .env.example .env.production
+Copy-Item .env.production.example .env.production
+# Edit .env.production before continuing.
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
 Required production values:
 
-- `DATABASE_URL`
 - `POSTGRES_PASSWORD`
+- `DATABASE_URL` — use the Compose host name `postgres`, for example `postgresql://paper_trading:<password>@postgres:5432/paper_trading?schema=public`.
 - `AUTH_SECRET`
-- `AUTH_URL`
+- `AUTH_URL` — set this to the public origin, preferably HTTPS.
 - `POLYGON_API_KEY`
+
+Optional values:
+
+- `WEB_PORT` — host port to expose, defaults to `3000`.
+- `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY`, and `ENCRYPTION_KEY` — required only when live brokerage mode is enabled.
+
+Useful deployment commands:
+
+```powershell
+# Check the fully-rendered Compose config without starting containers.
+docker compose -f docker-compose.prod.yml --env-file .env.production config
+
+# Follow logs during startup and migration.
+docker compose -f docker-compose.prod.yml --env-file .env.production logs -f postgres migrate web
+
+# Verify app health after startup.
+Invoke-RestMethod http://localhost:3000/api/health
+
+# Stop containers without deleting the database volume.
+docker compose -f docker-compose.prod.yml --env-file .env.production down
+```
+
+Before pointing production traffic at the host, confirm `web` is healthy and the app is reachable through the public `AUTH_URL`.
 
 ## MCP Server
 

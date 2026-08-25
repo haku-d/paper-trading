@@ -172,7 +172,7 @@ export default function MarketsPage() {
       {/* Main grid */}
       <div className="flex gap-6 flex-1 min-h-0">
         {/* Left: Watchlist manager */}
-        <div className="w-90 shrink-0">
+        <div className="w-100 shrink-0">
           <Card className="h-full flex flex-col py-0 overflow-hidden">
             <WatchlistManager />
           </Card>
