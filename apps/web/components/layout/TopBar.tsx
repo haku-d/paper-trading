@@ -34,7 +34,7 @@ export function TopBar() {
         <div className="size-7 rounded-md bg-primary flex items-center justify-center">
           <span className="text-primary-foreground text-xs font-bold">PT</span>
         </div>
-        <span className="hidden sm:block">Paper Trader</span>
+        <span className="hidden sm:block">Alpha Trader</span>
       </div>
 
       <div className="flex-1" />

@@ -49,7 +49,7 @@ function LoginForm() {
           <div className="size-8 rounded-md bg-primary flex items-center justify-center">
             <span className="text-primary-foreground text-sm font-bold">PT</span>
           </div>
-          <span className="font-semibold">Paper Trader</span>
+          <span className="font-semibold">Alpha Trader</span>
         </div>
         <CardTitle>Welcome back</CardTitle>
         <CardDescription>Sign in to your account to continue</CardDescription>
