@@ -22,10 +22,18 @@ import {
   ChevronLeft,
   Bot,
   Zap,
+  UserPlus,
+  type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
 
-const navItems = [
+type NavItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+};
+
+const navItems: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Portfolio", href: "/portfolio", icon: TrendingUp },
   { label: "Orders", href: "/orders", icon: BookOpen },
@@ -33,7 +41,11 @@ const navItems = [
   { label: "Alerts", href: "/alerts", icon: Bell },
 ];
 
-const bottomNavItems = [
+const adminNavItems: NavItem[] = [
+  { label: "Account Requests", href: "/account-requests", icon: UserPlus },
+];
+
+const bottomNavItems: NavItem[] = [
   { label: "MCP Setup", href: "/mcp", icon: Bot },
   { label: "Brokerage", href: "/settings/brokerage", icon: Zap },
   { label: "API Keys", href: "/settings/api-keys", icon: Key },
@@ -45,7 +57,7 @@ function NavLink({
   isActive,
   collapsed,
 }: {
-  item: (typeof navItems)[number];
+  item: NavItem;
   isActive: boolean;
   collapsed: boolean;
 }) {
@@ -71,7 +83,7 @@ function NavLink({
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -97,6 +109,17 @@ export function Sidebar() {
                 collapsed={collapsed}
               />
             ))}
+            {showAdmin &&
+              adminNavItems.map((item) => (
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  isActive={
+                    pathname === item.href || pathname.startsWith(item.href + "/")
+                  }
+                  collapsed={collapsed}
+                />
+              ))}
           </nav>
         </ScrollArea>
 
