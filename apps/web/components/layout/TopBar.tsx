@@ -14,6 +14,8 @@ import { AccountSwitcher } from "./AccountSwitcher";
 import { Bell, Settings, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { AlphaLogoBadge } from "@/components/brand/AlphaLogo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function TopBar() {
   const { data: session } = useSession();
@@ -31,15 +33,15 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-50 flex h-14 items-center border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-4 gap-4">
       <div className="flex items-center gap-2 font-semibold text-sm mr-2">
-        <div className="size-7 rounded-md bg-primary flex items-center justify-center">
-          <span className="text-primary-foreground text-xs font-bold">PT</span>
-        </div>
+        <AlphaLogoBadge className="size-7" logoClassName="size-4" />
         <span className="hidden sm:block">Alpha Trader</span>
       </div>
 
       <div className="flex-1" />
 
       <AccountSwitcher />
+
+      <ThemeToggle />
 
       <Button variant="ghost" size="icon" className="relative">
         <Bell className="size-4" />

@@ -12,6 +12,7 @@ import {
   CardFooter, CardHeader, CardTitle,
 } from "@/components/ui/card";
 import { toast } from "sonner";
+import { AlphaLogoBadge } from "@/components/brand/AlphaLogo";
 
 function LoginForm() {
   const router = useRouter();
@@ -46,9 +47,7 @@ function LoginForm() {
     <Card className="w-full max-w-sm">
       <CardHeader>
         <div className="flex items-center gap-2 mb-2">
-          <div className="size-8 rounded-md bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground text-sm font-bold">PT</span>
-          </div>
+          <AlphaLogoBadge />
           <span className="font-semibold">Alpha Trader</span>
         </div>
         <CardTitle>Welcome back</CardTitle>
