@@ -63,6 +63,8 @@ const RANGE_TO_INTERVALS: Record<ChartRange, readonly ChartInterval[]> = {
 };
 
 const MAX_WORKSPACE_CHARTS = 4;
+const INTRADAY_BARS_RECONCILE_INTERVAL_MS = 60_000;
+const DAILY_BARS_RECONCILE_INTERVAL_MS = 5 * 60_000;
 const BLOTTER_DEFAULT_HEIGHT = 300;
 const BLOTTER_MIN_HEIGHT = 220;
 const BLOTTER_MAX_HEIGHT = 520;
@@ -119,6 +121,16 @@ function getCompatibleInterval(
   return RANGE_TO_INTERVALS[range].includes(interval)
     ? interval
     : RANGE_TO_INTERVAL[range];
+}
+
+function isIntradayInterval(interval: ChartInterval): boolean {
+  return interval.endsWith("m") || interval === "1h";
+}
+
+function getBarsRefreshInterval(interval: ChartInterval): number {
+  return isIntradayInterval(interval)
+    ? INTRADAY_BARS_RECONCILE_INTERVAL_MS
+    : DAILY_BARS_RECONCILE_INTERVAL_MS;
 }
 
 const CHART_INTERVAL_VALUES = new Set<string>(
@@ -277,10 +289,18 @@ function WorkspaceChartPanel({
     ? `/api/v1/market/bars/${encodedSymbol}?interval=${chart.interval}&range=${chart.range}`
     : null;
 
-  const { data: barsData, isLoading: barsLoading } = useSWR<{
+  const {
+    data: barsData,
+    isLoading: barsLoading,
+    isValidating: barsRefreshing,
+  } = useSWR<{
     bars?: Bar[];
     error?: string;
-  }>(barsKey, fetcher, { revalidateOnFocus: false });
+  }>(barsKey, fetcher, {
+    refreshInterval: getBarsRefreshInterval(chart.interval),
+    revalidateOnFocus: true,
+    revalidateOnReconnect: true,
+  });
 
   const bars = barsData?.bars ?? [];
   const barsError = barsData?.error;
@@ -303,6 +323,18 @@ function WorkspaceChartPanel({
           {chart.symbol && (
             <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold">
               {chart.symbol}
+            </span>
+          )}
+          {chart.symbol && barsRefreshing && bars.length > 0 && !barsError && (
+            <span
+              aria-live="polite"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 animate-pulse rounded-full bg-muted-foreground"
+              />
+              Syncing bars
             </span>
           )}
         </div>
@@ -386,6 +418,7 @@ function WorkspaceChartPanel({
             <CandlestickChart
               bars={bars}
               symbol={chart.symbol}
+              interval={chart.interval}
               height={chartHeight}
               autoSize
               selectedRange={chart.range}

@@ -21,7 +21,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { type Bar } from "@/lib/market-data/types";
+import { useMarketStream } from "@/hooks/use-market-stream";
+import { type Bar, type Quote } from "@/lib/market-data/types";
 
 const PERIODS = [
   { label: "1D", range: "1d" },
@@ -40,6 +41,16 @@ const MOVING_AVERAGE_PERIOD_OPTIONS = [10, 20, 50, 100, 200];
 const MOVING_AVERAGE_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#f472b6", "#eab308"];
 
 export type ChartRange = (typeof PERIODS)[number]["range"];
+
+const DEFAULT_RANGE_TO_INTERVAL: Record<ChartRange, string> = {
+  "1d": "5m",
+  "5d": "15m",
+  "1mo": "1d",
+  "3mo": "1d",
+  "6mo": "1d",
+  "1y": "1d",
+  "2y": "1wk",
+};
 
 function normalizeMovingAveragePeriod(period: number) {
   return Math.max(1, Math.floor(period));
@@ -66,6 +77,95 @@ function getChartDimensions(container: HTMLDivElement, autoSize: boolean, height
     width: Math.max(1, container.clientWidth),
     height: autoSize ? Math.max(1, container.clientHeight || fallbackHeight) : fallbackHeight,
   };
+}
+
+function sortBars(bars: Bar[]) {
+  return [...bars].sort((a, b) => a.time - b.time);
+}
+
+
+function getIntervalSeconds(interval: string): number | null {
+  switch (interval) {
+    case "1m":
+      return 60;
+    case "2m":
+      return 2 * 60;
+    case "5m":
+      return 5 * 60;
+    case "15m":
+      return 15 * 60;
+    case "30m":
+      return 30 * 60;
+    case "60m":
+    case "1h":
+      return 60 * 60;
+    case "90m":
+      return 90 * 60;
+    default:
+      return null;
+  }
+}
+
+function getQuoteTimeSeconds(quote: Quote): number {
+  const quoteTime = Date.parse(quote.updatedAt);
+  return Number.isFinite(quoteTime)
+    ? Math.floor(quoteTime / 1000)
+    : Math.floor(Date.now() / 1000);
+}
+
+function updateLastBarFromQuote(bars: Bar[], quote: Quote): Bar[] {
+  if (bars.length === 0 || !Number.isFinite(quote.price)) return bars;
+
+  const sortedBars = sortBars(bars);
+  return sortedBars.map((bar, index) =>
+    index === sortedBars.length - 1
+      ? {
+          ...bar,
+          high: Math.max(bar.high, quote.price),
+          low: Math.min(bar.low, quote.price),
+          close: quote.price,
+          volume: Math.max(bar.volume, quote.volume),
+        }
+      : bar,
+  );
+}
+
+function applyQuoteToBars(
+  bars: Bar[],
+  quote: Quote,
+  interval: string,
+): Bar[] {
+  const intervalSeconds = getIntervalSeconds(interval);
+  if (!intervalSeconds) {
+    return updateLastBarFromQuote(bars, quote);
+  }
+
+  if (bars.length === 0 || !Number.isFinite(quote.price)) {
+    return bars;
+  }
+
+  const quoteTime = getQuoteTimeSeconds(quote);
+  const barTime = Math.floor(quoteTime / intervalSeconds) * intervalSeconds;
+  const sortedBars = sortBars(bars);
+  const lastBar = sortedBars[sortedBars.length - 1];
+
+  if (barTime < lastBar.time) return bars;
+
+  if (barTime === lastBar.time) {
+    return updateLastBarFromQuote(sortedBars, quote);
+  }
+
+  return [
+    ...sortedBars,
+    {
+      time: barTime,
+      open: lastBar.close,
+      high: Math.max(lastBar.close, quote.price),
+      low: Math.min(lastBar.close, quote.price),
+      close: quote.price,
+      volume: quote.volume,
+    },
+  ];
 }
 
 function calculateSimpleMovingAverage(bars: Bar[], period: number) {
@@ -129,6 +229,7 @@ function syncMovingAverageSeries(
 interface CandlestickChartProps {
   bars: Bar[];
   symbol: string;
+  interval?: string;
   currency?: string;
   className?: string;
   height?: number;
@@ -144,11 +245,13 @@ interface CandlestickChartProps {
   onShowMovingAverageChange?: (showMovingAverage: boolean) => void;
   onMovingAveragePeriodChange?: (period: number) => void;
   onMovingAveragePeriodsChange?: (periods: number[]) => void;
+  enableRealtime?: boolean;
 }
 
 export function CandlestickChart({
   bars,
   symbol,
+  interval,
   currency = "USD",
   className,
   height = 400,
@@ -164,6 +267,7 @@ export function CandlestickChart({
   onShowMovingAverageChange,
   onMovingAveragePeriodChange,
   onMovingAveragePeriodsChange,
+  enableRealtime = true,
 }: CandlestickChartProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<IChartApi | null>(null);
@@ -180,7 +284,32 @@ export function CandlestickChart({
     )
   );
   const dimensionsRef = React.useRef({ autoSize, height });
-  const hasBars = bars.length > 0;
+  const chartInterval = interval ?? DEFAULT_RANGE_TO_INTERVAL[selectedRange];
+  const realtimeKey = `${symbol}:${chartInterval}`;
+  const sortedBars = React.useMemo(() => sortBars(bars), [bars]);
+  const [realtimeBarsState, setRealtimeBarsState] = React.useState(() => ({
+    key: realtimeKey,
+    bars: sortedBars,
+  }));
+  const realtimeBars =
+    realtimeBarsState.key === realtimeKey ? realtimeBarsState.bars : sortedBars;
+  const hasBars = realtimeBars.length > 0;
+  const marketStream = useMarketStream({
+    symbols: symbol ? [symbol] : [],
+    enabled: enableRealtime && Boolean(symbol),
+    onQuote: (quote) => {
+      if (quote.symbol !== symbol) return;
+
+      setRealtimeBarsState((current) => ({
+        key: realtimeKey,
+        bars: applyQuoteToBars(
+          current.key === realtimeKey ? current.bars : sortedBars,
+          quote,
+          chartInterval,
+        ),
+      }));
+    },
+  });
   const controlledMovingAveragePeriods = React.useMemo(() => {
     if (movingAveragePeriods !== undefined) {
       return normalizeMovingAveragePeriods(movingAveragePeriods);
@@ -200,6 +329,19 @@ export function CandlestickChart({
     [effectiveMovingAveragePeriods]
   );
   const chartContainerStyle = autoSize ? { minHeight: height } : { height };
+  const realtimeStatus = !enableRealtime
+    ? null
+    : marketStream.transport === "websocket" && marketStream.status === "open"
+      ? "WebSocket"
+      : marketStream.status === "connecting"
+        ? "Connecting"
+        : marketStream.transport === "sse" && marketStream.status === "open"
+          ? "SSE fallback"
+          : "Live";
+
+  React.useEffect(() => {
+    setRealtimeBarsState({ key: realtimeKey, bars: sortedBars });
+  }, [realtimeKey, sortedBars]);
 
   React.useEffect(() => {
     dimensionsRef.current = { autoSize, height };
@@ -294,9 +436,9 @@ export function CandlestickChart({
 
   // Update data when bars change
   React.useEffect(() => {
-    if (!chartRef.current || !seriesRef.current || !volumeSeriesRef.current || !bars.length) return;
+    if (!chartRef.current || !seriesRef.current || !volumeSeriesRef.current || !realtimeBars.length) return;
 
-    const sorted = [...bars].sort((a, b) => a.time - b.time);
+    const sorted = realtimeBars;
     seriesRef.current.setData(
       sorted.map((b) => ({
         time: b.time as UTCTimestamp,
@@ -324,7 +466,7 @@ export function CandlestickChart({
     });
 
     chartRef.current?.timeScale().fitContent();
-  }, [bars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume]);
+  }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume]);
 
   const updateShowVolume = (nextShowVolume: boolean) => {
     if (showVolume === undefined) {
@@ -453,7 +595,27 @@ export function CandlestickChart({
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {periodSelector}
-        {indicatorControls}
+        <div className="flex items-center gap-2">
+          {realtimeStatus && (
+            <span
+              aria-live="polite"
+              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full",
+                  marketStream.status === "open"
+                    ? "bg-emerald-500"
+                    : "bg-muted-foreground",
+                  marketStream.status === "connecting" && "animate-pulse",
+                )}
+              />
+              {realtimeStatus}
+            </span>
+          )}
+          {indicatorControls}
+        </div>
       </div>
 
       {/* Chart container */}

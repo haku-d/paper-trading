@@ -132,7 +132,8 @@ Deletes an alert.
 - `GET /api/v1/market/news?symbol=AAPL`
 - `GET /api/v1/market/search?q=apple`
 - `GET /api/v1/market/clock`
-- `GET /api/v1/market/stream?symbols=AAPL,MSFT`
+- `GET /api/v1/market/ws?symbols=AAPL,MSFT` — WebSocket quote stream for Vercel Functions.
+- `GET /api/v1/market/stream?symbols=AAPL,MSFT` — SSE fallback quote stream.
 
 Symbols are trimmed, uppercased, length-limited, and rejected when they contain unsupported characters.
 

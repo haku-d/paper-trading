@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SymbolSearch } from "./SymbolSearch";
 import { QuoteRow } from "./QuoteRow";
+import { useMarketStream } from "@/hooks/use-market-stream";
 import { type WatchlistDetail, type Quote } from "@/lib/market-data/types";
 import { cn } from "@/lib/utils";
 
@@ -43,31 +44,12 @@ export function WatchlistPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchlist, selectedSymbol, symbols.join(",")]);
 
-  // SSE for live price updates
-  React.useEffect(() => {
-    if (!symbols.length) return;
-
-    const url = `/api/v1/market/stream?symbols=${symbols.join(",")}`;
-    const es = new EventSource(url);
-
-    es.onmessage = (e) => {
-      try {
-        const { type, data: quoteData } = JSON.parse(e.data);
-        if (type === "quote") {
-          setQuotes((prev) => ({ ...prev, [quoteData.symbol]: quoteData }));
-        }
-      } catch {
-        // Ignore malformed messages
-      }
-    };
-
-    es.onerror = () => {
-      // EventSource will automatically reconnect
-    };
-
-    return () => es.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbols.join(",")]);
+  useMarketStream({
+    symbols,
+    onQuote: (quote) => {
+      setQuotes((prev) => ({ ...prev, [quote.symbol]: quote }));
+    },
+  });
 
   async function handleAddSymbol(symbol: string) {
     if (symbols.includes(symbol)) {

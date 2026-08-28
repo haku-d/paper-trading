@@ -11,7 +11,8 @@
         "DATABASE_URL",
         "ADMIN_EMAIL",
         "ADMIN_NAME",
-        "ADMIN_PASSWORD"
+        "ADMIN_PASSWORD",
+        "NEXT_PUBLIC_MARKET_STREAM_WS_URL"
       ]
     },
     "dev": {

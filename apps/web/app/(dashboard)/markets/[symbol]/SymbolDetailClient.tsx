@@ -278,6 +278,7 @@ export function SymbolDetailClient({
           <CandlestickChart
             bars={bars}
             symbol={symbol}
+            interval={interval}
             currency={quote?.currency}
             selectedRange={range}
             onRangeChange={setRange}

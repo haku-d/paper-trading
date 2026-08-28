@@ -4,6 +4,7 @@ import * as React from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMarketStream } from "@/hooks/use-market-stream";
 import { QuoteRow } from "./QuoteRow";
 import { type WatchlistSummary, type WatchlistDetail, type Quote } from "@/lib/market-data/types";
 import { cn } from "@/lib/utils";
@@ -31,27 +32,12 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
 
   const symbols = detailData?.watchlist?.items.map((i) => i.symbol) ?? [];
 
-  // SSE for live prices
-  React.useEffect(() => {
-    if (!symbols.length) return;
-
-    const url = `/api/v1/market/stream?symbols=${symbols.join(",")}`;
-    const es = new EventSource(url);
-
-    es.onmessage = (e) => {
-      try {
-        const { type, data } = JSON.parse(e.data);
-        if (type === "quote") {
-          setQuotes((prev) => ({ ...prev, [data.symbol]: data }));
-        }
-      } catch {
-        // ignore
-      }
-    };
-
-    return () => es.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbols.join(",")]);
+  useMarketStream({
+    symbols,
+    onQuote: (quote) => {
+      setQuotes((prev) => ({ ...prev, [quote.symbol]: quote }));
+    },
+  });
 
   const isLoading = listLoading || detailLoading;
 

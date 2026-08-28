@@ -46,6 +46,7 @@ Required production values:
 Optional values:
 
 - `WEB_PORT` — host port to expose, defaults to `3000`.
+- `NEXT_PUBLIC_MARKET_STREAM_WS_URL` — optional first-choice market WebSocket URL. Clients try this URL first when set, then fall back to the same-origin WebSocket endpoint at `/api/v1/market/ws`, then to the SSE endpoint at `/api/v1/market/stream`.
 - `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY`, and `ENCRYPTION_KEY` — required only when live brokerage mode is enabled.
 
 Useful deployment commands:
