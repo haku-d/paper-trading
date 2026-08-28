@@ -155,8 +155,14 @@ function metaToQuote(meta: YahooChartMeta): Quote {
   const price = meta.regularMarketPrice ?? 0;
   const previousClose = meta.previousClose ?? meta.chartPreviousClose ?? 0;
   const change = meta.regularMarketChange ?? price - previousClose;
-  // Yahoo returns changePercent as a raw percentage value (e.g. 1.23 = 1.23%)
-  const changePercent = meta.regularMarketChangePercent ?? 0;
+  // Yahoo returns changePercent as a raw percentage value (e.g. 1.23 = 1.23%).
+  // Some chart responses omit it or return 0 while price/change values are present,
+  // so compute it from previous close as a fallback.
+  const computedChangePercent = previousClose ? (change / previousClose) * 100 : 0;
+  const changePercent =
+    meta.regularMarketChangePercent && meta.regularMarketChangePercent !== 0
+      ? meta.regularMarketChangePercent
+      : computedChangePercent;
 
   const marketState = (meta.marketState as MarketState | undefined) ?? "CLOSED";
 
@@ -340,26 +346,119 @@ export async function getMarketClock(
   };
 }
 
+const COMPANY_NAME_STOP_WORDS = new Set([
+  "adr",
+  "class",
+  "co",
+  "com",
+  "common",
+  "company",
+  "corp",
+  "corporation",
+  "etf",
+  "holding",
+  "holdings",
+  "inc",
+  "incorporated",
+  "limited",
+  "ltd",
+  "new",
+  "ordinary",
+  "plc",
+  "shares",
+  "stock",
+  "the",
+  "trust",
+]);
+
+function normalizeNewsText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function getCompanyNameCandidates(symbol: string, quote: Quote | null): string[] {
+  if (!quote) return [];
+
+  const normalizedSymbol = symbol.toUpperCase();
+  return [quote.longName, quote.shortName]
+    .map((name) => name?.trim())
+    .filter((name): name is string => Boolean(name) && name.toUpperCase() !== normalizedSymbol);
+}
+
+function getCompanyMatchTokens(names: string[]): string[] {
+  const tokens = new Set<string>();
+
+  for (const name of names) {
+    for (const token of normalizeNewsText(name).split(" ")) {
+      if (token.length < 3 || COMPANY_NAME_STOP_WORDS.has(token)) continue;
+      tokens.add(token);
+    }
+  }
+
+  return [...tokens];
+}
+
+function mapNewsItem(item: NonNullable<YahooSearchResponse["news"]>[number]): NewsItem {
+  return {
+    uuid: item.uuid ?? crypto.randomUUID(),
+    title: item.title ?? "",
+    publisher: item.publisher ?? "",
+    link: item.link ?? "",
+    publishedAt: item.providerPublishTime
+      ? new Date(item.providerPublishTime * 1000).toISOString()
+      : new Date().toISOString(),
+    thumbnailUrl: item.thumbnail?.resolutions?.[0]?.url ?? null,
+  };
+}
+
+function isNewsRelatedToSymbol(
+  item: NewsItem,
+  symbol: string,
+  companyTokens: string[],
+): boolean {
+  const text = normalizeNewsText(`${item.title} ${item.link}`);
+  const words = new Set(text.split(" "));
+  const normalizedSymbol = normalizeNewsText(symbol);
+
+  if (normalizedSymbol.length >= 3 && words.has(normalizedSymbol)) {
+    return true;
+  }
+
+  return companyTokens.some((token) => words.has(token));
+}
+
 export async function getNews(symbol: string, limit = 10): Promise<NewsItem[]> {
-  const encoded = encodeURIComponent(symbol);
   const safeLimit = Math.max(1, Math.min(limit, 50));
-  const path = `/v1/finance/search?q=${encoded}&quotesCount=0&newsCount=${safeLimit}&listsCount=0&enableFuzzyQuery=false&region=US&lang=en-US`;
+  const candidateLimit = Math.min(50, Math.max(safeLimit, safeLimit * 3));
+
+  let quote: Quote | null = null;
+  try {
+    quote = await getQuote(symbol);
+  } catch {
+    // Fall back to a ticker-only search if quote metadata is unavailable.
+  }
+
+  const companyNames = getCompanyNameCandidates(symbol, quote);
+  const companyTokens = getCompanyMatchTokens(companyNames);
+  const query = companyNames[0] ? `${companyNames[0]} stock` : symbol;
+  const encoded = encodeURIComponent(query);
+  const path = `/v1/finance/search?q=${encoded}&quotesCount=0&newsCount=${candidateLimit}&listsCount=0&enableFuzzyQuery=false&region=US&lang=en-US`;
 
   const res = await fetchWithFallback(path);
   const data = (await res.json()) as YahooSearchResponse;
 
   if (!Array.isArray(data.news)) return [];
 
-  return data.news
-    .filter((n) => n.title && n.link)
-    .map((n) => ({
-      uuid: n.uuid ?? crypto.randomUUID(),
-      title: n.title ?? "",
-      publisher: n.publisher ?? "",
-      link: n.link ?? "",
-      publishedAt: n.providerPublishTime
-        ? new Date(n.providerPublishTime * 1000).toISOString()
-        : new Date().toISOString(),
-      thumbnailUrl: n.thumbnail?.resolutions?.[0]?.url ?? null,
-    }));
+  const candidates = data.news.filter((n) => n.title && n.link).map(mapNewsItem);
+
+  if (companyTokens.length === 0) {
+    return candidates.slice(0, safeLimit);
+  }
+
+  return candidates
+    .filter((item) => isNewsRelatedToSymbol(item, symbol, companyTokens))
+    .slice(0, safeLimit);
 }

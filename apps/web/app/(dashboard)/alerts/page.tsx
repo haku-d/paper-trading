@@ -3,12 +3,13 @@
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Bell, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { Bell, BellRing, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SymbolSearch } from "@/components/market/SymbolSearch";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -77,6 +78,15 @@ export default function AlertsPage() {
   const [note, setNote] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] = React.useState<
+    NotificationPermission | "unsupported"
+  >("unsupported");
+
+  React.useEffect(() => {
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission);
+    }
+  }, []);
 
   const alerts = data?.alerts ?? [];
   const openAlerts = alerts.filter((alert) => !alert.triggered);
@@ -84,13 +94,25 @@ export default function AlertsPage() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    const normalizedSymbol = symbol.trim().toUpperCase();
+    if (!normalizedSymbol) {
+      toast.error("Select a symbol");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
       const res = await fetch("/api/v1/alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, condition, threshold, note }),
+        body: JSON.stringify({
+          symbol: normalizedSymbol,
+          condition,
+          threshold,
+          note,
+        }),
       });
       const json = await res.json().catch(() => ({}));
 
@@ -145,6 +167,35 @@ export default function AlertsPage() {
     }
   }
 
+  async function enableBrowserNotifications() {
+    if (!("Notification" in window)) {
+      toast.error("Browser notifications are not supported in this browser");
+      setNotificationPermission("unsupported");
+      return;
+    }
+
+    if (Notification.permission === "granted") {
+      toast.success("Browser notifications are already enabled");
+      setNotificationPermission("granted");
+      return;
+    }
+
+    if (Notification.permission === "denied") {
+      toast.error("Browser notifications are blocked for this site");
+      setNotificationPermission("denied");
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+    setNotificationPermission(permission);
+
+    if (permission === "granted") {
+      toast.success("Browser notifications enabled for triggered alerts");
+    } else if (permission === "denied") {
+      toast.error("Browser notifications are blocked for this site");
+    }
+  }
+
   return (
     <div className="space-y-6 max-w-5xl">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -154,9 +205,27 @@ export default function AlertsPage() {
             Track price and daily movement thresholds while market data streams.
           </p>
         </div>
-        <Badge variant="outline" className="w-fit">
-          {openAlerts.length} active
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          {notificationPermission === "default" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={enableBrowserNotifications}
+            >
+              <BellRing className="size-4" />
+              Enable browser alerts
+            </Button>
+          )}
+          {notificationPermission === "denied" && (
+            <Badge variant="outline" className="w-fit text-muted-foreground">
+              Browser alerts blocked
+            </Badge>
+          )}
+          <Badge variant="outline" className="w-fit">
+            {openAlerts.length} active
+          </Badge>
+        </div>
       </div>
 
       <Card>
@@ -170,14 +239,19 @@ export default function AlertsPage() {
           >
             <div className="space-y-1.5">
               <Label htmlFor="symbol">Symbol</Label>
-              <Input
-                id="symbol"
-                value={symbol}
-                onChange={(event) => setSymbol(event.target.value.toUpperCase())}
-                placeholder="AAPL"
-                maxLength={10}
-                required
-              />
+              <div className="flex items-center gap-2">
+                {symbol && (
+                  <Badge variant="secondary" className="font-mono">
+                    {symbol}
+                  </Badge>
+                )}
+                <SymbolSearch
+                  id="symbol"
+                  className="min-w-0 flex-1"
+                  placeholder={symbol ? "Change symbol..." : "Search symbol..."}
+                  onSelect={(symbol) => setSymbol(symbol.toUpperCase())}
+                />
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="condition">Condition</Label>

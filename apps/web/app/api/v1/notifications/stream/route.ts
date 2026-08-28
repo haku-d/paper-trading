@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { checkOpenPriceAlertsForUser } from "@/lib/services/price-alerts";
 import { NextResponse } from "next/server";
 
 const POLL_MS = 15_000;
@@ -30,6 +31,8 @@ export async function GET(request: Request) {
       const poll = async () => {
         const since = lastSeen;
         lastSeen = new Date();
+
+        await checkOpenPriceAlertsForUser(userId);
 
         const [alerts, fills] = await Promise.all([
           prisma.priceAlert.findMany({

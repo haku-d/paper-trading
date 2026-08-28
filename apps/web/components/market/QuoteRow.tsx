@@ -2,30 +2,15 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { X, TrendingUp, TrendingDown } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { type Quote } from "@/lib/market-data/types";
 
-function formatPrice(price: number, currency = "USD"): string {
+function formatPrice(price: number): string {
   return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(price);
-}
-
-function formatVolume(volume: number): string {
-  if (volume >= 1_000_000_000) {
-    return `${(volume / 1_000_000_000).toFixed(1)}B`;
-  }
-  if (volume >= 1_000_000) {
-    return `${(volume / 1_000_000).toFixed(1)}M`;
-  }
-  if (volume >= 1_000) {
-    return `${(volume / 1_000).toFixed(1)}K`;
-  }
-  return volume.toString();
 }
 
 function formatChange(change: number): string {
@@ -41,11 +26,18 @@ function formatChangePercent(changePercent: number): string {
 interface QuoteRowProps {
   symbol: string;
   quote: Quote | null;
+  selected?: boolean;
   onRemove?: (symbol: string) => void;
   onClick?: (symbol: string) => void;
 }
 
-export function QuoteRow({ symbol, quote, onRemove, onClick }: QuoteRowProps) {
+export function QuoteRow({
+  symbol,
+  quote,
+  selected = false,
+  onRemove,
+  onClick,
+}: QuoteRowProps) {
   const router = useRouter();
   const prevPriceRef = React.useRef<number | null>(null);
   const [flashClass, setFlashClass] = React.useState<string>("");
@@ -77,6 +69,19 @@ export function QuoteRow({ symbol, quote, onRemove, onClick }: QuoteRowProps) {
     }
   }
 
+  function handleRowKeyDown(e: React.KeyboardEvent) {
+    if (e.target !== e.currentTarget) return;
+
+    if (e.key === "Enter") {
+      handleRowClick();
+    }
+
+    if (e.key === " ") {
+      e.preventDefault();
+      handleRowClick();
+    }
+  }
+
   function handleRemoveClick(e: React.MouseEvent) {
     e.stopPropagation();
     onRemove?.(symbol);
@@ -100,54 +105,39 @@ export function QuoteRow({ symbol, quote, onRemove, onClick }: QuoteRowProps) {
       `}</style>
       <div
         role="row"
+        tabIndex={0}
+        aria-selected={selected}
         className={cn(
-          "group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 cursor-pointer",
-          "hover:bg-accent hover:text-accent-foreground transition-colors",
+          "group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 cursor-pointer outline-none",
+          "hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring transition-colors",
+          selected && "bg-accent text-accent-foreground",
           flashClass
         )}
         onClick={handleRowClick}
+        onKeyDown={handleRowKeyDown}
       >
-        {/* Symbol + Name */}
-        <div className="flex flex-col min-w-0 flex-1">
-          <span className="font-semibold text-sm leading-tight">{symbol}</span>
-          {quote?.shortName && (
-            <span className="text-xs text-muted-foreground truncate max-w-[110px]">
-              {quote.shortName}
-            </span>
-          )}
+        {/* Symbol */}
+        <div className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold leading-tight">
+            {symbol}
+          </span>
         </div>
 
-        {/* Volume */}
-        <div className="hidden sm:block text-xs text-muted-foreground w-12 text-right">
-          {quote ? formatVolume(quote.volume) : "—"}
-        </div>
-
-        {/* Change */}
-        <div className={cn("text-xs w-20 text-right shrink-0", changeColor)}>
-          {quote ? (
-            <div className="flex flex-col items-end">
-              <span>{formatChange(quote.change)}</span>
-              <span>{formatChangePercent(quote.changePercent)}</span>
-            </div>
-          ) : (
-            "—"
-          )}
-        </div>
-
-        {/* Price */}
-        <div className="text-sm font-semibold w-16 text-right shrink-0">
-          {quote ? (
-            <div className="flex items-center justify-end gap-1">
-              {isPositive ? (
-                <TrendingUp className="size-3 text-green-500 hidden md:block" />
-              ) : (
-                <TrendingDown className="size-3 text-red-500 hidden md:block" />
-              )}
-              {formatPrice(quote.price, quote.currency)}
-            </div>
-          ) : (
+        {/* Last */}
+        <div className="w-16 shrink-0 text-right text-sm font-semibold">
+          {quote ? formatPrice(quote.price) : (
             <span className="text-muted-foreground">—</span>
           )}
+        </div>
+
+        {/* Chg */}
+        <div className={cn("w-16 shrink-0 text-right text-xs", changeColor)}>
+          {quote ? formatChange(quote.change) : "—"}
+        </div>
+
+        {/* Chg% */}
+        <div className={cn("w-16 shrink-0 text-right text-xs", changeColor)}>
+          {quote ? formatChangePercent(quote.changePercent) : "—"}
         </div>
 
         {/* Remove button */}
@@ -157,7 +147,7 @@ export function QuoteRow({ symbol, quote, onRemove, onClick }: QuoteRowProps) {
             onClick={handleRemoveClick}
             className={cn(
               "shrink-0 text-muted-foreground hover:text-destructive transition-colors",
-              "opacity-0 group-hover:opacity-100 focus:opacity-100"
+              "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
             )}
             aria-label={`Remove ${symbol}`}
           >

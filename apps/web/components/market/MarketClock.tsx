@@ -44,13 +44,12 @@ interface MarketClockProps {
 }
 
 export function MarketClock({ className }: MarketClockProps) {
-  const { data } = useSWR<{ clock: MarketClock }>(
+  const { data: clock } = useSWR<MarketClock>(
     "/api/v1/market/clock",
     fetcher,
     { refreshInterval: 30_000 }
   );
 
-  const clock = data?.clock;
   const label = getMarketLabel(clock);
   const dotColor = getDotColor(clock);
   const timeStr = clock?.currentTime ? formatEasternTime(clock.currentTime) : "";

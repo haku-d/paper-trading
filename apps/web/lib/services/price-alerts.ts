@@ -1,5 +1,6 @@
 import type { AlertCondition } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { marketDataService } from "@/lib/market-data/market-data-service";
 import type { Quote } from "@/lib/market-data/types";
 
 type TriggeredAlert = {
@@ -57,10 +58,12 @@ export async function checkPriceAlertsForQuotes(
     if (!shouldTrigger(alert.condition, threshold, quote)) continue;
 
     const triggeredAt = new Date();
-    await prisma.priceAlert.update({
-      where: { id: alert.id },
+    const updated = await prisma.priceAlert.updateMany({
+      where: { id: alert.id, triggered: false },
       data: { triggered: true, triggeredAt },
     });
+
+    if (updated.count === 0) continue;
 
     triggered.push({
       id: alert.id,
@@ -74,4 +77,19 @@ export async function checkPriceAlertsForQuotes(
   }
 
   return triggered;
+}
+
+export async function checkOpenPriceAlertsForUser(
+  userId: string,
+): Promise<TriggeredAlert[]> {
+  const alerts = await prisma.priceAlert.findMany({
+    where: { userId, triggered: false },
+    select: { symbol: true },
+  });
+  const symbols = [...new Set(alerts.map((alert) => alert.symbol))];
+
+  if (symbols.length === 0) return [];
+
+  const quotes = await marketDataService.getQuotes(symbols);
+  return checkPriceAlertsForQuotes(userId, quotes);
 }

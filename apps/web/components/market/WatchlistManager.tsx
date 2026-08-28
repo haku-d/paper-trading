@@ -30,7 +30,15 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 type DialogMode = "create" | "rename" | null;
 
-export function WatchlistManager() {
+interface WatchlistManagerProps {
+  selectedSymbol?: string | null;
+  onSymbolSelect?: (symbol: string | null) => void;
+}
+
+export function WatchlistManager({
+  selectedSymbol = null,
+  onSymbolSelect,
+}: WatchlistManagerProps) {
   const { data, isLoading, mutate } = useSWR<{
     watchlists: WatchlistSummary[];
   }>("/api/v1/watchlists", fetcher, { refreshInterval: 60_000 });
@@ -153,7 +161,7 @@ export function WatchlistManager() {
     <>
       <div className="flex flex-col h-full">
         {/* Watchlist tabs */}
-        <div className="flex items-center gap-1 px-2 pt-2 pb-0 border-b overflow-x-auto">
+        <div className="flex items-center gap-1 px-2 pt-2 pb-0 border-b">
           {watchlists.map((wl) => (
             <div key={wl.id} className="flex items-center group/tab shrink-0">
               <button
@@ -221,7 +229,12 @@ export function WatchlistManager() {
 
         {/* Active watchlist panel */}
         {activeId ? (
-          <WatchlistPanel watchlistId={activeId} className="flex-1 min-h-0" />
+          <WatchlistPanel
+            watchlistId={activeId}
+            selectedSymbol={selectedSymbol}
+            onSymbolSelect={onSymbolSelect}
+            className="flex-1 min-h-0"
+          />
         ) : (
           <div className="flex flex-col items-center justify-center flex-1 gap-3 p-6 text-center">
             <p className="text-sm text-muted-foreground">

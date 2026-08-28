@@ -7,12 +7,14 @@ import { type SearchResult } from "@/lib/market-data/types";
 
 interface SymbolSearchProps {
   onSelect: (symbol: string, shortName: string) => void;
+  id?: string;
   placeholder?: string;
   className?: string;
 }
 
 export function SymbolSearch({
   onSelect,
+  id,
   placeholder = "Search symbols...",
   className,
 }: SymbolSearchProps) {
@@ -87,6 +89,7 @@ export function SymbolSearch({
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           ref={inputRef}
+          id={id}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

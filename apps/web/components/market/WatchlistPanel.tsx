@@ -14,10 +14,17 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 interface WatchlistPanelProps {
   watchlistId: string;
+  selectedSymbol?: string | null;
+  onSymbolSelect?: (symbol: string | null) => void;
   className?: string;
 }
 
-export function WatchlistPanel({ watchlistId, className }: WatchlistPanelProps) {
+export function WatchlistPanel({
+  watchlistId,
+  selectedSymbol = null,
+  onSymbolSelect,
+  className,
+}: WatchlistPanelProps) {
   const { data, isLoading, mutate } = useSWR<{ watchlist: WatchlistDetail }>(
     `/api/v1/watchlists/${watchlistId}`,
     fetcher,
@@ -29,6 +36,12 @@ export function WatchlistPanel({ watchlistId, className }: WatchlistPanelProps) 
 
   const watchlist = data?.watchlist;
   const symbols = watchlist?.items.map((i) => i.symbol) ?? [];
+
+  React.useEffect(() => {
+    if (!watchlist || !selectedSymbol || symbols.includes(selectedSymbol)) return;
+    onSymbolSelect?.(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchlist, selectedSymbol, symbols.join(",")]);
 
   // SSE for live price updates
   React.useEffect(() => {
@@ -110,6 +123,10 @@ export function WatchlistPanel({ watchlistId, className }: WatchlistPanelProps) 
         return next;
       });
 
+      if (selectedSymbol === symbol) {
+        onSymbolSelect?.(null);
+      }
+
       toast.success(`${symbol} removed from watchlist`);
     } catch {
       toast.error(`Failed to remove ${symbol}`);
@@ -151,11 +168,11 @@ export function WatchlistPanel({ watchlistId, className }: WatchlistPanelProps) 
           ) : (
             <div role="table" className="flex flex-col gap-0.5">
               {/* Column headers */}
-              <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-muted-foreground">
                 <span className="flex-1">Symbol</span>
-                <span className="hidden sm:block w-12 text-right">Vol</span>
-                <span className="w-20 text-right">Change</span>
-                <span className="w-16 text-right">Price</span>
+                <span className="w-16 text-right">Last</span>
+                <span className="w-16 text-right">Chg</span>
+                <span className="w-16 text-right">Chg%</span>
                 {/* spacer for remove button */}
                 <span className="w-4" />
               </div>
@@ -164,6 +181,8 @@ export function WatchlistPanel({ watchlistId, className }: WatchlistPanelProps) 
                   key={symbol}
                   symbol={symbol}
                   quote={quotes[symbol] ?? null}
+                  selected={selectedSymbol === symbol}
+                  onClick={onSymbolSelect ?? undefined}
                   onRemove={handleRemoveSymbol}
                 />
               ))}
