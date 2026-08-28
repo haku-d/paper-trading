@@ -165,7 +165,11 @@ function makeQuote(symbol: string, price: number) {
  * Builds a transaction mock that mirrors the real prisma tx object,
  * and configures prisma.$transaction to run the callback synchronously.
  */
-function setupTransactionMock(positionResult: Position | null = null) {
+function setupTransactionMock(
+  positionResult: Position | null = null,
+  startingCash: Decimal = new Decimal("10000"),
+) {
+  let persistedCash = startingCash;
   const txMock = {
     fill: { create: vi.fn() },
     order: { update: vi.fn() },
@@ -176,7 +180,23 @@ function setupTransactionMock(positionResult: Position | null = null) {
       update: vi.fn(),
       delete: vi.fn(),
     },
-    account: { update: vi.fn() },
+    account: {
+      update: vi.fn().mockImplementation(async ({ data }) => {
+        const cashUpdate = data.cashBalance;
+        if (
+          typeof cashUpdate === "object" &&
+          cashUpdate !== null &&
+          "increment" in cashUpdate
+        ) {
+          persistedCash = persistedCash
+            .add(new Decimal(cashUpdate.increment))
+            .toDecimalPlaces(4);
+        } else {
+          persistedCash = new Decimal(cashUpdate).toDecimalPlaces(4);
+        }
+        return { cashBalance: persistedCash };
+      }),
+    },
     transaction: { create: vi.fn() },
     equitySnapshot: { create: vi.fn() },
   };
@@ -432,11 +452,11 @@ describe("SimulatedFillEngine", () => {
         new Decimal("10"),
       );
 
-      // tradeAmount = 150 * 10 = 1500, newBalance = 10000 - 1500 = 8500
+      // tradeAmount = 150 * 10 = 1500, cash delta = -1500
       const accountUpdate = txMock.account.update.mock.calls[0][0];
-      expect(new Decimal(accountUpdate.data.cashBalance).toFixed(4)).toBe(
-        "8500.0000",
-      );
+      expect(
+        new Decimal(accountUpdate.data.cashBalance.increment).toFixed(4),
+      ).toBe("-1500.0000");
     });
 
     it("creates a BUY transaction ledger entry with correct description", async () => {
@@ -545,7 +565,7 @@ describe("SimulatedFillEngine", () => {
       });
       const txMock = setupTransactionMock(existing);
 
-      // Sell 10 @ 150 → proceeds = 1500, newCash = 0 + 1500 = 1500
+      // Sell 10 @ 150 → proceeds = 1500, cash delta = +1500
       await engine.executeFill(
         { ...order, account },
         new Decimal("150"),
@@ -553,9 +573,86 @@ describe("SimulatedFillEngine", () => {
       );
 
       const accountUpdate = txMock.account.update.mock.calls[0][0];
-      expect(new Decimal(accountUpdate.data.cashBalance).toFixed(4)).toBe(
-        "1500.0000",
+      expect(
+        new Decimal(accountUpdate.data.cashBalance.increment).toFixed(4),
+      ).toBe("1500.0000");
+    });
+
+    it("uses the latest persisted cash balance when the account payload is stale", async () => {
+      const staleAccount = makeAccount({ cashBalance: new Decimal("1000") });
+      const buyOrder = makeOrder({
+        id: "buy-order",
+        side: "BUY",
+        qty: new Decimal("1"),
+      });
+      const sellOrder = makeOrder({
+        id: "sell-order",
+        side: "SELL",
+        qty: new Decimal("1"),
+      });
+      const sellPosition = makePosition({
+        quantity: new Decimal("1"),
+        averageCost: new Decimal("500"),
+        totalCost: new Decimal("500"),
+      });
+      let persistedCash = new Decimal("1000");
+
+      function makeTxMock(positionResult: Position | null) {
+        return {
+          fill: { create: vi.fn() },
+          order: { update: vi.fn() },
+          position: {
+            findUnique: vi.fn().mockResolvedValue(positionResult),
+            findMany: vi.fn().mockResolvedValue([]),
+            create: vi.fn(),
+            update: vi.fn(),
+            delete: vi.fn(),
+          },
+          account: {
+            update: vi.fn().mockImplementation(async ({ data }) => {
+              const cashUpdate = data.cashBalance;
+              if (
+                typeof cashUpdate === "object" &&
+                cashUpdate !== null &&
+                "increment" in cashUpdate
+              ) {
+                persistedCash = persistedCash
+                  .add(new Decimal(cashUpdate.increment))
+                  .toDecimalPlaces(4);
+              } else {
+                persistedCash = new Decimal(cashUpdate).toDecimalPlaces(4);
+              }
+              return { cashBalance: persistedCash };
+            }),
+          },
+          transaction: { create: vi.fn() },
+          equitySnapshot: { create: vi.fn() },
+        };
+      }
+
+      const txMocks: Array<ReturnType<typeof makeTxMock>> = [];
+      prismaMock.$transaction.mockImplementation(
+        async (cb: (tx: ReturnType<typeof makeTxMock>) => Promise<void>) => {
+          const txMock = makeTxMock(txMocks.length === 0 ? null : sellPosition);
+          txMocks.push(txMock);
+          return cb(txMock);
+        },
       );
+
+      await engine.executeFill(
+        { ...buyOrder, account: staleAccount },
+        new Decimal("500"),
+        new Decimal("1"),
+      );
+      await engine.executeFill(
+        { ...sellOrder, account: staleAccount },
+        new Decimal("600"),
+        new Decimal("1"),
+      );
+
+      expect(persistedCash.toFixed(4)).toBe("1100.0000");
+      const sellLedger = txMocks[1].transaction.create.mock.calls[0][0].data;
+      expect(new Decimal(sellLedger.balance).toFixed(4)).toBe("1100.0000");
     });
 
     it("creates a SELL transaction ledger entry with correct description", async () => {

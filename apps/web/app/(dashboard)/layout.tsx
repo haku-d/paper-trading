@@ -23,7 +23,9 @@ export default async function DashboardLayout({
       <div className="flex flex-1 flex-col overflow-hidden">
         <TopBar />
         <LiveModeBanner />
-        <main className="flex-1 overflow-auto p-6">{children}</main>
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+          {children}
+        </main>
       </div>
     </div>
   );

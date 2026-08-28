@@ -196,7 +196,7 @@ export default async function PortfolioPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto pb-3 pr-1">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
@@ -238,9 +238,11 @@ export default async function PortfolioPage() {
           <CardTitle>Equity Curve</CardTitle>
         </CardHeader>
         <CardContent>
-          <Suspense fallback={<Skeleton className="h-[150px] w-full" />}>
-            <PortfolioChart period="1m" />
-          </Suspense>
+          <div className="mx-auto w-full max-w-4xl">
+            <Suspense fallback={<Skeleton className="aspect-15/4 min-h-40 w-full" />}>
+              <PortfolioChart period="1m" />
+            </Suspense>
+          </div>
         </CardContent>
       </Card>
 

@@ -137,7 +137,7 @@ export function PortfolioChart({
             />
           ))}
         </div>
-        <div className="h-40 rounded bg-muted animate-pulse" />
+        <div className="aspect-15/4 min-h-40 rounded bg-muted animate-pulse" />
       </div>
     );
   }
@@ -161,7 +161,7 @@ export function PortfolioChart({
             </button>
           ))}
         </div>
-        <div className="h-40 rounded border border-dashed text-muted-foreground text-sm flex items-center justify-center">
+        <div className="flex aspect-15/4 min-h-40 items-center justify-center rounded border border-dashed text-sm text-muted-foreground">
           No equity history yet. Make some trades to see your performance.
         </div>
       </div>

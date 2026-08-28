@@ -99,7 +99,7 @@ export function OrdersPageClient() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <OrderBlotter onPlaceOrder={openOrderTicket} />
+            <OrderBlotter />
           </CardContent>
         </Card>
       </div>

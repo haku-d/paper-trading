@@ -26,7 +26,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useTradingModeStore } from "@/store/trading-mode";
-import { PlusCircle, X } from "lucide-react";
+import { X } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,7 +48,6 @@ interface Order {
 }
 
 export interface OrderBlotterProps {
-  onPlaceOrder?: (symbol?: string) => void;
   symbol?: string | null;
 }
 
@@ -279,7 +278,7 @@ function OrderTable({
 
 // ─── OrderBlotter ─────────────────────────────────────────────────────────────
 
-export function OrderBlotter({ onPlaceOrder, symbol }: OrderBlotterProps) {
+export function OrderBlotter({ symbol }: OrderBlotterProps) {
   const selectedSymbol = symbol?.trim().toUpperCase();
   const symbolQuery = selectedSymbol
     ? `&symbol=${encodeURIComponent(selectedSymbol)}`
@@ -339,19 +338,13 @@ export function OrderBlotter({ onPlaceOrder, symbol }: OrderBlotterProps) {
     <>
       <div className="space-y-4">
         {/* Toolbar */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            {openOrderCount > 0 && (
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
-                {openOrderCount} open
-              </span>
-            )}
+        {openOrderCount > 0 && (
+          <div className="flex items-center px-3 pt-2">
+            <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">
+              {openOrderCount} open
+            </span>
           </div>
-          <Button size="sm" onClick={() => onPlaceOrder?.(selectedSymbol)}>
-            <PlusCircle className="size-4" />
-            Place Order
-          </Button>
-        </div>
+        )}
 
         {allLoading ? (
           <div className="space-y-2 pt-2">

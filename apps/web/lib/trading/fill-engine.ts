@@ -212,14 +212,14 @@ export class SimulatedFillEngine {
 
       // ── 4. Update Account.cashBalance ───────────────
       const cashDelta = isBuy ? tradeAmount.neg() : tradeAmount;
-      const newCashBalance = new Decimal(account.cashBalance)
-        .add(cashDelta)
-        .toDecimalPlaces(4);
-
-      await tx.account.update({
+      const updatedAccount = await tx.account.update({
         where: { id: account.id },
-        data: { cashBalance: newCashBalance },
+        data: { cashBalance: { increment: cashDelta } },
+        select: { cashBalance: true },
       });
+      const newCashBalance = new Decimal(
+        updatedAccount.cashBalance,
+      ).toDecimalPlaces(4);
 
       // ── 5. Insert Transaction (cash ledger) ─────────
       await tx.transaction.create({
