@@ -284,8 +284,10 @@ export function CandlestickChart({
     )
   );
   const dimensionsRef = React.useRef({ autoSize, height });
+  const lastAutoFitKeyRef = React.useRef<string | null>(null);
   const chartInterval = interval ?? DEFAULT_RANGE_TO_INTERVAL[selectedRange];
   const realtimeKey = `${symbol}:${chartInterval}`;
+  const autoFitKey = `${symbol}:${selectedRange}:${chartInterval}`;
   const sortedBars = React.useMemo(() => sortBars(bars), [bars]);
   const [realtimeBarsState, setRealtimeBarsState] = React.useState(() => ({
     key: realtimeKey,
@@ -349,7 +351,6 @@ export function CandlestickChart({
     if (!containerRef.current || !chartRef.current) return;
 
     chartRef.current.applyOptions(getChartDimensions(containerRef.current, autoSize, height));
-    chartRef.current.timeScale().fitContent();
   }, [autoSize, height]);
 
   // Create chart when the chart container is available
@@ -419,7 +420,6 @@ export function CandlestickChart({
         chartRef.current.applyOptions(
           getChartDimensions(containerRef.current, dimensionsRef.current.autoSize, dimensionsRef.current.height)
         );
-        chartRef.current.timeScale().fitContent();
       }
     });
     ro.observe(containerRef.current);
@@ -431,6 +431,7 @@ export function CandlestickChart({
       seriesRef.current = null;
       volumeSeriesRef.current = null;
       movingAverageSeriesRefs.current.clear();
+      lastAutoFitKeyRef.current = null;
     };
   }, [hasBars]);
 
@@ -465,8 +466,11 @@ export function CandlestickChart({
       movingAverageSeriesRefs.current.get(period)?.setData(calculateSimpleMovingAverage(sorted, period));
     });
 
-    chartRef.current?.timeScale().fitContent();
-  }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume]);
+    if (lastAutoFitKeyRef.current !== autoFitKey) {
+      chartRef.current.timeScale().fitContent();
+      lastAutoFitKeyRef.current = autoFitKey;
+    }
+  }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume, autoFitKey]);
 
   const updateShowVolume = (nextShowVolume: boolean) => {
     if (showVolume === undefined) {

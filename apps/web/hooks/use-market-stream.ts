@@ -322,103 +322,219 @@ function isYahooFinanceStreamerUrl(rawUrl: string): boolean {
   }
 }
 
-export function useMarketStream({
-  symbols,
-  enabled = true,
-  onQuote,
-  onAlert,
-}: UseMarketStreamOptions): MarketStreamState {
-  const normalizedSymbols = React.useMemo(
-    () => normalizeSymbols(symbols),
-    [symbols.join(",")],
-  );
-  const symbolsKey = normalizedSymbols.join(",");
-  const onQuoteRef = React.useRef(onQuote);
-  const onAlertRef = React.useRef(onAlert);
-  const [state, setState] = React.useState<MarketStreamState>({
-    transport: "none",
-    status: "idle",
-  });
+type MarketStreamSubscriber = {
+  symbols: Set<string>;
+  onQuote: (quote: Quote) => void;
+  onAlert: (alert: unknown) => void;
+};
 
-  React.useEffect(() => {
-    onQuoteRef.current = onQuote;
-  }, [onQuote]);
+const IDLE_MARKET_STREAM_STATE: MarketStreamState = {
+  transport: "none",
+  status: "idle",
+};
 
-  React.useEffect(() => {
-    onAlertRef.current = onAlert;
-  }, [onAlert]);
+function getAlertSymbol(alert: unknown): string | null {
+  if (typeof alert !== "object" || alert === null) return null;
 
-  React.useEffect(() => {
-    if (!enabled || normalizedSymbols.length === 0) {
-      setState({ transport: "none", status: "idle" });
+  const candidate = alert as { symbol?: unknown };
+  return typeof candidate.symbol === "string"
+    ? candidate.symbol.toUpperCase()
+    : null;
+}
+
+type MarketStreamClientOptions = {
+  configuredWebSocketUrl?: string;
+  baseUrl?: string;
+};
+
+export class MarketStreamClient {
+  private subscribers = new Map<number, MarketStreamSubscriber>();
+  private stateListeners = new Set<() => void>();
+  private nextSubscriberId = 1;
+  private state: MarketStreamState = IDLE_MARKET_STREAM_STATE;
+  private activeCleanup: (() => void) | undefined;
+  private reconnectTimer: number | undefined;
+  private updateTimer: number | undefined;
+  private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+  private activeSymbolsKey = "";
+  private connectionGeneration = 0;
+
+  constructor(private readonly options: MarketStreamClientOptions = {}) {}
+
+  getSnapshot = (): MarketStreamState => this.state;
+
+  subscribeState = (listener: () => void): (() => void) => {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  };
+
+  subscribe({
+    symbols,
+    onQuote,
+    onAlert,
+  }: {
+    symbols: readonly string[];
+    onQuote: (quote: Quote) => void;
+    onAlert: (alert: unknown) => void;
+  }): () => void {
+    const subscriberId = this.nextSubscriberId;
+    this.nextSubscriberId += 1;
+
+    this.subscribers.set(subscriberId, {
+      symbols: new Set(normalizeSymbols(symbols)),
+      onQuote,
+      onAlert,
+    });
+    this.scheduleSubscriptionSync();
+
+    return () => {
+      this.subscribers.delete(subscriberId);
+      this.scheduleSubscriptionSync();
+    };
+  }
+
+  private setState(nextState: MarketStreamState) {
+    if (
+      this.state.transport === nextState.transport &&
+      this.state.status === nextState.status
+    ) {
       return;
     }
 
-    let disposed = false;
-    let activeCleanup: (() => void) | undefined;
-    let reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
-    let reconnectTimer: number | undefined;
+    this.state = nextState;
+    for (const listener of this.stateListeners) {
+      listener();
+    }
+  }
+
+  private scheduleSubscriptionSync() {
+    if (this.updateTimer !== undefined) {
+      window.clearTimeout(this.updateTimer);
+    }
+
+    this.updateTimer = window.setTimeout(() => {
+      this.updateTimer = undefined;
+      this.syncSubscriptions();
+    }, 0);
+  }
+
+  private syncSubscriptions() {
+    const symbols = this.getActiveSymbols();
+    const symbolsKey = symbols.join(",");
+
+    if (symbols.length === 0) {
+      this.activeSymbolsKey = "";
+      this.stopConnection();
+      this.setState(IDLE_MARKET_STREAM_STATE);
+      return;
+    }
+
+    if (symbolsKey === this.activeSymbolsKey && this.activeCleanup) {
+      return;
+    }
+
+    this.activeSymbolsKey = symbolsKey;
+    this.startConnection(symbols);
+  }
+
+  private getActiveSymbols(): string[] {
+    return Array.from(
+      new Set(
+        Array.from(this.subscribers.values()).flatMap((subscriber) =>
+          Array.from(subscriber.symbols),
+        ),
+      ),
+    ).sort();
+  }
+
+  private stopConnection() {
+    this.connectionGeneration += 1;
+
+    if (this.reconnectTimer !== undefined) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+
+    this.activeCleanup?.();
+    this.activeCleanup = undefined;
+  }
+
+  private startConnection(symbols: readonly string[]) {
+    this.stopConnection();
+    this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+
+    const connectionGeneration = this.connectionGeneration;
+    const webSocketUrls = buildMarketStreamWebSocketUrls(symbols, {
+      configuredUrl: this.options.configuredWebSocketUrl,
+      baseUrl: this.options.baseUrl,
+    });
+
+    const isCurrentConnection = () =>
+      connectionGeneration === this.connectionGeneration;
 
     const handleMessage = (raw: string) => {
+      if (!isCurrentConnection()) return;
+
       const payload = parseStreamPayload(raw);
       if (!payload) return;
 
       if (payload.type === "pricing") {
         if (typeof payload.message === "string") {
           const quote = decodeYahooPricingMessage(payload.message);
-          if (quote) onQuoteRef.current?.(quote);
+          if (quote) this.notifyQuote(quote);
         }
         return;
       }
 
       if (payload.type === "quote" || payload.type === "quote:tick") {
         if (isQuote(payload.data)) {
-          onQuoteRef.current?.(payload.data);
+          this.notifyQuote(payload.data);
         }
         return;
       }
 
       if (payload.type === "alert" || payload.type === "alert:triggered") {
-        onAlertRef.current?.(payload.data);
+        this.notifyAlert(payload.data);
       }
     };
 
     const connectSse = () => {
-      if (disposed) return;
+      if (!isCurrentConnection()) return;
 
       const source = new EventSource(
-        buildUrl(DEFAULT_MARKET_STREAM_SSE_PATH, normalizedSymbols),
+        buildUrl(DEFAULT_MARKET_STREAM_SSE_PATH, symbols),
       );
 
-      setState({ transport: "sse", status: "connecting" });
+      this.setState({ transport: "sse", status: "connecting" });
 
       source.onopen = () => {
-        if (!disposed) {
-          setState({ transport: "sse", status: "open" });
+        if (isCurrentConnection()) {
+          this.setState({ transport: "sse", status: "open" });
         }
       };
 
       source.onmessage = (event) => handleMessage(event.data);
 
       source.onerror = () => {
-        if (!disposed) {
-          setState({ transport: "sse", status: "error" });
+        if (isCurrentConnection()) {
+          this.setState({ transport: "sse", status: "error" });
         }
       };
 
-      activeCleanup = () => source.close();
+      this.activeCleanup = () => source.close();
     };
 
     const scheduleWebSocketReconnect = (connectWebSocket: () => void) => {
-      const delay = reconnectDelay;
-      reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY_MS);
-      reconnectTimer = window.setTimeout(connectWebSocket, delay);
+      const delay = this.reconnectDelay;
+      this.reconnectDelay = Math.min(
+        this.reconnectDelay * 2,
+        MAX_RECONNECT_DELAY_MS,
+      );
+      this.reconnectTimer = window.setTimeout(connectWebSocket, delay);
     };
 
-    const webSocketUrls = buildMarketStreamWebSocketUrls(normalizedSymbols);
-
     const connectWebSocket = (urlIndex = 0) => {
-      if (disposed) return;
+      if (!isCurrentConnection()) return;
 
       const webSocketUrl = webSocketUrls[urlIndex];
       if (!webSocketUrl) {
@@ -436,7 +552,7 @@ export function useMarketStream({
       }, INITIAL_WEBSOCKET_FALLBACK_MS);
 
       const fallbackToNextTransport = () => {
-        if (disposed || didFallback) return;
+        if (!isCurrentConnection() || didFallback) return;
 
         didFallback = true;
         window.clearTimeout(fallbackTimer);
@@ -449,24 +565,24 @@ export function useMarketStream({
         }
       };
 
-      setState({ transport: "websocket", status: "connecting" });
+      this.setState({ transport: "websocket", status: "connecting" });
 
       socket.onopen = () => {
+        if (!isCurrentConnection()) return;
+
         opened = true;
-        reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+        this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         window.clearTimeout(fallbackTimer);
 
         if (isYahooFinanceStreamerUrl(webSocketUrl)) {
           try {
-            socket.send(JSON.stringify({ subscribe: normalizedSymbols }));
+            socket.send(JSON.stringify({ subscribe: symbols }));
           } catch {
             socket.close();
           }
         }
 
-        if (!disposed) {
-          setState({ transport: "websocket", status: "open" });
-        }
+        this.setState({ transport: "websocket", status: "open" });
       };
 
       socket.onmessage = (event) => {
@@ -476,8 +592,8 @@ export function useMarketStream({
       };
 
       socket.onerror = () => {
-        if (!disposed) {
-          setState({ transport: "websocket", status: "error" });
+        if (isCurrentConnection()) {
+          this.setState({ transport: "websocket", status: "error" });
         }
 
         if (!opened) {
@@ -487,10 +603,10 @@ export function useMarketStream({
 
       socket.onclose = () => {
         window.clearTimeout(fallbackTimer);
-        if (disposed || didFallback) return;
+        if (!isCurrentConnection() || didFallback) return;
 
         if (opened) {
-          setState({ transport: "websocket", status: "connecting" });
+          this.setState({ transport: "websocket", status: "connecting" });
           scheduleWebSocketReconnect(() => connectWebSocket(urlIndex));
           return;
         }
@@ -498,22 +614,81 @@ export function useMarketStream({
         fallbackToNextTransport();
       };
 
-      activeCleanup = () => {
+      this.activeCleanup = () => {
         window.clearTimeout(fallbackTimer);
         socket.close();
       };
     };
 
     connectWebSocket();
+  }
 
-    return () => {
-      disposed = true;
-      if (reconnectTimer !== undefined) {
-        window.clearTimeout(reconnectTimer);
+  private notifyQuote(quote: Quote) {
+    const symbol = quote.symbol.toUpperCase();
+
+    for (const subscriber of this.subscribers.values()) {
+      if (subscriber.symbols.has(symbol)) {
+        subscriber.onQuote(quote);
       }
-      activeCleanup?.();
-    };
-  }, [enabled, normalizedSymbols, symbolsKey]);
+    }
+  }
 
-  return state;
+  private notifyAlert(alert: unknown) {
+    const symbol = getAlertSymbol(alert);
+
+    for (const subscriber of this.subscribers.values()) {
+      if (!symbol || subscriber.symbols.has(symbol)) {
+        subscriber.onAlert(alert);
+      }
+    }
+  }
+}
+
+let sharedMarketStreamClient: MarketStreamClient | null = null;
+
+function getSharedMarketStreamClient(): MarketStreamClient {
+  sharedMarketStreamClient ??= new MarketStreamClient();
+  return sharedMarketStreamClient;
+}
+
+export function useMarketStream({
+  symbols,
+  enabled = true,
+  onQuote,
+  onAlert,
+}: UseMarketStreamOptions): MarketStreamState {
+  const client = getSharedMarketStreamClient();
+  const normalizedSymbols = React.useMemo(
+    () => normalizeSymbols(symbols),
+    [symbols.join(",")],
+  );
+  const symbolsKey = normalizedSymbols.join(",");
+  const isActive = enabled && normalizedSymbols.length > 0;
+  const onQuoteRef = React.useRef(onQuote);
+  const onAlertRef = React.useRef(onAlert);
+  const state = React.useSyncExternalStore(
+    client.subscribeState,
+    client.getSnapshot,
+    client.getSnapshot,
+  );
+
+  React.useEffect(() => {
+    onQuoteRef.current = onQuote;
+  }, [onQuote]);
+
+  React.useEffect(() => {
+    onAlertRef.current = onAlert;
+  }, [onAlert]);
+
+  React.useEffect(() => {
+    if (!isActive) return;
+
+    return client.subscribe({
+      symbols: normalizedSymbols,
+      onQuote: (quote) => onQuoteRef.current?.(quote),
+      onAlert: (alert) => onAlertRef.current?.(alert),
+    });
+  }, [client, isActive, symbolsKey, normalizedSymbols]);
+
+  return isActive ? state : IDLE_MARKET_STREAM_STATE;
 }

@@ -66,7 +66,7 @@ const MAX_WORKSPACE_CHARTS = 4;
 const INTRADAY_BARS_RECONCILE_INTERVAL_MS = 60_000;
 const DAILY_BARS_RECONCILE_INTERVAL_MS = 5 * 60_000;
 const BLOTTER_DEFAULT_HEIGHT = 300;
-const BLOTTER_MIN_HEIGHT = 220;
+const BLOTTER_MIN_HEIGHT = 0;
 const BLOTTER_MAX_HEIGHT = 520;
 const WORKSPACE_CHARTS_STORAGE_KEY = "alpha-trader-dashboard-charts";
 
@@ -719,7 +719,7 @@ export function DashboardTradingWorkspace({
         </section>
 
         <section
-          className="flex min-h-55 shrink-0 flex-col border-b bg-background"
+          className="flex shrink-0 flex-col border-b bg-background"
           style={{ height: blotterHeight, maxHeight: BLOTTER_MAX_HEIGHT }}
         >
           <button
