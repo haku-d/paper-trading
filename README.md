@@ -2,6 +2,10 @@
 
 Self-hosted paper trading workspace with a Next.js dashboard, simulated order fills, portfolio tracking, watchlists, alerts, live-brokerage integration hooks, and an MCP server for agent access.
 
+## Current project progress
+
+![Current project progress demo](./demo.gif)
+
 ## Workspace
 
 - `apps/web` — Next.js app, REST API routes, Prisma schema, trading services, and Vitest coverage.
