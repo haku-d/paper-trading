@@ -29,6 +29,11 @@ pnpm --filter web dev
 
 Open `http://localhost:3000`.
 
+## Demo Account
+
+- Email: `demo@app.com`
+- Password: `letmein@123`
+
 ## Environment
 
 Required for local development:
