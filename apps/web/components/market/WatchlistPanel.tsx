@@ -158,12 +158,12 @@ export function WatchlistPanel({
                 {/* spacer for remove button */}
                 <span className="w-4" />
               </div>
-              {symbols.map((symbol) => (
+              {watchlist?.items.map((item) => (
                 <QuoteRow
-                  key={symbol}
-                  symbol={symbol}
-                  quote={quotes[symbol] ?? null}
-                  selected={selectedSymbol === symbol}
+                  key={item.symbol}
+                  symbol={item.symbol}
+                  quote={quotes[item.symbol] ?? item.quote ?? null}
+                  selected={selectedSymbol === item.symbol}
                   onClick={onSymbolSelect ?? undefined}
                   onRemove={handleRemoveSymbol}
                 />

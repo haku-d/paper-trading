@@ -25,7 +25,7 @@ import {
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type NavItem = {
   label: string;
@@ -87,6 +87,22 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
+  useEffect(() => {
+    const smallScreenQuery = window.matchMedia("(max-width: 767px)");
+    const handleScreenSizeChange = (event: MediaQueryListEvent | MediaQueryList) => {
+      if (event.matches) {
+        setCollapsed(true);
+      }
+    };
+
+    handleScreenSizeChange(smallScreenQuery);
+    smallScreenQuery.addEventListener("change", handleScreenSizeChange);
+
+    return () => {
+      smallScreenQuery.removeEventListener("change", handleScreenSizeChange);
+    };
+  }, []);
+
   return (
     <TooltipProvider delayDuration={0}>
       <aside
@@ -138,6 +154,9 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
         </div>
 
         <button
+          type="button"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
             "absolute -right-3 top-5 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-accent transition-transform z-10",
