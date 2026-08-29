@@ -85,6 +85,40 @@ describe("MarketStreamClient", () => {
     );
   });
 
+  it("does not reconnect when another symbol subscribes before the websocket opens", () => {
+    const client = new MarketStreamClient({ configuredWebSocketUrl: "" });
+
+    client.subscribe({ symbols: ["MU.TO"], onQuote: vi.fn(), onAlert: vi.fn() });
+    vi.advanceTimersByTime(0);
+
+    client.subscribe({ symbols: ["K.TO"], onQuote: vi.fn(), onAlert: vi.fn() });
+    vi.advanceTimersByTime(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    FakeWebSocket.instances[0].onopen?.();
+
+    expect(FakeWebSocket.instances[0].send).toHaveBeenLastCalledWith(
+      JSON.stringify({ type: "subscribe", symbols: ["K.TO", "MU.TO"] }),
+    );
+  });
+
+  it("sends a subscribe update instead of reconnecting when another symbol subscribes after open", () => {
+    const client = new MarketStreamClient({ configuredWebSocketUrl: "" });
+
+    client.subscribe({ symbols: ["MU.TO"], onQuote: vi.fn(), onAlert: vi.fn() });
+    vi.advanceTimersByTime(0);
+    FakeWebSocket.instances[0].onopen?.();
+
+    client.subscribe({ symbols: ["BMO.TO"], onQuote: vi.fn(), onAlert: vi.fn() });
+    vi.advanceTimersByTime(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(FakeWebSocket.instances[0].send).toHaveBeenLastCalledWith(
+      JSON.stringify({ type: "subscribe", symbols: ["BMO.TO", "MU.TO"] }),
+    );
+  });
+
   it("fans quotes out only to subscribers for the quote symbol", () => {
     const client = new MarketStreamClient({ configuredWebSocketUrl: "" });
     const aaplQuoteHandler = vi.fn();

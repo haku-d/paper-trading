@@ -19,16 +19,42 @@ type MarketStreamMessage =
   | { type: "alert"; data: unknown }
   | { type: "pong"; data: { timestamp: string } };
 
+type MarketStreamClientMessage =
+  | { type?: "subscribe"; symbols?: unknown; subscribe?: unknown }
+  | null;
+
+function parseSymbolValues(values: unknown): string[] {
+  const rawSymbols = Array.isArray(values)
+    ? values
+    : typeof values === "string"
+      ? values.split(",")
+      : [];
+
+  return Array.from(
+    new Set(
+      rawSymbols
+        .map((symbol) => SymbolSchema.safeParse(symbol))
+        .filter((result) => result.success)
+        .map((result) => result.data),
+    ),
+  ).slice(0, MAX_SYMBOLS_PER_STREAM);
+}
+
 function parseSymbols(request: Request): string[] {
   const { searchParams } = new URL(request.url);
-  const symbolsParam = searchParams.get("symbols") ?? "";
+  return parseSymbolValues(searchParams.get("symbols") ?? "");
+}
 
-  return symbolsParam
-    .split(",")
-    .map((symbol) => SymbolSchema.safeParse(symbol))
-    .filter((result) => result.success)
-    .map((result) => result.data)
-    .slice(0, MAX_SYMBOLS_PER_STREAM);
+function parseSubscribeMessage(message: string): string[] | null {
+  try {
+    const payload = JSON.parse(message) as MarketStreamClientMessage;
+    if (!payload || typeof payload !== "object") return null;
+
+    const symbols = parseSymbolValues(payload.symbols ?? payload.subscribe);
+    return symbols.length > 0 ? symbols : null;
+  } catch {
+    return null;
+  }
 }
 
 function serializeMessage(message: MarketStreamMessage): string {
@@ -44,8 +70,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const symbols = parseSymbols(request);
-  if (symbols.length === 0) {
+  const initialSymbols = parseSymbols(request);
+  if (initialSymbols.length === 0) {
     return NextResponse.json(
       { error: "symbols query parameter is required" },
       { status: 400 },
@@ -54,6 +80,7 @@ export async function GET(request: Request) {
 
   return experimental_upgradeWebSocket((ws) => {
     let closed = false;
+    let symbols = initialSymbols;
     let intervalId: ReturnType<typeof setInterval> | null = null;
 
     const send = (message: MarketStreamMessage) => {
@@ -97,6 +124,13 @@ export async function GET(request: Request) {
       const message = typeof data === "string" ? data : data.toString();
       if (message === "ping") {
         send({ type: "pong", data: { timestamp: new Date().toISOString() } });
+        return;
+      }
+
+      const nextSymbols = parseSubscribeMessage(message);
+      if (nextSymbols) {
+        symbols = nextSymbols;
+        void pollQuotes();
       }
     });
 

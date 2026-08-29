@@ -322,6 +322,17 @@ function isYahooFinanceStreamerUrl(rawUrl: string): boolean {
   }
 }
 
+function buildWebSocketSubscribeMessage(
+  rawUrl: string,
+  symbols: readonly string[],
+): string {
+  return JSON.stringify(
+    isYahooFinanceStreamerUrl(rawUrl)
+      ? { subscribe: symbols }
+      : { type: "subscribe", symbols },
+  );
+}
+
 type MarketStreamSubscriber = {
   symbols: Set<string>;
   onQuote: (quote: Quote) => void;
@@ -358,6 +369,8 @@ export class MarketStreamClient {
   private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
   private activeSymbolsKey = "";
   private connectionGeneration = 0;
+  private activeSocket: WebSocket | null = null;
+  private activeWebSocketUrl: string | null = null;
 
   constructor(private readonly options: MarketStreamClientOptions = {}) {}
 
@@ -429,7 +442,19 @@ export class MarketStreamClient {
       return;
     }
 
-    if (symbolsKey === this.activeSymbolsKey && this.activeCleanup) {
+    if (this.activeCleanup) {
+      if (symbolsKey === this.activeSymbolsKey) {
+        return;
+      }
+
+      this.activeSymbolsKey = symbolsKey;
+
+      if (this.state.transport === "websocket") {
+        this.sendWebSocketSubscription(symbols);
+        return;
+      }
+
+      this.startConnection(symbols);
       return;
     }
 
@@ -457,6 +482,27 @@ export class MarketStreamClient {
 
     this.activeCleanup?.();
     this.activeCleanup = undefined;
+    this.activeSocket = null;
+    this.activeWebSocketUrl = null;
+  }
+
+  private sendWebSocketSubscription(symbols: readonly string[]) {
+    if (
+      !this.activeSocket ||
+      !this.activeWebSocketUrl ||
+      this.state.transport !== "websocket" ||
+      this.state.status !== "open"
+    ) {
+      return;
+    }
+
+    try {
+      this.activeSocket.send(
+        buildWebSocketSubscribeMessage(this.activeWebSocketUrl, symbols),
+      );
+    } catch {
+      this.activeSocket.close();
+    }
   }
 
   private startConnection(symbols: readonly string[]) {
@@ -545,6 +591,8 @@ export class MarketStreamClient {
       let opened = false;
       let didFallback = false;
       const socket = new WebSocket(webSocketUrl);
+      this.activeSocket = socket;
+      this.activeWebSocketUrl = webSocketUrl;
       const fallbackTimer = window.setTimeout(() => {
         if (!opened) {
           fallbackToNextTransport();
@@ -574,15 +622,8 @@ export class MarketStreamClient {
         this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
         window.clearTimeout(fallbackTimer);
 
-        if (isYahooFinanceStreamerUrl(webSocketUrl)) {
-          try {
-            socket.send(JSON.stringify({ subscribe: symbols }));
-          } catch {
-            socket.close();
-          }
-        }
-
         this.setState({ transport: "websocket", status: "open" });
+        this.sendWebSocketSubscription(this.getActiveSymbols());
       };
 
       socket.onmessage = (event) => {
