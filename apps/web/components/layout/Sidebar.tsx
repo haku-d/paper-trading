@@ -16,12 +16,14 @@ import {
   TrendingUp,
   BookOpen,
   BarChart2,
+  Activity,
   Bell,
   Settings,
   Key,
   ChevronLeft,
   Bot,
   Zap,
+  Sparkles,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -38,6 +40,7 @@ const navItems: NavItem[] = [
   { label: "Portfolio", href: "/portfolio", icon: TrendingUp },
   { label: "Orders", href: "/orders", icon: BookOpen },
   { label: "Markets", href: "/markets", icon: BarChart2 },
+  { label: "Analysis", href: "/analysis", icon: Activity },
   { label: "Alerts", href: "/alerts", icon: Bell },
 ];
 
@@ -49,8 +52,13 @@ const bottomNavItems: NavItem[] = [
   { label: "MCP Setup", href: "/mcp", icon: Bot },
   { label: "Brokerage", href: "/settings/brokerage", icon: Zap },
   { label: "API Keys", href: "/settings/api-keys", icon: Key },
+  { label: "AI Settings", href: "/settings/ai", icon: Sparkles },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
+
+function isNavItemActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+}
 
 function NavLink({
   item,
@@ -86,6 +94,8 @@ function NavLink({
 export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const forceCollapsed = isNavItemActive(pathname, "/analysis");
+  const isCollapsed = collapsed || forceCollapsed;
 
   useEffect(() => {
     const smallScreenQuery = window.matchMedia("(max-width: 767px)");
@@ -108,7 +118,7 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
       <aside
         className={cn(
           "relative flex h-full flex-col border-r bg-sidebar transition-all duration-300",
-          collapsed ? "w-14" : "w-56",
+          isCollapsed ? "w-14" : "w-56",
         )}
       >
         <ScrollArea className="flex-1 py-2">
@@ -117,12 +127,8 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
               <NavLink
                 key={item.href}
                 item={item}
-                isActive={
-                  item.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(item.href)
-                }
-                collapsed={collapsed}
+                isActive={isNavItemActive(pathname, item.href)}
+                collapsed={isCollapsed}
               />
             ))}
             {showAdmin &&
@@ -130,10 +136,8 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
                 <NavLink
                   key={item.href}
                   item={item}
-                  isActive={
-                    pathname === item.href || pathname.startsWith(item.href + "/")
-                  }
-                  collapsed={collapsed}
+                  isActive={isNavItemActive(pathname, item.href)}
+                  collapsed={isCollapsed}
                 />
               ))}
           </nav>
@@ -145,22 +149,22 @@ export function Sidebar({ showAdmin = false }: { showAdmin?: boolean }) {
             <NavLink
               key={item.href}
               item={item}
-              isActive={
-                pathname === item.href || pathname.startsWith(item.href + "/")
-              }
-              collapsed={collapsed}
+              isActive={isNavItemActive(pathname, item.href)}
+              collapsed={isCollapsed}
             />
           ))}
         </div>
 
         <button
           type="button"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
+          aria-label={forceCollapsed ? "Sidebar collapsed on analysis page" : isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!isCollapsed}
+          disabled={forceCollapsed}
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "absolute -right-3 top-5 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-accent transition-transform z-10",
-            collapsed && "rotate-180",
+            "absolute -right-3 top-5 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm transition-transform z-10",
+            forceCollapsed ? "cursor-default opacity-70" : "hover:bg-accent",
+            isCollapsed && "rotate-180",
           )}
         >
           <ChevronLeft className="size-3" />

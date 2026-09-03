@@ -137,6 +137,61 @@ Deletes an alert.
 
 Symbols are trimmed, uppercased, length-limited, and rejected when they contain unsupported characters.
 
+## AI Analysis
+
+### `GET /api/v1/ai/credentials`
+
+Returns sanitized per-user AI provider connection status. Raw API keys and encrypted key material are never returned.
+
+### `POST /api/v1/ai/credentials/openai`
+
+Saves or replaces the current user's OpenAI-compatible API credential. The key is encrypted at rest. The optional `apiBaseUrl` defaults to `https://api.openai.com/v1` and must be an HTTPS public endpoint.
+
+Body:
+
+```json
+{
+  "apiKey": "sk-...",
+  "model": "gpt-4o-mini",
+  "apiBaseUrl": "https://api.openai.com/v1"
+}
+```
+
+### `POST /api/v1/ai/credentials/openai/test`
+
+Validates the current user's stored OpenAI-compatible credential against the selected/default model and API endpoint, then updates `lastValidatedAt` on success.
+
+### `DELETE /api/v1/ai/credentials/openai`
+
+Disconnects the current user's OpenAI credential.
+
+### `POST /api/v1/analysis/analyze`
+
+Fetches quote, bars, and news server-side, applies context caps, decrypts the current user's OpenAI credential, and returns a structured educational analysis.
+
+Body:
+
+```json
+{
+  "symbol": "AAPL",
+  "range": "1y",
+  "interval": "1d",
+  "planner": {
+    "direction": "long",
+    "entryPrice": 200,
+    "targetProfitPercent": 10,
+    "maxLossPercent": 5,
+    "targetPrice": 220,
+    "stopLossPrice": 190,
+    "riskRewardRatio": 2
+  }
+}
+```
+
+If the user has not connected OpenAI, the route returns `403` with `code: "AI_CREDENTIAL_REQUIRED"` and `settingsUrl: "/settings/ai"`.
+
+See `apps/web/docs/ai-analysis.md` for setup, billing, and safety guidance.
+
 ## Accounts
 
 - `GET /api/v1/accounts`

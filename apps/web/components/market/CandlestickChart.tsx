@@ -8,11 +8,13 @@ import {
   LineSeries,
   type IChartApi,
   type ISeriesApi,
+  type MouseEventParams,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { ChevronDownIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Select, SelectItem } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -25,16 +27,25 @@ import { useMarketStream } from "@/hooks/use-market-stream";
 import { type Bar, type Quote } from "@/lib/market-data/types";
 
 const PERIODS = [
+  { label: "1H", range: "1h" },
   { label: "1D", range: "1d" },
-  { label: "5D", range: "5d" },
+  { label: "1W", range: "5d" },
   { label: "1M", range: "1mo" },
   { label: "3M", range: "3mo" },
+  { label: "YTD", range: "ytd" },
   { label: "6M", range: "6mo" },
   { label: "1Y", range: "1y" },
   { label: "2Y", range: "2y" },
 ] as const;
 
 const DEFAULT_SHOW_VOLUME = true;
+const DEFAULT_INTERVAL_OPTIONS = [
+  { label: "1m", value: "1m" },
+  { label: "5m", value: "5m" },
+  { label: "30m", value: "30m" },
+  { label: "1h", value: "1h" },
+  { label: "1d", value: "1d" },
+] as const;
 const DEFAULT_SHOW_MOVING_AVERAGE = true;
 const DEFAULT_MOVING_AVERAGE_PERIODS = [20];
 const MOVING_AVERAGE_PERIOD_OPTIONS = [10, 20, 50, 100, 200];
@@ -43,10 +54,12 @@ const MOVING_AVERAGE_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#f472b6", "#eab
 export type ChartRange = (typeof PERIODS)[number]["range"];
 
 const DEFAULT_RANGE_TO_INTERVAL: Record<ChartRange, string> = {
+  "1h": "1m",
   "1d": "5m",
-  "5d": "15m",
-  "1mo": "1d",
+  "5d": "1h",
+  "1mo": "30m",
   "3mo": "1d",
+  "ytd": "1d",
   "6mo": "1d",
   "1y": "1d",
   "2y": "1wk",
@@ -168,6 +181,19 @@ function applyQuoteToBars(
   ];
 }
 
+function getHoveredBar(
+  param: MouseEventParams,
+  candleSeries: ISeriesApi<"Candlestick">,
+  barsByTime: Map<number, Bar>,
+): Bar | null {
+  if (!param.time) return null;
+
+  const seriesData = param.seriesData.get(candleSeries);
+  if (!seriesData || !("open" in seriesData)) return null;
+
+  return barsByTime.get(Number(param.time)) ?? null;
+}
+
 function calculateSimpleMovingAverage(bars: Bar[], period: number) {
   const normalizedPeriod = normalizeMovingAveragePeriod(period);
   const result: Array<{ time: UTCTimestamp; value: number }> = [];
@@ -239,12 +265,18 @@ interface CandlestickChartProps {
   movingAveragePeriod?: number;
   movingAveragePeriods?: number[];
   showIndicatorControls?: boolean;
+  showIntervalControls?: boolean;
   selectedRange?: ChartRange;
+  availableRanges?: readonly ChartRange[];
+  selectedInterval?: string;
+  availableIntervals?: readonly string[];
   onRangeChange?: (range: ChartRange) => void;
+  onIntervalChange?: (interval: string) => void;
   onShowVolumeChange?: (showVolume: boolean) => void;
   onShowMovingAverageChange?: (showMovingAverage: boolean) => void;
   onMovingAveragePeriodChange?: (period: number) => void;
   onMovingAveragePeriodsChange?: (periods: number[]) => void;
+  onHoverBarChange?: (bar: Bar | null) => void;
   enableRealtime?: boolean;
 }
 
@@ -261,12 +293,18 @@ export function CandlestickChart({
   movingAveragePeriod,
   movingAveragePeriods,
   showIndicatorControls = true,
+  showIntervalControls = false,
   selectedRange = "1y",
+  availableRanges,
+  selectedInterval,
+  availableIntervals,
   onRangeChange,
+  onIntervalChange,
   onShowVolumeChange,
   onShowMovingAverageChange,
   onMovingAveragePeriodChange,
   onMovingAveragePeriodsChange,
+  onHoverBarChange,
   enableRealtime = true,
 }: CandlestickChartProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -285,10 +323,12 @@ export function CandlestickChart({
   );
   const dimensionsRef = React.useRef({ autoSize, height });
   const lastAutoFitKeyRef = React.useRef<string | null>(null);
-  const chartInterval = interval ?? DEFAULT_RANGE_TO_INTERVAL[selectedRange];
+  const chartInterval = interval ?? selectedInterval ?? DEFAULT_RANGE_TO_INTERVAL[selectedRange];
   const realtimeKey = `${symbol}:${chartInterval}`;
   const autoFitKey = `${symbol}:${selectedRange}:${chartInterval}`;
   const sortedBars = React.useMemo(() => sortBars(bars), [bars]);
+  const realtimeBarsRef = React.useRef(sortedBars);
+  const onHoverBarChangeRef = React.useRef(onHoverBarChange);
   const [realtimeBarsState, setRealtimeBarsState] = React.useState(() => ({
     key: realtimeKey,
     bars: sortedBars,
@@ -342,8 +382,17 @@ export function CandlestickChart({
           : "Live";
 
   React.useEffect(() => {
+    realtimeBarsRef.current = realtimeBars;
+  }, [realtimeBars]);
+
+  React.useEffect(() => {
+    onHoverBarChangeRef.current = onHoverBarChange;
+  }, [onHoverBarChange]);
+
+  React.useEffect(() => {
     setRealtimeBarsState({ key: realtimeKey, bars: sortedBars });
-  }, [realtimeKey, sortedBars]);
+    onHoverBarChange?.(null);
+  }, [onHoverBarChange, realtimeKey, sortedBars]);
 
   React.useEffect(() => {
     dimensionsRef.current = { autoSize, height };
@@ -413,6 +462,12 @@ export function CandlestickChart({
     seriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
 
+    const handleCrosshairMove = (param: MouseEventParams) => {
+      const barsByTime = new Map(realtimeBarsRef.current.map((bar) => [bar.time, bar]));
+      onHoverBarChangeRef.current?.(getHoveredBar(param, candleSeries, barsByTime));
+    };
+    chart.subscribeCrosshairMove(handleCrosshairMove);
+
     // ResizeObserver for responsive dimensions
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -426,6 +481,8 @@ export function CandlestickChart({
 
     return () => {
       ro.disconnect();
+      chart.unsubscribeCrosshairMove(handleCrosshairMove);
+      onHoverBarChangeRef.current?.(null);
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -511,9 +568,13 @@ export function CandlestickChart({
     updateShowMovingAverage(nextPeriods.length > 0);
   };
 
+  const periodOptions = availableRanges
+    ? PERIODS.filter((period) => availableRanges.includes(period.range))
+    : PERIODS;
+
   const periodSelector = (
     <div className="flex items-center gap-1">
-      {PERIODS.map((p) => (
+      {periodOptions.map((p) => (
         <Button
           key={p.range}
           variant={selectedRange === p.range ? "default" : "ghost"}
@@ -526,6 +587,27 @@ export function CandlestickChart({
       ))}
     </div>
   );
+
+  const intervalOptions = DEFAULT_INTERVAL_OPTIONS.filter((option) =>
+    availableIntervals ? availableIntervals.includes(option.value) : true,
+  );
+  const intervalSelector = showIntervalControls ? (
+    <label className="flex items-center gap-1 text-xs text-muted-foreground">
+      Interval
+      <Select
+        aria-label={`${symbol} chart interval`}
+        value={selectedInterval ?? chartInterval}
+        onChange={(event) => onIntervalChange?.(event.target.value)}
+        className="h-7 w-20 text-xs"
+      >
+        {intervalOptions.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </Select>
+    </label>
+  ) : null;
 
   const indicatorControls = showIndicatorControls ? (
     <DropdownMenu>
@@ -598,7 +680,10 @@ export function CandlestickChart({
   return (
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {periodSelector}
+        <div className="flex flex-wrap items-center gap-2">
+          {periodSelector}
+          {intervalSelector}
+        </div>
         <div className="flex items-center gap-2">
           {realtimeStatus && (
             <span

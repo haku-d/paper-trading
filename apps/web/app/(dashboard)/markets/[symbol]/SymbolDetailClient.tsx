@@ -24,18 +24,24 @@ const CandlestickChart = dynamic(
     import("@/components/market/CandlestickChart").then(
       (mod) => mod.CandlestickChart
     ),
-  { ssr: false, loading: () => <Skeleton className="h-[440px] w-full" /> }
+  { ssr: false, loading: () => <Skeleton className="h-110 w-full" /> }
 );
 
 const RANGE_TO_INTERVAL: Record<ChartRange, string> = {
+  "1h": "1m",
   "1d": "5m",
-  "5d": "15m",
-  "1mo": "1d",
+  "5d": "1h",
+  "1mo": "30m",
   "3mo": "1d",
+  "ytd": "1d",
   "6mo": "1d",
   "1y": "1d",
   "2y": "1wk",
 };
+
+function getMarketDataRange(range: ChartRange) {
+  return range === "1h" ? "1d" : range;
+}
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -164,12 +170,13 @@ export function SymbolDetailClient({
   const [watchlistOpen, setWatchlistOpen] = React.useState(false);
 
   const interval = RANGE_TO_INTERVAL[range];
+  const marketDataRange = getMarketDataRange(range);
 
   const { data: barsData, isLoading: barsLoading } = useSWR<{
     bars: Bar[];
     meta: BarMeta;
   }>(
-    `/api/v1/market/bars/${symbol}?interval=${interval}&range=${range}`,
+    `/api/v1/market/bars/${symbol}?interval=${interval}&range=${marketDataRange}`,
     fetcher,
     { revalidateOnFocus: false }
   );
@@ -272,7 +279,7 @@ export function SymbolDetailClient({
                 <Skeleton key={l} className="h-7 w-10" />
               ))}
             </div>
-            <Skeleton className="h-[400px] w-full rounded-lg" />
+            <Skeleton className="h-100 w-full rounded-lg" />
           </div>
         ) : (
           <CandlestickChart

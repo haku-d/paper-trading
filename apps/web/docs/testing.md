@@ -40,4 +40,18 @@ Use this when a browser-backed Playwright suite is not running in CI:
 7. Confirm the order reaches `FILLED`.
 8. Confirm `/portfolio` equity/cash changed and `/positions` includes the purchased symbol.
 
-Automating this flow with Playwright is the next step once deterministic seeded auth and test database lifecycle hooks are available.
+## Manual AI Analysis Smoke Test
+
+Run this only with a user-owned OpenAI API key you are willing to use for API billing:
+
+1. Confirm `ENCRYPTION_KEY` is configured locally.
+2. Open `/settings/ai` after signing in.
+3. Save an API key, optional model such as `gpt-4o-mini`, and optional OpenAI-compatible endpoint such as `https://api.openai.com/v1`.
+4. Click **Test connection** and confirm the credential validates against the selected endpoint.
+5. Open `/analysis?symbol=AAPL`.
+6. Confirm quote, chart, recent news, and planner inputs render.
+7. Adjust the planner values and click **Analyze**.
+8. Confirm a structured result renders and includes the educational disclaimer.
+9. Disconnect the credential from `/settings/ai` if the key was temporary.
+
+Automating these flows with Playwright is the next step once deterministic seeded auth and test database lifecycle hooks are available.

@@ -43,20 +43,24 @@ const CHART_INTERVALS = [
 type ChartInterval = (typeof CHART_INTERVALS)[number]["value"];
 
 const RANGE_TO_INTERVAL: Record<ChartRange, ChartInterval> = {
+  "1h": "1m",
   "1d": "5m",
-  "5d": "15m",
-  "1mo": "1d",
+  "5d": "1h",
+  "1mo": "30m",
   "3mo": "1d",
+  "ytd": "1d",
   "6mo": "1d",
   "1y": "1d",
   "2y": "1wk",
 };
 
 const RANGE_TO_INTERVALS: Record<ChartRange, readonly ChartInterval[]> = {
+  "1h": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"],
   "1d": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"],
   "5d": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d"],
   "1mo": ["15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk"],
   "3mo": ["1d", "5d", "1wk", "1mo"],
+  "ytd": ["1d", "5d", "1wk", "1mo", "3mo"],
   "6mo": ["1d", "5d", "1wk", "1mo", "3mo"],
   "1y": ["1d", "5d", "1wk", "1mo", "3mo"],
   "2y": ["1d", "5d", "1wk", "1mo", "3mo"],
@@ -131,6 +135,10 @@ function getBarsRefreshInterval(interval: ChartInterval): number {
   return isIntradayInterval(interval)
     ? INTRADAY_BARS_RECONCILE_INTERVAL_MS
     : DAILY_BARS_RECONCILE_INTERVAL_MS;
+}
+
+function getMarketDataRange(range: ChartRange) {
+  return range === "1h" ? "1d" : range;
 }
 
 const CHART_INTERVAL_VALUES = new Set<string>(
@@ -285,8 +293,9 @@ function WorkspaceChartPanel({
   onPlaceOrder,
 }: WorkspaceChartPanelProps) {
   const encodedSymbol = chart.symbol ? encodeURIComponent(chart.symbol) : null;
+  const marketDataRange = getMarketDataRange(chart.range);
   const barsKey = encodedSymbol
-    ? `/api/v1/market/bars/${encodedSymbol}?interval=${chart.interval}&range=${chart.range}`
+    ? `/api/v1/market/bars/${encodedSymbol}?interval=${chart.interval}&range=${marketDataRange}`
     : null;
 
   const {

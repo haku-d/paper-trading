@@ -30,6 +30,10 @@ const CACHE_TTL_MS = 15_000;
 // Helpers
 // ─────────────────────────────────────────────────────
 
+function inferCurrencyFromSymbol(symbol: string): string {
+  return symbol.toUpperCase().endsWith(".TO") ? "CAD" : "USD";
+}
+
 /**
  * Build a Quote from cached price fields.
  * Non-price fields (shortName, exchange, etc.) use the symbol or empty
@@ -50,7 +54,7 @@ function buildQuoteFromCache(cached: QuoteCache): Quote {
     high: 0,
     low: 0,
     volume: cached.volume != null ? Number(cached.volume) : 0,
-    currency: "USD",
+    currency: inferCurrencyFromSymbol(cached.symbol),
     exchange: "",
     exchangeName: "",
     marketState: "REGULAR" as MarketState,

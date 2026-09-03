@@ -1,0 +1,227 @@
+import { z } from "zod";
+import { SymbolSchema } from "./common";
+
+export const AnalysisRangeSchema = z.enum([
+  "1d",
+  "5d",
+  "1mo",
+  "3mo",
+  "ytd",
+]);
+
+export const AnalysisIntervalSchema = z.enum([
+  "1m",
+  "5m",
+  "30m",
+  "1h",
+  "1d",
+]);
+
+export const EntryPlannerDirectionSchema = z.enum(["long", "short"]);
+
+const PositiveFiniteNumberSchema = (field: string) =>
+  z
+    .number({ invalid_type_error: `${field} must be a number` })
+    .finite(`${field} must be finite`)
+    .positive(`${field} must be positive`);
+
+export const EntryPlannerCalculationSchema = z.object({
+  direction: EntryPlannerDirectionSchema.default("long"),
+  entryPrice: PositiveFiniteNumberSchema("entryPrice"),
+  targetProfitPercent: PositiveFiniteNumberSchema("targetProfitPercent"),
+  maxLossPercent: PositiveFiniteNumberSchema("maxLossPercent"),
+});
+
+export const EntryPlannerSchema = EntryPlannerCalculationSchema.extend({
+  targetPrice: PositiveFiniteNumberSchema("targetPrice"),
+  stopLossPrice: PositiveFiniteNumberSchema("stopLossPrice"),
+  riskRewardRatio: PositiveFiniteNumberSchema("riskRewardRatio").nullable(),
+}).superRefine((planner, ctx) => {
+  if (planner.direction === "long") {
+    if (planner.stopLossPrice >= planner.entryPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stopLossPrice"],
+        message: "stopLossPrice must be below entryPrice for long plans",
+      });
+    }
+
+    if (planner.targetPrice <= planner.entryPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetPrice"],
+        message: "targetPrice must be above entryPrice for long plans",
+      });
+    }
+  }
+
+  if (planner.direction === "short") {
+    if (planner.stopLossPrice <= planner.entryPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stopLossPrice"],
+        message: "stopLossPrice must be above entryPrice for short plans",
+      });
+    }
+
+    if (planner.targetPrice >= planner.entryPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["targetPrice"],
+        message: "targetPrice must be below entryPrice for short plans",
+      });
+    }
+  }
+});
+
+export const AnalyzeStockRequestSchema = z
+  .object({
+    symbol: SymbolSchema,
+    range: AnalysisRangeSchema.default("1mo"),
+    interval: AnalysisIntervalSchema.default("5m"),
+    planner: EntryPlannerSchema.optional(),
+  })
+  .strict();
+
+export const AnalysisRecommendationSchema = z.enum([
+  "bullish",
+  "bearish",
+  "neutral",
+  "watch",
+]);
+
+export const AnalysisConfidenceSchema = z.enum(["low", "medium", "high"]);
+
+const AnalysisTextSchema = (field: string) =>
+  z.string().trim().min(1, `${field} is required`).max(4_000, `${field} is too long`);
+
+function normalizeTextList(value: unknown): unknown {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+
+    const lines = trimmed
+      .split(/\n+/)
+      .map((line) => line.replace(/^\s*[-*•\d.)]+\s*/, "").trim())
+      .filter(Boolean);
+
+    return lines.length > 1 ? lines : [trimmed];
+  }
+
+  return value;
+}
+
+const AnalysisTextListSchema = (field: string) =>
+  z.preprocess(
+    normalizeTextList,
+    z.array(AnalysisTextSchema(field)).max(12, `${field} has too many items`),
+  );
+
+function normalizeDateTime(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : value;
+}
+
+function normalizeRecommendation(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+
+  const normalized = value.trim().toLowerCase();
+  if (["buy", "long", "positive"].includes(normalized)) return "bullish";
+  if (["sell", "short", "negative"].includes(normalized)) return "bearish";
+  if (["hold", "sideways", "mixed"].includes(normalized)) return "neutral";
+  if (["wait", "monitor"].includes(normalized)) return "watch";
+
+  return normalized;
+}
+
+function normalizeConfidence(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+
+  const normalized = value.trim().toLowerCase();
+  if (["modest", "moderate"].includes(normalized)) return "medium";
+
+  return normalized;
+}
+
+function normalizePriceLevel(value: unknown): unknown {
+  if (typeof value === "number") return value;
+
+  if (typeof value === "string") {
+    const match = value.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+    return match ? Number(match[0]) : value;
+  }
+
+  if (value && typeof value === "object" && "price" in value) {
+    return normalizePriceLevel((value as { price: unknown }).price);
+  }
+
+  return value;
+}
+
+const AnalysisDateTimeStringSchema = z.preprocess(
+  normalizeDateTime,
+  z.string().datetime({ message: "generatedAt must be an ISO datetime" }),
+);
+
+const AnalysisResponseRecommendationSchema = z.preprocess(
+  normalizeRecommendation,
+  AnalysisRecommendationSchema,
+);
+
+const AnalysisResponseConfidenceSchema = z.preprocess(
+  normalizeConfidence,
+  AnalysisConfidenceSchema,
+);
+
+const PriceLevelSchema = z.preprocess(
+  normalizePriceLevel,
+  PositiveFiniteNumberSchema("price level"),
+);
+
+export const AnalyzeStockResponseSchema = z.object({
+  symbol: SymbolSchema,
+  generatedAt: AnalysisDateTimeStringSchema,
+  recommendation: AnalysisResponseRecommendationSchema,
+  confidence: AnalysisResponseConfidenceSchema,
+  summary: AnalysisTextSchema("summary"),
+  technicalSetup: AnalysisTextListSchema("technicalSetup"),
+  newsSummary: AnalysisTextListSchema("newsSummary"),
+  keyLevels: z.object({
+    support: z.array(PriceLevelSchema).max(10).default([]),
+    resistance: z.array(PriceLevelSchema).max(10).default([]),
+  }).default({ support: [], resistance: [] }),
+  entryConsiderations: AnalysisTextListSchema("entryConsiderations"),
+  riskManagement: AnalysisTextListSchema("riskManagement"),
+  warnings: AnalysisTextListSchema("warnings"),
+  disclaimer: AnalysisTextSchema("disclaimer"),
+});
+
+export const AnalyzeStockSuccessSchema = z
+  .object({
+    analysis: AnalyzeStockResponseSchema,
+    dataContext: z.object({
+      symbol: SymbolSchema,
+      range: AnalysisRangeSchema,
+      interval: AnalysisIntervalSchema,
+      barsUsed: z.number().int().min(0),
+      newsUsed: z.number().int().min(0),
+      quoteUpdatedAt: z.string().datetime().optional(),
+    }),
+  })
+  .strict();
+
+export type AnalysisRange = z.infer<typeof AnalysisRangeSchema>;
+export type AnalysisInterval = z.infer<typeof AnalysisIntervalSchema>;
+export type EntryPlannerDirection = z.infer<typeof EntryPlannerDirectionSchema>;
+export type EntryPlannerCalculationInput = z.infer<typeof EntryPlannerCalculationSchema>;
+export type EntryPlannerInput = z.infer<typeof EntryPlannerSchema>;
+export type AnalysisRecommendation = z.infer<typeof AnalysisRecommendationSchema>;
+export type AnalysisConfidence = z.infer<typeof AnalysisConfidenceSchema>;
+export type AnalyzeStockRequest = z.infer<typeof AnalyzeStockRequestSchema>;
+export type AnalyzeStockResponse = z.infer<typeof AnalyzeStockResponseSchema>;
+export type AnalyzeStockSuccess = z.infer<typeof AnalyzeStockSuccessSchema>;

@@ -27,6 +27,7 @@ model User {
 
   accounts      Account[]
   apiKeys       ApiKey[]
+  aiCredentials UserAiProviderCredential[]
   watchlists    Watchlist[]
   priceAlerts   PriceAlert[]
   authAccounts  AuthAccount[]
@@ -92,6 +93,30 @@ model AccountRequest {
 // ─────────────────────────────────────────────────────
 // API KEYS (for MCP / programmatic access)
 // ─────────────────────────────────────────────────────
+
+enum AiProvider {
+  OPENAI
+}
+
+model UserAiProviderCredential {
+  id                String     @id @default(cuid())
+  userId            String
+  provider          AiProvider
+  /// Stored AES-256-GCM encrypted as "iv:authTag:ciphertext" — never expose in API responses
+  encryptedApiKey   String
+  model             String?
+  apiBaseUrl        String?
+  isEnabled         Boolean    @default(true)
+  lastValidatedAt   DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@index([userId])
+  @@map("user_ai_provider_credentials")
+}
 
 model ApiKey {
   id         String    @id @default(cuid())
