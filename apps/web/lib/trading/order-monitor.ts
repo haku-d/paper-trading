@@ -8,21 +8,28 @@
 // Designed for the Next.js instrumentation hook (Node.js runtime only).
 // ─────────────────────────────────────────────────────
 
+import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
 
 let _interval: ReturnType<typeof setInterval> | null = null;
 
 const POLL_INTERVAL_MS = 5_000; // 5 seconds
 
-export function startOrderMonitor(): void {
+export type OrderMonitorOptions = {
+  accountId?: string;
+};
+
+export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
   if (_interval) return; // already running (module hot-reload guard)
 
+  const { accountId } = options;
   console.log("[OrderMonitor] Starting — polling every 5 s");
 
   _interval = setInterval(async () => {
     try {
-      await fillEngine.processPendingOrders();
-      await fillEngine.expireDayOrders();
+      await orderDispatcher.processPendingNewOrders({ accountId });
+      await fillEngine.processPendingOrders(accountId);
+      await fillEngine.expireDayOrders(accountId);
     } catch (err) {
       console.error("[OrderMonitor] Poll error:", err);
     }

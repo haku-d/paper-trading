@@ -17,9 +17,10 @@
 // ─────────────────────────────────────────────────────
 
 import { Decimal } from "@prisma/client/runtime/library";
-import type { Account, Order, OrderSide } from "@prisma/client";
+import type { Account, Order, OrderSide, OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { releaseOrderReservation } from "./reservations";
 
 // ─── Helpers ─────────────────────────────────────────
 
@@ -50,9 +51,9 @@ export class SimulatedFillEngine {
    *   - MARKET: fill immediately
    *   - Others: transition to OPEN for the background monitor
    */
-  async processNewOrder(orderId: string): Promise<void> {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+  async processNewOrder(orderId: string, accountId?: string): Promise<void> {
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, ...(accountId ? { accountId } : {}) },
       include: { account: true },
     });
 
@@ -61,11 +62,21 @@ export class SimulatedFillEngine {
       return;
     }
 
-    // Transition to ACCEPTED
-    await prisma.order.update({
-      where: { id: orderId },
+    if (order.account.mode !== "SANDBOX") {
+      throw new Error(`SimulatedFillEngine called for non-SANDBOX account ${order.accountId}`);
+    }
+
+    // Atomically claim PENDING_NEW so overlapping workers cannot dispatch twice.
+    const accepted = await prisma.order.updateMany({
+      where: {
+        id: orderId,
+        ...(accountId ? { accountId } : {}),
+        status: "PENDING_NEW",
+        account: { mode: "SANDBOX" },
+      },
       data: { status: "ACCEPTED", acceptedAt: new Date() },
     });
+    if (accepted.count === 0) return;
 
     if (order.orderType === "MARKET") {
       await this._processMarketOrder(order, order.account);
@@ -125,6 +136,22 @@ export class SimulatedFillEngine {
     const now = new Date();
 
     await prisma.$transaction(async (tx) => {
+      // ── 0. Atomically claim the order before creating side effects ─────────
+      const claimableStatuses: OrderStatus[] = order.status === "PENDING_NEW"
+        ? ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"]
+        : ["ACCEPTED", "OPEN", "PARTIALLY_FILLED"];
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: order.id,
+          status: { in: claimableStatuses },
+          account: { mode: "SANDBOX" },
+        },
+        data: { status: "SUSPENDED" },
+      });
+      if (claimed.count === 0) return;
+
+      await releaseOrderReservation(order, tx);
+
       // ── 1. Insert Fill ──────────────────────────────
       await tx.fill.create({
         data: {
@@ -270,11 +297,13 @@ export class SimulatedFillEngine {
    * conditions are met based on the current QuoteCache.
    * Called by the order monitor every 5 seconds.
    */
-  async processPendingOrders(): Promise<void> {
+  async processPendingOrders(accountId?: string): Promise<void> {
     const openOrders = await prisma.order.findMany({
       where: {
+        ...(accountId ? { accountId } : {}),
         status: { in: ["OPEN", "ACCEPTED"] },
         orderType: { in: ["LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP"] },
+        account: { mode: "SANDBOX" },
       },
       include: { account: true },
     });
@@ -312,22 +341,43 @@ export class SimulatedFillEngine {
    * Expires DAY orders that are still open after 4:00 PM ET.
    * Called by the order monitor.
    */
-  async expireDayOrders(): Promise<void> {
+  async expireDayOrders(accountId?: string): Promise<void> {
     const now = new Date();
     // Convert to ET
     const etStr = now.toLocaleString("en-US", { timeZone: "America/New_York" });
     const etNow = new Date(etStr);
 
     if (etNow.getHours() >= 16) {
-      const result = await prisma.order.updateMany({
+      const expirableOrders = await prisma.order.findMany({
         where: {
+          ...(accountId ? { accountId } : {}),
           status: { in: ["OPEN", "ACCEPTED", "PENDING_NEW"] },
           timeInForce: "DAY",
+          account: { mode: "SANDBOX" },
         },
-        data: {
-          status: "DONE_FOR_DAY",
-          canceledAt: now,
-        },
+      });
+
+      const result = await prisma.$transaction(async (tx) => {
+        let expiredCount = 0;
+        for (const order of expirableOrders) {
+          const expired = await tx.order.updateMany({
+            where: {
+              id: order.id,
+              ...(accountId ? { accountId } : {}),
+              status: { in: ["OPEN", "ACCEPTED", "PENDING_NEW"] },
+              account: { mode: "SANDBOX" },
+            },
+            data: {
+              status: "DONE_FOR_DAY",
+              canceledAt: now,
+            },
+          });
+          if (expired.count === 1) {
+            await releaseOrderReservation(order, tx);
+            expiredCount += 1;
+          }
+        }
+        return { count: expiredCount };
       });
 
       if (result.count > 0) {

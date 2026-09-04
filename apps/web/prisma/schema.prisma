@@ -30,6 +30,7 @@ model User {
   aiCredentials UserAiProviderCredential[]
   watchlists    Watchlist[]
   priceAlerts   PriceAlert[]
+  analyses      TradingEngineAnalysis[]
   authAccounts  AuthAccount[]
   sessions      Session[]
 }
@@ -151,6 +152,7 @@ model Account {
   name           String
   currency       String      @default("USD")
   cashBalance    Decimal     @default(100000) @db.Decimal(18, 4)
+  reservedCash   Decimal     @default(0) @db.Decimal(18, 4)
   initialBalance Decimal     @default(100000) @db.Decimal(18, 4)
   snapTradeCxnId String?
   externalAcctId String?
@@ -166,6 +168,7 @@ model Account {
   equitySnapshots EquitySnapshot[]
   snapTradeCxn    SnapTradeConnection? @relation(fields: [snapTradeCxnId], references: [id])
   apiKeys         ApiKey[]
+  analyses        TradingEngineAnalysis[]
 
 }
 
@@ -204,6 +207,7 @@ model Position {
   exchange         String?
   assetType        String   @default("equity")
   quantity         Decimal  @db.Decimal(18, 8)
+  reservedQty      Decimal  @default(0) @db.Decimal(18, 8)
   averageCost      Decimal  @db.Decimal(18, 4)
   totalCost        Decimal  @db.Decimal(18, 4)
   currentPrice     Decimal? @db.Decimal(18, 4)
@@ -275,6 +279,8 @@ model Order {
   notional        Decimal?    @db.Decimal(18, 4)
   filledQty       Decimal     @default(0) @db.Decimal(18, 8)
   filledAvgPrice  Decimal?    @db.Decimal(18, 4)
+  reservedCash    Decimal     @default(0) @db.Decimal(18, 4)
+  reservedQty     Decimal     @default(0) @db.Decimal(18, 8)
   limitPrice      Decimal?    @db.Decimal(18, 4)
   stopPrice       Decimal?    @db.Decimal(18, 4)
   trailPercent    Decimal?    @db.Decimal(8, 4)
@@ -420,4 +426,30 @@ model QuoteCache {
   changeAmt Decimal? @db.Decimal(18, 4)
   changePct Decimal? @db.Decimal(8, 4)
   updatedAt DateTime @updatedAt
+}
+
+model TradingEngineAnalysis {
+  id              String   @id @default(cuid())
+  userId          String
+  accountId       String?
+  symbol          String
+  strategyVersion String
+  barTime         DateTime
+  generatedAt     DateTime @default(now())
+  quoteUpdatedAt  DateTime?
+  recommendation  String
+  confidence      String
+  qualityPassed   Boolean
+  qualityReasons  Json
+  score           Int?
+  analysis         Json
+  inputSummary     Json
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, symbol, strategyVersion, barTime])
+  @@index([userId, symbol, generatedAt])
+  @@index([accountId, symbol, generatedAt])
+  @@map("trading_engine_analyses")
 }

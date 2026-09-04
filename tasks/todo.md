@@ -5,54 +5,56 @@
 ## Phase 0 — Decisions and safety foundation
 
 - [ ] **Task 1: Approve trading mandate and TSX data provider**
-  - [ ] Confirm XTSE only, no TSXV.
-  - [ ] Confirm common shares, CAD, long-only, intraday, no overnight.
-  - [ ] Confirm 09:40–15:30 entry window and 15:50 forced exit workflow.
-  - [ ] Confirm price CAD 3–30, ADV20 ≥ 300K, median dollar volume ≥ CAD 5M.
+  - [x] Confirm XTSE only, no TSXV.
+  - [x] Confirm common shares, CAD, long-only, intraday, no overnight.
+  - [x] Confirm 09:40–15:30 entry window and 15:50 forced exit workflow.
+  - [x] Confirm price CAD 3–30, ADV20 ≥ 300K, median dollar volume ≥ CAD 5M.
   - [ ] Confirm spread, ATR, R:R, and history defaults.
   - [ ] Document ETF exclusion and deferred asset classes.
   - [ ] Validate provider instrument master, daily/intraday bars, bid/ask, halt state, timestamps, history, and storage rights.
   - [ ] Record ADR and sample-session evidence.
 
 - [ ] **Task 2: Establish green baseline and safety regression tests**
-  - [ ] Resolve existing analysis interval test/schema mismatch.
-  - [ ] Add failing test for sandbox monitor selecting live orders.
-  - [ ] Add failing tests for duplicate processing/concurrent fills.
-  - [ ] Add restart-recovery test for persisted `PENDING_NEW` work.
-  - [ ] Add account-pinned API-key isolation tests.
-  - [ ] Verify: `pnpm --filter web test`.
-  - [ ] Verify: `pnpm --filter web type-check`.
+  - [x] Resolve existing analysis interval test/schema mismatch.
+  - [x] Add failing test for sandbox monitor selecting live orders.
+  - [x] Add failing tests for duplicate processing/concurrent fills.
+  - [x] Add restart-recovery test for persisted `PENDING_NEW` work.
+  - [x] Add account-pinned API-key isolation tests.
+  - [x] Verify: `pnpm --filter web test`.
+  - [x] Verify: `pnpm --filter web type-check`.
   - [ ] Verify MCP test/type-check.
 
-- [ ] **Task 3: Isolate sandbox and live execution paths**
-  - [ ] Filter sandbox workers by `AccountMode.SANDBOX`.
-  - [ ] Prevent sandbox fill/expiry code from mutating live orders.
-  - [ ] Route live cancel/replace through brokerage adapter or reject safely.
-  - [ ] Add mixed-mode regression coverage.
+- [x] **Task 3: Isolate sandbox and live execution paths**
+  - [x] Filter sandbox workers by `AccountMode.SANDBOX`.
+  - [x] Prevent sandbox fill/expiry code from mutating live orders.
+  - [x] Route live cancel/replace through brokerage adapter or reject safely.
+  - [x] Add mixed-mode regression coverage.
 
 - [ ] **Task 4: Enforce scopes and account isolation**
-  - [ ] Centralize read/write/live/admin scope checks.
-  - [ ] Constrain order/fill/position lookups to resolved account.
+  - [x] Centralize read/write/live/admin scope checks.
+  - [x] Constrain order/fill lookups to resolved account.
+  - [ ] Constrain position/account/transaction routes to centralized scope checks.
   - [ ] Deny ordinary API keys access to engine administration.
-  - [ ] Add session/API-key contract tests.
+  - [x] Add session/API-key contract tests for order and fill routes.
 
 - [ ] **Task 5: Add durable jobs and execution idempotency**
   - [ ] Add job/outbox, lease, retry, and dead-letter persistence.
-  - [ ] Replace order fire-and-forget dispatch.
-  - [ ] Add atomic job/order claims.
-  - [ ] Add unique provider/webhook/execution identifiers.
-  - [ ] Recover persisted work after process death.
+  - [x] Replace order fire-and-forget dispatch.
+  - [x] Add atomic order claims for sandbox fills and live submissions.
+  - [x] Add atomic sandbox cash/share reservations with release on fill/cancel/replace/expiry.
+  - [ ] Add unique provider/webhook/execution identifiers beyond existing order IDs.
+  - [x] Recover persisted `PENDING_NEW` work after process death via monitor dispatcher.
   - [ ] Reconcile unknown submission outcomes before retry.
   - [ ] Add real-PostgreSQL concurrency/restart tests.
 
 ### Checkpoint A — Safe execution substrate
 
-- [ ] Full web and MCP tests pass.
-- [ ] Type-check passes.
-- [ ] Sandbox/live isolation is proven.
-- [ ] Duplicate workers cannot duplicate effects.
-- [ ] Persisted work recovers after restart.
-- [ ] API-key and account boundaries are enforced.
+- [ ] Full web and MCP tests pass. (`web` passes; MCP not yet run.)
+- [x] Type-check passes.
+- [x] Sandbox/live isolation is proven for order dispatch, fills, expiry, order routes, and SnapTrade order webhooks.
+- [x] Duplicate workers cannot duplicate sandbox fill/live-submit effects on covered paths.
+- [x] Persisted `PENDING_NEW` order work recovers after restart via monitor dispatcher.
+- [ ] API-key and account boundaries are enforced. (Order/fill routes covered; remaining account/position/portfolio/transaction routes still need centralized checks.)
 - [ ] Human review completed.
 
 ## Phase 1 — Contracts and trusted data
@@ -101,55 +103,73 @@
 ## Phase 2 — Scanner-to-quality shadow engine
 
 - [ ] **Task 11: Implement indicators and volume features**
-  - [ ] Session VWAP.
-  - [ ] 5-minute and daily EMA20/EMA50.
-  - [ ] Wilder ATR14.
-  - [ ] Volume SMA20 and time-of-day RVOL.
-  - [ ] Volume slopes/contraction/up-volume features.
-  - [ ] Rolling/candle structure features.
+  - [x] Session VWAP.
+  - [x] EMA20/EMA50 for supplied analysis bars.
+  - [x] ATR14 for supplied analysis bars.
+  - [x] Volume SMA20 and latest-bar RVOL.
+  - [x] Basic increasing-volume and compression features.
+  - [x] Basic rolling/candle structure features.
+  - [ ] Time-of-day RVOL.
+  - [ ] 5-minute/daily feature separation.
   - [ ] Warm-up semantics and batch/incremental equivalence tests.
 
 - [ ] **Task 12: Implement Momentum Scanner A in shadow mode**
-  - [ ] RVOL ≥ 1.5.
-  - [ ] Price > VWAP and EMA20.
-  - [ ] EMA20 > EMA50.
-  - [ ] Daily change > +1%.
-  - [ ] Increasing volume rule.
-  - [ ] Liquidity/freshness recheck.
-  - [ ] Persist pass/fail evidence once per symbol/bar/version.
+  - [x] RVOL ≥ 1.5.
+  - [x] Price > VWAP and EMA20.
+  - [x] EMA20 > EMA50.
+  - [x] Daily change > +1%.
+  - [x] Increasing volume rule.
+  - [x] Basic quote-volume liquidity recheck.
+  - [x] Integrate scanner evidence into symbol analysis API without AI.
+  - [x] Freshness/staleness recheck for analysis quote and latest bar.
+  - [x] Enforce confirmed XTSE/CAD/common-share/long-only/intraday/price/liquidity mandate before quality approval.
+  - [x] Persist analysis decision once per symbol/bar/version with scanner/setup evidence in response JSON.
 
 - [ ] **Task 13: Implement support/resistance and Scanner B**
-  - [ ] Prior-day and opening-range levels.
+  - [x] Opening-range levels from supplied bars.
+  - [x] Basic rolling support/resistance levels without lookahead.
+  - [x] Prior-session high/low levels from supplied bars.
   - [ ] Confirmed pivots without lookahead.
   - [ ] ATR-based level clustering and strength.
-  - [ ] Resistance proximity and next-level headroom.
-  - [ ] Higher-low, volume, VWAP, and ATR predicates.
-  - [ ] Share normalized features across scanners.
+  - [x] Resistance proximity and next-level headroom.
+  - [x] Higher-low, volume, VWAP, and ATR predicates.
+  - [x] Share normalized features across scanners.
 
 - [ ] **Task 14: Implement price action and setup state machines**
-  - [ ] Numeric candle predicates.
-  - [ ] Breakout.
-  - [ ] Breakout retest.
-  - [ ] VWAP reclaim.
-  - [ ] Pullback in trend.
-  - [ ] Range break/compression.
+  - [x] Numeric candle predicates.
+  - [x] Initial stateless breakout detection.
+  - [x] Initial stateless breakout retest detection.
+  - [x] Initial stateless VWAP reclaim detection.
+  - [x] Initial stateless pullback in trend detection.
+  - [x] Initial stateless range break/compression detection.
+  - [ ] Stateful watching/armed/triggered/expired/invalidated machines.
   - [ ] Test every watching/armed/triggered/expired/invalidated transition.
-  - [ ] Enforce session/setup/version deduplication and cooldown.
+  - [x] Enforce session/setup/version deduplication through persisted bar/version uniqueness.
+  - [x] Enforce cooldown from recent persisted quality-passed analyses.
 
 - [ ] **Task 15: Implement score and quality gate**
-  - [ ] Persist seven-factor score out of 100.
-  - [ ] Default passing score ≥ 70.
-  - [ ] Enforce minimum 2.0R after costs.
-  - [ ] Enforce stop-distance, spread, resistance, chase, freshness, time, and duplicate hard gates.
-  - [ ] Prove hard failures reject regardless of score.
+  - [x] Compute initial seven-factor score out of 100 in the pure analysis engine.
+  - [x] Persist seven-factor score out of 100 in the analysis decision record.
+  - [x] Default passing score ≥ 70.
+  - [x] Enforce minimum 2.0R for planner context before quality approval.
+  - [x] Enforce stop-distance and freshness hard gates.
+  - [x] Enforce current-spread, resistance-headroom, chase-distance, and entry-window hard gates.
+  - [x] Enforce confirmed mandate/universe eligibility hard gate for analysis decisions.
+  - [x] Enforce duplicate and open position/active entry hard gates.
+  - [x] Prove stale-data hard failure rejects regardless of score.
+  - [x] Prove spread, chase-distance, and entry-window hard failures reject regardless of score.
+  - [x] Prove duplicate and open position/active entry hard failures reject regardless of score.
+  - [x] Prove cooldown hard failure rejects regardless of score.
+  - [x] Prove mandate hard failures reject regardless of score.
+  - [ ] Prove all hard failures reject regardless of score.
 
 ### Checkpoint C — Explainable shadow strategy
 
 - [ ] Live data produces universe → scans → setups → scores → quality decisions.
-- [ ] Shadow mode cannot reserve risk, create plans, or place orders.
-- [ ] Every decision is persisted with exact inputs and reason codes.
+- [x] Shadow mode cannot reserve risk, create plans, or place orders.
+- [x] Every decision is persisted with exact inputs and reason codes.
 - [ ] Ten-session replay is deterministic.
-- [ ] No-lookahead tests pass.
+- [x] No-lookahead tests pass.
 
 ## Phase 3 — Risk-to-paper-trade lifecycle
 

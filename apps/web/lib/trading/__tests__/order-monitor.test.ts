@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/trading/order-dispatcher", () => ({
+  orderDispatcher: {
+    processPendingNewOrders: vi.fn(),
+  },
+}));
+
 vi.mock("@/lib/trading/fill-engine", () => ({
   fillEngine: {
     processPendingOrders: vi.fn(),
@@ -7,13 +13,17 @@ vi.mock("@/lib/trading/fill-engine", () => ({
   },
 }));
 
+import { orderDispatcher } from "@/lib/trading/order-dispatcher";
 import { fillEngine } from "@/lib/trading/fill-engine";
 
 type OrderMonitorModule = typeof import("@/lib/trading/order-monitor");
 
 describe("order-monitor", () => {
   let monitor: OrderMonitorModule;
-const fillEngineMock = fillEngine as unknown as {
+  const orderDispatcherMock = orderDispatcher as unknown as {
+    processPendingNewOrders: ReturnType<typeof vi.fn>;
+  };
+  const fillEngineMock = fillEngine as unknown as {
     processPendingOrders: ReturnType<typeof vi.fn>;
     expireDayOrders: ReturnType<typeof vi.fn>;
   };
@@ -31,7 +41,7 @@ const fillEngineMock = fillEngine as unknown as {
     vi.restoreAllMocks();
   });
 
-  it("starts polling and calls fillEngine methods each interval", async () => {
+  it("starts polling and dispatches persisted orders each interval", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
     monitor.startOrderMonitor();
@@ -40,8 +50,19 @@ const fillEngineMock = fillEngine as unknown as {
     expect(logSpy).toHaveBeenCalledWith(
       "[OrderMonitor] Starting — polling every 5 s",
     );
-    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(1);
-    expect(fillEngineMock.expireDayOrders).toHaveBeenCalledTimes(1);
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: undefined });
+    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith(undefined);
+    expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith(undefined);
+  });
+
+  it("passes the selected account profile through each poll", async () => {
+    monitor.startOrderMonitor({ accountId: "acct-selected" });
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
+    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
+    expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith("acct-selected");
   });
 
   it("does not create a second interval when already running", async () => {
@@ -50,6 +71,7 @@ const fillEngineMock = fillEngine as unknown as {
 
     await vi.advanceTimersByTimeAsync(5_000);
 
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(1);
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledTimes(1);
   });
@@ -57,7 +79,7 @@ const fillEngineMock = fillEngine as unknown as {
   it("logs poll errors and keeps polling on later ticks", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    fillEngineMock.processPendingOrders
+    orderDispatcherMock.processPendingNewOrders
       .mockRejectedValueOnce(new Error("poll failed"))
       .mockResolvedValue(undefined);
 
@@ -70,7 +92,8 @@ const fillEngineMock = fillEngine as unknown as {
       "[OrderMonitor] Poll error:",
       expect.any(Error),
     );
-    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(2);
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(2);
+    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(1);
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledTimes(1);
   });
 
@@ -83,6 +106,7 @@ const fillEngineMock = fillEngine as unknown as {
     monitor.stopOrderMonitor();
     await vi.advanceTimersByTimeAsync(10_000);
 
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(1);
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith("[OrderMonitor] Stopped");

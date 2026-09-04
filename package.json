@@ -6,6 +6,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "start": "turbo run start",
+    "worker": "turbo run worker",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "db:push": "turbo run db:push",

@@ -69,7 +69,7 @@ describe("analysis validation schemas", () => {
 
     expect(AnalyzeStockRequestSchema.safeParse({
       symbol: "AAPL",
-      interval: "1d",
+      interval: "15m",
     }).success).toBe(false);
 
     expect(AnalyzeStockRequestSchema.safeParse({

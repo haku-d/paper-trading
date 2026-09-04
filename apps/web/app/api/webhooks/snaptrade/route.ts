@@ -162,19 +162,34 @@ async function handleHoldingsUpdated(event: Record<string, unknown>) {
   }
 }
 
+const TERMINAL_ORDER_STATUSES = [
+  "FILLED",
+  "CANCELED",
+  "REJECTED",
+  "REPLACED",
+  "EXPIRED",
+  "DONE_FOR_DAY",
+] as const;
+
 async function handleOrderExecuted(event: Record<string, unknown>) {
   const brokerageOrderId = event.brokerage_order_id as string;
   const status = event.status as string;
   if (!brokerageOrderId) return;
 
   const order = await prisma.order.findFirst({
-    where: { externalOrderId: brokerageOrderId },
+    where: { externalOrderId: brokerageOrderId, account: { mode: "LIVE" } },
   });
   if (!order) return;
 
+  if ((TERMINAL_ORDER_STATUSES as readonly string[]).includes(order.status)) return;
+
   const mappedStatus = mapSnapTradeOrderStatus(status);
-  await prisma.order.update({
-    where: { id: order.id },
+  await prisma.order.updateMany({
+    where: {
+      id: order.id,
+      account: { mode: "LIVE" },
+      status: { notIn: [...TERMINAL_ORDER_STATUSES] },
+    },
     data: {
       status: mappedStatus,
       filledQty: (event.filled_quantity as number) ?? order.filledQty,

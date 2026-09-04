@@ -5,8 +5,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ReplaceOrderSchema } from "@/lib/validations/order";
+import { buildAccountAccessWhere } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { liveOrderEngine } from "@/lib/trading/live-order-engine";
+import { releaseOrderReservation } from "@/lib/trading/reservations";
 import { rateLimit } from "@/lib/rate-limit";
 import { RouteIdSchema } from "@/lib/validations/common";
 
@@ -26,8 +28,13 @@ export async function GET(_req: Request, { params }: Params) {
   }
   const id = parsedId.data;
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "read");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const order = await prisma.order.findFirst({
-    where: { id, account: { userId: requestAuth.userId } },
+    where: { id, account: accountWhere },
     include: { fills: true },
   });
 
@@ -75,12 +82,25 @@ export async function PATCH(request: Request, { params }: Params) {
 
   const input = parsed.data;
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "write");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const order = await prisma.order.findFirst({
-    where: { id, account: { userId: requestAuth.userId } },
+    where: { id, account: accountWhere },
+    include: { account: true },
   });
 
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  }
+
+  if (order.account.mode === "LIVE") {
+    return NextResponse.json(
+      { error: "Live order replacement is not supported" },
+      { status: 501 },
+    );
   }
 
   const cancellable = ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"];
@@ -91,13 +111,21 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 
-  // Cancel the old order and create a replacement
-  await prisma.order.update({
-    where: { id },
-    data: { status: "REPLACED", canceledAt: new Date() },
-  });
+  // Cancel the old order, release its reservation, and create a replacement.
+  const replaced = await prisma.$transaction(async (tx) => {
+    const canceled = await tx.order.updateMany({
+      where: {
+        id,
+        status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+      },
+      data: { status: "REPLACED", canceledAt: new Date() },
+    });
+    if (canceled.count !== 1) {
+      throw new Error("ORDER_ALREADY_FINALIZED");
+    }
+    await releaseOrderReservation(order, tx);
 
-  const replaced = await prisma.order.create({
+    return tx.order.create({
     data: {
       accountId: order.accountId,
       symbol: order.symbol,
@@ -111,9 +139,12 @@ export async function PATCH(request: Request, { params }: Params) {
       stopPrice: input.stop_price ?? order.stopPrice,
       trailPercent: order.trailPercent,
       trailPrice: order.trailPrice,
-      status: "OPEN",
-      acceptedAt: new Date(),
-    },
+        reservedCash: 0,
+        reservedQty: 0,
+        status: "OPEN",
+        acceptedAt: new Date(),
+      } as never,
+    });
   });
 
   return NextResponse.json({ order: replaced });
@@ -139,8 +170,13 @@ export async function DELETE(_req: Request, { params }: Params) {
   }
   const id = parsedId.data;
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "write");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const order = await prisma.order.findFirst({
-    where: { id, account: { userId: requestAuth.userId } },
+    where: { id, account: accountWhere },
     include: { account: true },
   });
 
@@ -171,9 +207,19 @@ export async function DELETE(_req: Request, { params }: Params) {
     return NextResponse.json({ order: updated });
   }
 
-  const updated = await prisma.order.update({
-    where: { id },
-    data: { status: "CANCELED", canceledAt: new Date() },
+  const updated = await prisma.$transaction(async (tx) => {
+    const canceled = await tx.order.updateMany({
+      where: {
+        id,
+        status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+      },
+      data: { status: "CANCELED", canceledAt: new Date() },
+    });
+    if (canceled.count !== 1) {
+      throw new Error("ORDER_ALREADY_FINALIZED");
+    }
+    await releaseOrderReservation(order, tx);
+    return tx.order.findUnique({ where: { id } });
   });
 
   return NextResponse.json({ order: updated });

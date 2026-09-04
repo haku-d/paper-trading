@@ -19,6 +19,7 @@ import {
   Activity,
   Bell,
   Settings,
+  LineChart,
   Key,
   ChevronLeft,
   Bot,
@@ -38,6 +39,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Portfolio", href: "/portfolio", icon: TrendingUp },
+  { label: "Trade", href: "/trade", icon: LineChart },
   { label: "Orders", href: "/orders", icon: BookOpen },
   { label: "Markets", href: "/markets", icon: BarChart2 },
   { label: "Analysis", href: "/analysis", icon: Activity },

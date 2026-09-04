@@ -17,10 +17,30 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "TRADING_DISABLE_IN_PROCESS_WORKER"
+      ]
     },
     "start": {
       "dependsOn": ["build"]
+    },
+    "worker": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "NEXTAUTH_URL",
+        "NEXTAUTH_SECRET",
+        "AUTH_SECRET",
+        "SNAPTRADE_CLIENT_ID",
+        "SNAPTRADE_CONSUMER_KEY",
+        "TRADING_WORKER_DISABLE_ORDER_DISPATCH",
+        "TRADING_WORKER_DISABLE_EQUITY_SNAPSHOTS",
+        "TRADING_WORKER_DISABLE_LIVE_ACCOUNT_SYNC",
+        "TRADING_ENGINE_AUTONOMOUS_PAPER",
+        "TRADING_DISABLE_IN_PROCESS_WORKER"
+      ]
     },
     "lint": {
       "dependsOn": ["^lint"]

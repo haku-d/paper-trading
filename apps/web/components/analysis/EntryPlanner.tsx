@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import {
   calculateRiskReward,
   toRiskRewardDisplayValues,
@@ -18,6 +19,10 @@ interface EntryPlannerProps {
   quotePrice?: number | null;
   canAnalyze?: boolean;
   isAnalyzing?: boolean;
+  showHeader?: boolean;
+  showAnalyzeButton?: boolean;
+  className?: string;
+  contentClassName?: string;
   onChange?: (calculation: RiskRewardCalculation | null) => void;
   onAnalyze?: (calculation: RiskRewardCalculation) => void;
 }
@@ -46,6 +51,10 @@ export function EntryPlanner({
   quotePrice,
   canAnalyze = true,
   isAnalyzing = false,
+  showHeader = true,
+  showAnalyzeButton = true,
+  className,
+  contentClassName,
   onChange,
   onAnalyze,
 }: EntryPlannerProps) {
@@ -94,17 +103,19 @@ export function EntryPlanner({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Calculator className="size-4" />
-          Entry planner
-        </CardTitle>
-        <CardDescription>
-          Estimate stop, target, and risk/reward before requesting AI analysis.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <Card className={className}>
+      {showHeader ? (
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Calculator className="size-4" />
+            Entry planner
+          </CardTitle>
+          <CardDescription>
+            Estimate stop, target, and risk/reward before requesting AI analysis.
+          </CardDescription>
+        </CardHeader>
+      ) : null}
+      <CardContent className={cn("space-y-4", contentClassName)}>
         <div className="space-y-2">
           <Label htmlFor="analysis-direction">Direction</Label>
           <Select
@@ -187,14 +198,16 @@ export function EntryPlanner({
           )}
         </div>
 
-        <Button
-          type="button"
-          className="w-full"
-          disabled={!calculation || !canAnalyze || isAnalyzing}
-          onClick={handleAnalyzeClick}
-        >
-          {isAnalyzing ? "Analyzing..." : "Analyze"}
-        </Button>
+        {showAnalyzeButton ? (
+          <Button
+            type="button"
+            className="w-full"
+            disabled={!calculation || !canAnalyze || isAnalyzing}
+            onClick={handleAnalyzeClick}
+          >
+            {isAnalyzing ? "Analyzing..." : "Analyze"}
+          </Button>
+        ) : null}
         {!canAnalyze ? (
           <p className="text-xs text-muted-foreground" role="status">
             Select a symbol before running AI analysis.

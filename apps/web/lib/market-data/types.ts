@@ -22,6 +22,8 @@ export interface Quote {
   high: number;
   low: number;
   volume: number;
+  bidPrice?: number | null;
+  askPrice?: number | null;
   avgVolume?: number;
   marketCap?: number;
   peRatio?: number | null;
@@ -31,6 +33,7 @@ export interface Quote {
   exchange: string;
   exchangeName: string;
   marketState: MarketState;
+  instrumentType?: string | null;
   preMarketPrice?: number | null;
   preMarketChange?: number | null;
   preMarketChangePercent?: number | null;

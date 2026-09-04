@@ -16,85 +16,96 @@ vi.mock("@/lib/rate-limit", () => ({
   rateLimit: vi.fn(() => null),
 }));
 
-vi.mock("@/lib/services/ai-credentials", () => ({
-  getDecryptedOpenAiCredential: vi.fn(),
+vi.mock("@/lib/trading-engine/persistence", () => ({
+  buildTradingEngineHardGateContext: vi.fn(),
+  getLatestBarTime: vi.fn((bars: Array<{ time: number }>) => bars.length ? new Date(bars[bars.length - 1].time * 1000) : null),
+  persistTradingEngineAnalysis: vi.fn(),
 }));
 
-vi.mock("@/lib/services/ai-analysis", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/services/ai-analysis")>(
-    "@/lib/services/ai-analysis",
-  );
+vi.mock("@/lib/trading/reservations", () => ({
+  reserveCash: vi.fn(),
+  reserveShares: vi.fn(),
+}));
 
-  return {
-    AiAnalysisError: actual.AiAnalysisError,
-    generateStockAnalysis: vi.fn(),
-    isAiAnalysisEnabled: vi.fn(() => true),
-  };
-});
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    order: { create: vi.fn() },
+  },
+}));
 
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { rateLimit } from "@/lib/rate-limit";
-import { getDecryptedOpenAiCredential } from "@/lib/services/ai-credentials";
 import {
-  AiAnalysisError,
-  generateStockAnalysis,
-  isAiAnalysisEnabled,
-} from "@/lib/services/ai-analysis";
+  buildTradingEngineHardGateContext,
+  persistTradingEngineAnalysis,
+} from "@/lib/trading-engine/persistence";
+import { reserveCash, reserveShares } from "@/lib/trading/reservations";
+import { prisma } from "@/lib/db";
 import { POST } from "./route";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const rateLimitMock = rateLimit as ReturnType<typeof vi.fn>;
-const credentialMock = getDecryptedOpenAiCredential as ReturnType<typeof vi.fn>;
-const aiEnabledMock = isAiAnalysisEnabled as ReturnType<typeof vi.fn>;
-const analysisMock = generateStockAnalysis as ReturnType<typeof vi.fn>;
 const marketDataMock = marketDataService as unknown as {
   getQuote: ReturnType<typeof vi.fn>;
   getBars: ReturnType<typeof vi.fn>;
   getNews: ReturnType<typeof vi.fn>;
 };
-
-const credential = {
-  provider: "OPENAI",
-  apiKey: "sk-test12345678901234567890",
-  model: "gpt-4o-mini",
-  apiBaseUrl: "https://api.openai.com/v1",
-  isEnabled: true,
+const contextMock = buildTradingEngineHardGateContext as ReturnType<typeof vi.fn>;
+const persistMock = persistTradingEngineAnalysis as ReturnType<typeof vi.fn>;
+const reserveCashMock = reserveCash as ReturnType<typeof vi.fn>;
+const reserveSharesMock = reserveShares as ReturnType<typeof vi.fn>;
+const prismaMock = prisma as unknown as {
+  order: { create: ReturnType<typeof vi.fn> };
 };
 
 const quote = {
-  symbol: "AAPL",
-  shortName: "Apple",
-  longName: "Apple Inc.",
-  price: 200,
-  previousClose: 198,
-  change: 2,
-  changePercent: 1.01,
-  open: 197,
-  high: 201,
-  low: 196,
-  volume: 50_000_000,
-  currency: "USD",
-  exchange: "NASDAQ",
-  exchangeName: "NasdaqGS",
+  symbol: "SHOP.TO",
+  shortName: "Shopify",
+  longName: "Shopify Inc.",
+  price: 12.6,
+  previousClose: 12,
+  change: 0.6,
+  changePercent: 5,
+  open: 11.9,
+  high: 12.7,
+  low: 11.8,
+  volume: 2_000_000,
+  bidPrice: 12.595,
+  askPrice: 12.605,
+  fiftyTwoWeekHigh: 14,
+  currency: "CAD",
+  exchange: "TSX",
+  exchangeName: "Toronto Stock Exchange",
   marketState: "REGULAR",
+  instrumentType: "EQUITY",
   updatedAt: "2026-08-31T12:00:00.000Z",
 };
 
-const analysis = {
-  symbol: "AAPL",
-  generatedAt: "2026-08-31T12:00:00.000Z",
-  recommendation: "bullish",
-  confidence: "medium",
-  summary: "Constructive, but manage risk.",
-  technicalSetup: ["Holding support."],
-  newsSummary: ["Headlines are neutral."],
-  keyLevels: { support: [190], resistance: [220] },
-  entryConsiderations: ["Wait for confirmation."],
-  riskManagement: ["Use a stop loss."],
-  warnings: ["Markets can move against the plan."],
-  disclaimer: "Educational analysis only, not financial advice.",
-};
+function makeBars(length = 130) {
+  return Array.from({ length }, (_, index) => {
+    const close = index < length - 1 ? 10 + index * 0.035 : 12.6;
+    return {
+      time: 1_717_000_000 + index * 300,
+      open: close - 0.04,
+      high: index === length - 1 ? close + 0.02 : close + 0.06,
+      low: close - 0.08,
+      close,
+      volume: index < length - 2 ? 100_000 : index === length - 2 ? 120_000 : 300_000,
+    };
+  });
+}
+
+function makeDailyBars() {
+  return Array.from({ length: 20 }, (_, index) => ({
+    time: Date.parse(`2026-08-${String(index + 1).padStart(2, "0")}T20:00:00.000Z`) / 1000,
+    open: 12,
+    high: 13,
+    low: 11.5,
+    close: 12.6,
+    volume: 400_000,
+  }));
+}
 
 function jsonRequest(body: unknown): Request {
   return new Request("http://localhost/api/v1/analysis/analyze", {
@@ -109,36 +120,28 @@ describe("POST /api/v1/analysis/analyze", () => {
     vi.clearAllMocks();
     authMock.mockResolvedValue({ userId: "user-1" });
     rateLimitMock.mockReturnValue(null);
-    aiEnabledMock.mockReturnValue(true);
-    credentialMock.mockResolvedValue(credential);
     marketDataMock.getQuote.mockResolvedValue(quote);
-    marketDataMock.getBars.mockResolvedValue({
-      bars: Array.from({ length: 130 }, (_, index) => ({
-        time: 1_717_000_000 + index * 86_400,
-        open: 190 + index,
-        high: 191 + index,
-        low: 189 + index,
-        close: 190.5 + index,
-        volume: 1_000_000 + index,
-      })),
-      meta: { symbol: "AAPL", currency: "USD", exchange: "NASDAQ", interval: "5m", range: "1mo" },
-    });
+    contextMock.mockResolvedValue({ accountId: "acct-1", hardGateContext: {} });
+    persistMock.mockResolvedValue(undefined);
+    marketDataMock.getBars.mockImplementation(async (_symbol: string, interval: string, range: string) => ({
+      bars: interval === "1d" ? makeDailyBars() : makeBars(),
+      meta: { symbol: "SHOP.TO", currency: "CAD", exchange: "TSX", interval, range },
+    }));
     marketDataMock.getNews.mockResolvedValue([
       {
         uuid: "news-1",
-        title: "Apple update",
+        title: "Shopify update",
         publisher: "Example",
         link: "https://example.com",
         publishedAt: "2026-08-31T12:00:00.000Z",
       },
     ]);
-    analysisMock.mockResolvedValue(analysis);
   });
 
   it("returns 401 when unauthenticated", async () => {
     authMock.mockResolvedValue(null);
 
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
+    const res = await POST(jsonRequest({ symbol: "SHOP.TO" }));
 
     expect(res.status).toBe(401);
   });
@@ -147,41 +150,27 @@ describe("POST /api/v1/analysis/analyze", () => {
     const res = await POST(jsonRequest({ symbol: "<script>" }));
 
     expect(res.status).toBe(400);
-    expect(analysisMock).not.toHaveBeenCalled();
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
   });
 
-  it("returns 403 when the user has not connected an OpenAI credential", async () => {
-    credentialMock.mockResolvedValue(null);
-
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
+  it("does not require OpenAI credentials for rules-based analysis", async () => {
+    const res = await POST(jsonRequest({ symbol: "SHOP.TO" }));
     const body = await res.json();
 
-    expect(res.status).toBe(403);
-    expect(body).toMatchObject({
-      code: "AI_CREDENTIAL_REQUIRED",
-      settingsUrl: "/settings/ai",
-    });
+    expect(res.status).toBe(200);
+    expect(body.analysis.disclaimer).toBe("Educational rules-based analysis only, not financial advice.");
   });
 
   it("returns 429 when rate limited", async () => {
     rateLimitMock.mockReturnValue(new Response(JSON.stringify({ error: "Too many requests" }), { status: 429 }));
 
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
+    const res = await POST(jsonRequest({ symbol: "SHOP.TO" }));
 
     expect(res.status).toBe(429);
-    expect(credentialMock).not.toHaveBeenCalled();
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
   });
 
-  it("returns 503 when AI analysis is disabled", async () => {
-    aiEnabledMock.mockReturnValue(false);
-
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
-
-    expect(res.status).toBe(503);
-    expect(credentialMock).not.toHaveBeenCalled();
-  });
-
-  it("rejects unsupported long-lookback analysis payloads before calling market data or AI", async () => {
+  it("rejects unsupported long-lookback analysis payloads before calling market data", async () => {
     const res = await POST(jsonRequest({
       symbol: "MU.TO",
       range: "1y",
@@ -200,17 +189,15 @@ describe("POST /api/v1/analysis/analyze", () => {
     expect(res.status).toBe(400);
     expect(marketDataMock.getQuote).not.toHaveBeenCalled();
     expect(marketDataMock.getBars).not.toHaveBeenCalled();
-    expect(analysisMock).not.toHaveBeenCalled();
   });
 
   it("returns 502 when market data loading fails", async () => {
     marketDataMock.getQuote.mockRejectedValue(new Error("upstream"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
+    const res = await POST(jsonRequest({ symbol: "SHOP.TO" }));
 
     expect(res.status).toBe(502);
-    expect(analysisMock).not.toHaveBeenCalled();
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining("[POST /api/v1/analysis/analyze]"),
       expect.any(Error),
@@ -218,54 +205,93 @@ describe("POST /api/v1/analysis/analyze", () => {
     consoleSpy.mockRestore();
   });
 
-  it("returns 502 when the AI provider fails", async () => {
-    analysisMock.mockRejectedValue(new AiAnalysisError("provider_error", "provider down"));
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("does not reserve risk or place orders while running shadow analysis", async () => {
+    const res = await POST(jsonRequest({
+      symbol: "SHOP.TO",
+      planner: {
+        direction: "long",
+        entryPrice: 12.6,
+        targetProfitPercent: 10,
+        maxLossPercent: 5,
+        targetPrice: 13.86,
+        stopLossPrice: 11.97,
+        riskRewardRatio: 2,
+      },
+    }));
 
-    const res = await POST(jsonRequest({ symbol: "AAPL" }));
-
-    expect(res.status).toBe(502);
-    expect(consoleSpy).toHaveBeenCalledWith(
-      expect.stringContaining("[POST /api/v1/analysis/analyze] AI analysis failed (provider_error)"),
-      "provider down",
-    );
-    consoleSpy.mockRestore();
+    expect(res.status).toBe(200);
+    expect(persistMock).toHaveBeenCalledOnce();
+    expect(reserveCashMock).not.toHaveBeenCalled();
+    expect(reserveSharesMock).not.toHaveBeenCalled();
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
   });
 
-  it("returns structured analysis and capped data context on success", async () => {
+  it("returns structured rules-based analysis and capped data context on success", async () => {
     const res = await POST(jsonRequest({
-      symbol: "aapl",
+      symbol: "shop.to",
       range: "1mo",
       interval: "5m",
       planner: {
         direction: "long",
-        entryPrice: 200,
+        entryPrice: 12.6,
         targetProfitPercent: 10,
         maxLossPercent: 5,
-        targetPrice: 220,
-        stopLossPrice: 190,
+        targetPrice: 13.86,
+        stopLossPrice: 11.97,
         riskRewardRatio: 2,
       },
     }));
     const body = await res.json();
 
-    expect(marketDataMock.getQuote).toHaveBeenCalledWith("AAPL");
-    expect(marketDataMock.getBars).toHaveBeenCalledWith("AAPL", "5m", "1mo");
-    expect(marketDataMock.getNews).toHaveBeenCalledWith("AAPL", 8);
-    expect(analysisMock).toHaveBeenCalledWith(expect.objectContaining({
-      credential,
-      symbol: "AAPL",
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("SHOP.TO");
+    expect(marketDataMock.getBars).toHaveBeenCalledWith("SHOP.TO", "5m", "1mo");
+    expect(marketDataMock.getBars).toHaveBeenCalledWith("SHOP.TO", "1d", "1mo");
+    expect(marketDataMock.getNews).toHaveBeenCalledWith("SHOP.TO", 8);
+    expect(contextMock).toHaveBeenCalledWith(expect.objectContaining({ userId: "user-1", symbol: "SHOP.TO" }));
+    const persisted = persistMock.mock.calls[0][0];
+    expect(persisted).toMatchObject({
+      userId: "user-1",
+      accountId: "acct-1",
+      symbol: "SHOP.TO",
+      range: "1mo",
+      interval: "5m",
+      planner: {
+        direction: "long",
+        entryPrice: 12.6,
+        targetProfitPercent: 10,
+        maxLossPercent: 5,
+        targetPrice: 13.86,
+        stopLossPrice: 11.97,
+        riskRewardRatio: 2,
+      },
       quote,
-      bars: expect.arrayContaining([expect.objectContaining({ time: 1_717_000_000 + 10 * 86_400 })]),
-      news: expect.any(Array),
-      planner: expect.objectContaining({ entryPrice: 200 }),
-    }));
-    expect(analysisMock.mock.calls[0][0].bars).toHaveLength(120);
+    });
+    expect(persisted.bars.at(-1)).toMatchObject({ close: 12.6, volume: 300_000 });
+    expect(persisted.dailyBars).toEqual(makeDailyBars());
+    expect(persisted.news).toEqual(expect.arrayContaining([expect.objectContaining({ uuid: "news-1" })]));
+    expect(persisted.decisionEvidence).toMatchObject({
+      mandate: expect.objectContaining({ passed: true }),
+      dataQuality: expect.objectContaining({
+        passed: expect.any(Boolean),
+        evidence: expect.objectContaining({ bars: 120 }),
+      }),
+      scannerHits: expect.arrayContaining([expect.objectContaining({ scanner: "momentum" })]),
+      setupSignals: expect.arrayContaining([expect.objectContaining({ setup: "breakout" })]),
+      quality: expect.objectContaining({ rejectedReasons: expect.any(Array) }),
+    });
     expect(res.status).toBe(200);
-    expect(body).toEqual({
-      analysis,
+    expect(body).toMatchObject({
+      analysis: {
+        symbol: "SHOP.TO",
+        recommendation: expect.stringMatching(/bullish|bearish|neutral|watch/),
+        confidence: expect.stringMatching(/low|medium|high/),
+        technicalSetup: expect.arrayContaining([expect.stringMatching(/^(PASS|FAIL) momentum/)]),
+        riskManagement: expect.arrayContaining([
+          "This analysis is shadow-only: it does not reserve risk, create trade plans, or place orders.",
+        ]),
+      },
       dataContext: {
-        symbol: "AAPL",
+        symbol: "SHOP.TO",
         range: "1mo",
         interval: "5m",
         barsUsed: 120,
@@ -273,6 +299,6 @@ describe("POST /api/v1/analysis/analyze", () => {
         quoteUpdatedAt: "2026-08-31T12:00:00.000Z",
       },
     });
-    expect(JSON.stringify(body)).not.toContain("sk-test");
+    expect(Date.parse(body.analysis.generatedAt)).not.toBeNaN();
   });
 });

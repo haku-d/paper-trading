@@ -34,6 +34,8 @@ export interface YahooChartMeta {
   regularMarketDayHigh?: number;
   regularMarketDayLow?: number;
   regularMarketVolume?: number;
+  bid?: number;
+  ask?: number;
   previousClose?: number;
   chartPreviousClose?: number;
   fiftyTwoWeekHigh?: number;
@@ -178,6 +180,8 @@ function metaToQuote(meta: YahooChartMeta): Quote {
     high: meta.regularMarketDayHigh ?? 0,
     low: meta.regularMarketDayLow ?? 0,
     volume: meta.regularMarketVolume ?? 0,
+    bidPrice: meta.bid ?? null,
+    askPrice: meta.ask ?? null,
     avgVolume: meta.averageDailyVolume3Month,
     marketCap: meta.marketCap,
     peRatio: meta.trailingPE ?? null,
@@ -187,6 +191,7 @@ function metaToQuote(meta: YahooChartMeta): Quote {
     exchange: meta.exchangeName ?? "",
     exchangeName: meta.fullExchangeName ?? meta.exchangeName ?? "",
     marketState,
+    instrumentType: meta.instrumentType ?? null,
     preMarketPrice: meta.preMarketPrice ?? null,
     preMarketChange: meta.preMarketChange ?? null,
     preMarketChangePercent: meta.preMarketChangePercent ?? null,

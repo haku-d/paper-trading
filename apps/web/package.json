@@ -13,6 +13,7 @@
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
     "test": "vitest run",
+    "worker": "tsx worker/index.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

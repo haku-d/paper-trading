@@ -21,6 +21,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,7 +35,7 @@ import {
   type WatchlistSummary,
 } from "@/lib/market-data/types";
 import { type ChartRange } from "@/components/market/CandlestickChart";
-import { type RiskRewardCalculation } from "@/lib/analysis/risk-reward";
+import { calculateRiskReward, type RiskRewardCalculation } from "@/lib/analysis/risk-reward";
 import { type AnalyzeStockResponse, type AnalyzeStockSuccess } from "@/lib/analysis/types";
 
 const CandlestickChart = dynamic(
@@ -275,7 +276,17 @@ function SymbolHeader({
   );
 }
 
-function TradingControls({ disabled }: { disabled: boolean }) {
+function TradingControls({
+  disabled,
+  quotePrice,
+  onPlannerChange,
+}: {
+  disabled: boolean;
+  quotePrice?: number | null;
+  onPlannerChange: (calculation: RiskRewardCalculation | null) => void;
+}) {
+  const [entryPlannerOpen, setEntryPlannerOpen] = React.useState(false);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
       <div className="flex items-center gap-2">
@@ -286,6 +297,31 @@ function TradingControls({ disabled }: { disabled: boolean }) {
           Sell
         </Button>
       </div>
+
+      <Dialog open={entryPlannerOpen} onOpenChange={setEntryPlannerOpen}>
+        <DialogTrigger asChild>
+          <Button type="button" size="sm" variant="outline" disabled={disabled} className="rounded-full px-5">
+            Entry planner
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Entry planner</DialogTitle>
+            <DialogDescription>
+              Estimate stop, target, and risk/reward before requesting AI analysis.
+            </DialogDescription>
+          </DialogHeader>
+          <EntryPlanner
+            quotePrice={quotePrice}
+            canAnalyze={!disabled}
+            showHeader={false}
+            showAnalyzeButton={false}
+            className="border-0 bg-transparent p-0 shadow-none"
+            contentClassName="px-0"
+            onChange={onPlannerChange}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -586,8 +622,8 @@ function WatchlistRow({
 }
 
 function EntryPlannerColumn({
-  quote,
   selectedSymbol,
+  plannerCalculation,
   isAnalyzing,
   analysisError,
   analysisResult,
@@ -596,8 +632,8 @@ function EntryPlannerColumn({
   newsError,
   onAnalyze,
 }: {
-  quote?: Quote;
   selectedSymbol: string | null;
+  plannerCalculation: RiskRewardCalculation | null;
   isAnalyzing: boolean;
   analysisError: AnalysisErrorState | null;
   analysisResult: AnalyzeStockResponse | null;
@@ -610,12 +646,26 @@ function EntryPlannerColumn({
     <aside className="min-h-0 border-l bg-card/30">
       <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4 scrollbar-none">
         <div className="space-y-4">
-          <EntryPlanner
-            quotePrice={quote?.price}
-            canAnalyze={Boolean(selectedSymbol)}
-            isAnalyzing={isAnalyzing}
-            onAnalyze={onAnalyze}
-          />
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <Button
+                type="button"
+                className="w-full"
+                disabled={!selectedSymbol || !plannerCalculation || isAnalyzing}
+                onClick={() => {
+                  if (!plannerCalculation) return;
+                  onAnalyze(plannerCalculation);
+                }}
+              >
+                {isAnalyzing ? "Analyzing..." : "Analyze"}
+              </Button>
+              {!plannerCalculation ? (
+                <p className="text-xs text-muted-foreground" role="status">
+                  Waiting for a valid trade plan. Open the entry planner to adjust the defaults.
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
 
           {analysisError ? (
             <Card className="border-destructive/30">
@@ -685,6 +735,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const [interval, setInterval] = React.useState<string>(() => getDefaultAnalysisInterval("1mo"));
   const [analysisResult, setAnalysisResult] = React.useState<AnalyzeStockResponse | null>(null);
   const [analysisError, setAnalysisError] = React.useState<AnalysisErrorState | null>(null);
+  const [plannerCalculation, setPlannerCalculation] = React.useState<RiskRewardCalculation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = React.useState(false);
   const [ordersPanelHeight, setOrdersPanelHeight] = React.useState(ORDERS_PANEL_DEFAULT_HEIGHT);
   const [removingFavorite, setRemovingFavorite] = React.useState(false);
@@ -783,6 +834,17 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     [dailyBars, quote],
   );
   const headerOhlc = hoveredBar ?? dailyOhlc;
+  const defaultPlannerCalculation = React.useMemo(() => {
+    if (!quote?.price || !Number.isFinite(quote.price)) return null;
+
+    return calculateRiskReward({
+      direction: "long",
+      entryPrice: quote.price,
+      targetProfitPercent: 10,
+      maxLossPercent: 5,
+    });
+  }, [quote?.price]);
+  const activePlannerCalculation = plannerCalculation ?? defaultPlannerCalculation;
 
   const { data: newsData, isLoading: newsLoading, error: newsError } = useSWR<{
     news: NewsItem[];
@@ -798,6 +860,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     setSelectedSymbol(symbol);
     setAnalysisResult(null);
     setAnalysisError(null);
+    setPlannerCalculation(null);
     setHoveredBar(null);
     router.replace(`/analysis?symbol=${encodeURIComponent(symbol)}`);
   }
@@ -951,7 +1014,11 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
             isRemovingFavorite={removingFavorite}
             onRemoveFavorite={handleRemoveSelectedSymbolFromWatchlist}
           />
-          <TradingControls disabled={!selectedSymbol} />
+          <TradingControls
+            disabled={!selectedSymbol}
+            quotePrice={quote?.price}
+            onPlannerChange={setPlannerCalculation}
+          />
 
           {!selectedSymbol ? (
             <section className="min-h-0 flex-1 overflow-hidden p-5">
@@ -1014,8 +1081,8 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
         </main>
 
         <EntryPlannerColumn
-          quote={quote}
           selectedSymbol={selectedSymbol}
+          plannerCalculation={activePlannerCalculation}
           isAnalyzing={isAnalyzing}
           analysisError={analysisError}
           analysisResult={analysisResult}

@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "trading_engine_analyses_userId_symbol_strategyVersion_barTime_k" RENAME TO "trading_engine_analyses_userId_symbol_strategyVersion_barTi_key";

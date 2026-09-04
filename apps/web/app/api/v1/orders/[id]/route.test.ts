@@ -6,9 +6,13 @@ vi.mock("@/lib/auth/request-auth", () => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
     order: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       create: vi.fn(),
     },
   },
@@ -20,9 +24,13 @@ import { DELETE, GET, PATCH } from "./route";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const prismaMock = prisma as unknown as {
+  $transaction: ReturnType<typeof vi.fn>;
+  $executeRaw: ReturnType<typeof vi.fn>;
   order: {
     findFirst: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
   };
 };
@@ -30,7 +38,17 @@ const prismaMock = prisma as unknown as {
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe("/api/v1/orders/[id] route", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    prismaMock.$executeRaw.mockResolvedValue(1);
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({
+        $executeRaw: prismaMock.$executeRaw,
+        order: prismaMock.order,
+      }),
+    );
+  });
 
   describe("GET", () => {
     it("returns 401 when unauthenticated", async () => {
@@ -51,10 +69,34 @@ describe("/api/v1/orders/[id] route", () => {
       prismaMock.order.findFirst.mockResolvedValue({ id: "ord-1", fills: [] });
       const res = await GET(new Request("http://localhost"), ctx("ord-1"));
       expect(prismaMock.order.findFirst).toHaveBeenCalledWith({
-        where: { id: "ord-1", account: { userId: "user-1" } },
+        where: {
+          id: "ord-1",
+          account: { userId: "user-1", mode: { in: ["SANDBOX", "LIVE"] } },
+        },
         include: { fills: true },
       });
       expect(res.status).toBe(200);
+    });
+
+    it("constrains API-key reads to the pinned account and scoped account mode", async () => {
+      authMock.mockResolvedValue({
+        userId: "user-1",
+        accountId: "acct-1",
+        scopes: ["sandbox:read"],
+        mode: "api_key",
+      });
+      prismaMock.order.findFirst.mockResolvedValue(null);
+
+      const res = await GET(new Request("http://localhost"), ctx("ord-1"));
+
+      expect(prismaMock.order.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: "ord-1",
+          account: { userId: "user-1", id: "acct-1", mode: "SANDBOX" },
+        },
+        include: { fills: true },
+      });
+      expect(res.status).toBe(404);
     });
   });
 
@@ -80,7 +122,11 @@ describe("/api/v1/orders/[id] route", () => {
 
     it("returns 422 when order status is not modifiable", async () => {
       authMock.mockResolvedValue({ userId: "user-1" });
-      prismaMock.order.findFirst.mockResolvedValue({ id: "ord-1", status: "FILLED" });
+      prismaMock.order.findFirst.mockResolvedValue({
+        id: "ord-1",
+        status: "FILLED",
+        account: { mode: "SANDBOX" },
+      });
       const res = await PATCH(
         new Request("http://localhost", {
           method: "PATCH",
@@ -90,6 +136,31 @@ describe("/api/v1/orders/[id] route", () => {
         ctx("ord-1"),
       );
       expect(res.status).toBe(422);
+    });
+
+    it("rejects live replacement without local cancel/create divergence", async () => {
+      authMock.mockResolvedValue({ userId: "user-1" });
+      prismaMock.order.findFirst.mockResolvedValue({
+        id: "ord-1",
+        status: "OPEN",
+        account: { mode: "LIVE" },
+      });
+
+      const res = await PATCH(
+        new Request("http://localhost", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ qty: 2 }),
+        }),
+        ctx("ord-1"),
+      );
+
+      expect(res.status).toBe(501);
+      await expect(res.json()).resolves.toEqual({
+        error: "Live order replacement is not supported",
+      });
+      expect(prismaMock.order.update).not.toHaveBeenCalled();
+      expect(prismaMock.order.create).not.toHaveBeenCalled();
     });
 
     it("replaces a cancellable order", async () => {
@@ -109,6 +180,7 @@ describe("/api/v1/orders/[id] route", () => {
         stopPrice: null,
         trailPercent: null,
         trailPrice: null,
+        account: { mode: "SANDBOX" },
       });
       prismaMock.order.create.mockResolvedValue({ id: "ord-2" });
 
@@ -121,8 +193,11 @@ describe("/api/v1/orders/[id] route", () => {
         ctx("ord-1"),
       );
 
-      expect(prismaMock.order.update).toHaveBeenCalledWith({
-        where: { id: "ord-1" },
+      expect(prismaMock.order.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "ord-1",
+          status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+        },
         data: { status: "REPLACED", canceledAt: expect.any(Date) },
       });
       expect(prismaMock.order.create).toHaveBeenCalledWith(
@@ -157,13 +232,16 @@ describe("/api/v1/orders/[id] route", () => {
 
     it("cancels the order when status is cancellable", async () => {
       authMock.mockResolvedValue({ userId: "user-1" });
-      prismaMock.order.findFirst.mockResolvedValue({ id: "ord-1", status: "OPEN" });
-      prismaMock.order.update.mockResolvedValue({ id: "ord-1", status: "CANCELED" });
+      prismaMock.order.findFirst.mockResolvedValue({ id: "ord-1", status: "OPEN", account: { mode: "SANDBOX" } });
+      prismaMock.order.findUnique.mockResolvedValue({ id: "ord-1", status: "CANCELED" });
 
       const res = await DELETE(new Request("http://localhost"), ctx("ord-1"));
 
-      expect(prismaMock.order.update).toHaveBeenCalledWith({
-        where: { id: "ord-1" },
+      expect(prismaMock.order.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: "ord-1",
+          status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+        },
         data: { status: "CANCELED", canceledAt: expect.any(Date) },
       });
       expect(res.status).toBe(200);

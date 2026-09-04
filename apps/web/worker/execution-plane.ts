@@ -1,0 +1,129 @@
+import { startEquitySnapshotter, stopEquitySnapshotter } from "../lib/trading/equity-snapshotter";
+import { startLiveAccountSyncer, stopLiveAccountSyncer } from "../lib/trading/live-account-syncer";
+import { startOrderMonitor, stopOrderMonitor } from "../lib/trading/order-monitor";
+import {
+  getWatchlistScannerStatus,
+  startWatchlistScanner,
+  stopWatchlistScanner,
+} from "./watchlist-scanner";
+
+export interface ExecutionPlaneWorkerConfig {
+  orderDispatch: boolean;
+  equitySnapshots: boolean;
+  liveAccountSync: boolean;
+  shadowScanner: boolean;
+  autonomousPaperEngine: boolean;
+  scannerUserId?: string | null;
+}
+
+const DEFAULT_CONFIG: ExecutionPlaneWorkerConfig = {
+  orderDispatch: true,
+  equitySnapshots: true,
+  liveAccountSync: true,
+  shadowScanner: true,
+  autonomousPaperEngine: false,
+  scannerUserId: null,
+};
+
+let running = false;
+let startedAt: string | null = null;
+let stoppedAt: string | null = null;
+let activeConfig: ExecutionPlaneWorkerConfig | null = null;
+
+function envFlag(value: string | undefined): boolean {
+  return value === "1" || value?.toLowerCase() === "true";
+}
+
+export function resolveExecutionPlaneWorkerConfig(
+  env: Record<string, string | undefined> = process.env,
+): ExecutionPlaneWorkerConfig {
+  return {
+    orderDispatch: !envFlag(env.TRADING_WORKER_DISABLE_ORDER_DISPATCH),
+    equitySnapshots: !envFlag(env.TRADING_WORKER_DISABLE_EQUITY_SNAPSHOTS),
+    liveAccountSync: !envFlag(env.TRADING_WORKER_DISABLE_LIVE_ACCOUNT_SYNC),
+    shadowScanner: !envFlag(env.TRADING_WORKER_DISABLE_SHADOW_SCANNER),
+    autonomousPaperEngine: envFlag(env.TRADING_ENGINE_AUTONOMOUS_PAPER),
+    scannerUserId: null,
+  };
+}
+
+export function startExecutionPlaneWorker(
+  config: ExecutionPlaneWorkerConfig = resolveExecutionPlaneWorkerConfig(),
+): void {
+  if (running) return;
+  running = true;
+  startedAt = new Date().toISOString();
+  stoppedAt = null;
+  activeConfig = config;
+
+  console.log("[ExecutionPlaneWorker] Starting execution plane");
+
+  if (config.orderDispatch) startOrderMonitor();
+  if (config.equitySnapshots) startEquitySnapshotter();
+  if (config.liveAccountSync) startLiveAccountSyncer();
+  if (config.shadowScanner && config.scannerUserId) {
+    startWatchlistScanner({ userId: config.scannerUserId });
+  } else if (config.shadowScanner) {
+    console.warn("[ExecutionPlaneWorker] Shadow scanner enabled but no user is selected; start the worker from an authenticated session to scan that user's watchlist.");
+  }
+
+  if (config.autonomousPaperEngine) {
+    console.warn(
+      "[ExecutionPlaneWorker] TRADING_ENGINE_AUTONOMOUS_PAPER is set, but autonomous risk/plan/order jobs are not wired yet. Running shadow scanner and execution maintenance jobs only.",
+    );
+  } else {
+    console.log(
+      "[ExecutionPlaneWorker] Autonomous risk/plan/order jobs disabled; shadow scanner remains paper-only.",
+    );
+  }
+}
+
+export function stopExecutionPlaneWorker(): void {
+  if (!running) return;
+
+  stopWatchlistScanner();
+  stopLiveAccountSyncer();
+  stopEquitySnapshotter();
+  stopOrderMonitor();
+  running = false;
+  stoppedAt = new Date().toISOString();
+  activeConfig = null;
+
+  console.log("[ExecutionPlaneWorker] Stopped");
+}
+
+export function isExecutionPlaneWorkerRunning(): boolean {
+  return running;
+}
+
+export function getExecutionPlaneWorkerStatus() {
+  return {
+    running,
+    startedAt,
+    stoppedAt,
+    config: activeConfig ?? resolveExecutionPlaneWorkerConfig(),
+    scanner: getWatchlistScannerStatus(),
+    processId: process.pid,
+  };
+}
+
+export async function runExecutionPlaneWorker(
+  config: ExecutionPlaneWorkerConfig = DEFAULT_CONFIG,
+): Promise<void> {
+  startExecutionPlaneWorker(config);
+
+  const keepAlive = setInterval(() => undefined, 60_000);
+
+  await new Promise<void>((resolve) => {
+    const shutdown = () => {
+      process.off("SIGINT", shutdown);
+      process.off("SIGTERM", shutdown);
+      clearInterval(keepAlive);
+      stopExecutionPlaneWorker();
+      resolve();
+    };
+
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  });
+}

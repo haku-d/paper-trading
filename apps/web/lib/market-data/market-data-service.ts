@@ -54,10 +54,13 @@ function buildQuoteFromCache(cached: QuoteCache): Quote {
     high: 0,
     low: 0,
     volume: cached.volume != null ? Number(cached.volume) : 0,
+    bidPrice: cached.bidPrice != null ? Number(cached.bidPrice) : null,
+    askPrice: cached.askPrice != null ? Number(cached.askPrice) : null,
     currency: inferCurrencyFromSymbol(cached.symbol),
     exchange: "",
     exchangeName: "",
     marketState: "REGULAR" as MarketState,
+    instrumentType: null,
     updatedAt: cached.updatedAt.toISOString(),
   };
 }
@@ -88,8 +91,8 @@ async function upsertCache(symbol: string, quote: Quote): Promise<void> {
         changeAmt: quote.change,
         changePct: quote.changePercent,
         volume,
-        bidPrice: null,
-        askPrice: null,
+        bidPrice: quote.bidPrice ?? null,
+        askPrice: quote.askPrice ?? null,
       },
       update: {
         ...(shortName !== undefined ? { shortName } : {}),
@@ -97,8 +100,8 @@ async function upsertCache(symbol: string, quote: Quote): Promise<void> {
         changeAmt: quote.change,
         changePct: quote.changePercent,
         volume,
-        bidPrice: null,
-        askPrice: null,
+        bidPrice: quote.bidPrice ?? null,
+        askPrice: quote.askPrice ?? null,
       },
     });
   } catch (err) {

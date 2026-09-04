@@ -2,13 +2,25 @@ import { startEquitySnapshotter, stopEquitySnapshotter } from "./lib/trading/equ
 import { startLiveAccountSyncer, stopLiveAccountSyncer } from "./lib/trading/live-account-syncer";
 import { startOrderMonitor, stopOrderMonitor } from "./lib/trading/order-monitor";
 
+function inProcessWorkerDisabled() {
+  const value = process.env.TRADING_DISABLE_IN_PROCESS_WORKER;
+  return value === "1" || value?.toLowerCase() === "true";
+}
+
 export function registerNodeInstrumentation() {
+  if (inProcessWorkerDisabled()) {
+    console.log("[Instrumentation] In-process trading worker disabled; use the dedicated worker process.");
+    return;
+  }
+
   startOrderMonitor();
   startEquitySnapshotter();
   startLiveAccountSyncer();
 }
 
 export function cleanupNodeInstrumentation() {
+  if (inProcessWorkerDisabled()) return;
+
   stopEquitySnapshotter();
   stopOrderMonitor();
   stopLiveAccountSyncer();

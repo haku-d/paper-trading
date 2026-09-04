@@ -2,12 +2,14 @@
 // POST /api/v1/orders  — place a new order
 
 import { NextResponse } from "next/server";
+import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 import { PlaceOrderSchema } from "@/lib/validations/order";
-import { fillEngine } from "@/lib/trading/fill-engine";
-import { liveOrderEngine } from "@/lib/trading/live-order-engine";
+
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { canAccessAccountMode } from "@/lib/auth/account-access";
 import { resolveAccount } from "@/lib/auth/resolve-account";
+import { releaseOrderReservation, reserveCash, reserveShares } from "@/lib/trading/reservations";
 import { rateLimit } from "@/lib/rate-limit";
 import { SymbolSchema } from "@/lib/validations/common";
 
@@ -34,6 +36,10 @@ export async function GET(request: Request) {
 
   if (!account) {
     return NextResponse.json({ orders: [] });
+  }
+
+  if (!canAccessAccountMode(requestAuth, account.mode, "read")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   // Map friendly status string to DB enum values
@@ -127,63 +133,66 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
-  // ── Buying-power / position checks (sandbox only) ──
-  // LIVE accounts: SnapTrade's impact check handles brokerage-side validation
-  if (account.mode !== "LIVE") {
-    // ── Buying-power check for buy orders ─────────────
-    const isBuy = input.side === "BUY" || input.side === "BUY_TO_COVER";
-    if (isBuy) {
-      const cashBalance = Number(account.cashBalance);
-      let estimatedCost: number;
+  if (!canAccessAccountMode(requestAuth, account.mode, "write")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
+  const isBuy = input.side === "BUY" || input.side === "BUY_TO_COVER";
+  const isSell = input.side === "SELL";
+  let reservedCash = new Decimal(0);
+  let reservedQty = new Decimal(0);
+
+  // ── Reservation sizing (sandbox only) ───────────────
+  // LIVE accounts: SnapTrade's impact check handles brokerage-side validation.
+  if (account.mode !== "LIVE") {
+    if (isBuy) {
       if (input.notional) {
-        estimatedCost = input.notional;
+        reservedCash = new Decimal(input.notional).toDecimalPlaces(4);
       } else if (input.qty) {
         if (input.type === "MARKET") {
           const cachedQuote = await prisma.quoteCache.findUnique({
             where: { symbol: input.symbol },
           });
           const estimatedPrice = cachedQuote
-            ? Number(cachedQuote.lastPrice) * 1.01
-            : 0;
-          estimatedCost = estimatedPrice > 0 ? input.qty * estimatedPrice : 0;
+            ? new Decimal(cachedQuote.lastPrice).mul("1.01")
+            : new Decimal(0);
+          reservedCash = estimatedPrice.gt(0)
+            ? new Decimal(input.qty).mul(estimatedPrice).toDecimalPlaces(4)
+            : new Decimal(0);
         } else {
-          estimatedCost =
-            input.qty * (input.limit_price ?? input.stop_price ?? 0);
+          reservedCash = new Decimal(input.qty)
+            .mul(input.limit_price ?? input.stop_price ?? 0)
+            .toDecimalPlaces(4);
         }
-      } else {
-        estimatedCost = 0;
-      }
-
-      if (estimatedCost > 0 && cashBalance < estimatedCost) {
-        return NextResponse.json(
-          { error: "Insufficient buying power", cashBalance, estimatedCost },
-          { status: 422 },
-        );
       }
     }
 
-    // ── Sell-side: verify position exists ──────────────
-    if (input.side === "SELL" && input.qty) {
-      const position = await prisma.position.findUnique({
-        where: {
-          accountId_symbol: { accountId: account.id, symbol: input.symbol },
-        },
-      });
-      const held = position ? Number(position.quantity) : 0;
-      if (held < input.qty) {
-        return NextResponse.json(
-          { error: "Insufficient shares", held, requested: input.qty },
-          { status: 422 },
-        );
-      }
+    if (isSell && input.qty) {
+      reservedQty = new Decimal(input.qty).toDecimalPlaces(8);
     }
   }
 
   // ── Create the Order record ─────────────────────────
   try {
-    const order = await prisma.order.create({
-      data: {
+    const order = await prisma.$transaction(async (tx) => {
+      if (account.mode !== "LIVE") {
+        if (reservedCash.gt(0)) {
+          const reserved = await reserveCash(account.id, reservedCash, tx);
+          if (!reserved) {
+            throw new Error("INSUFFICIENT_BUYING_POWER");
+          }
+        }
+
+        if (reservedQty.gt(0)) {
+          const reserved = await reserveShares(account.id, input.symbol, reservedQty, tx);
+          if (!reserved) {
+            throw new Error("INSUFFICIENT_SHARES");
+          }
+        }
+      }
+
+      return tx.order.create({
+        data: {
         accountId: account.id,
         symbol: input.symbol,
         side: input.side,
@@ -196,21 +205,31 @@ export async function POST(request: Request) {
         stopPrice: input.stop_price ?? null,
         trailPercent: input.trail_percent ?? null,
         trailPrice: input.trail_price ?? null,
+        reservedCash,
+        reservedQty,
         status: "PENDING_NEW",
-      },
-    });
-
-    // Fire-and-forget: process asynchronously so the response returns quickly
-    const engine = account.mode === "LIVE" ? liveOrderEngine : fillEngine;
-    engine.processNewOrder(order.id).catch((err) => {
-      console.error(
-        `[POST /api/v1/orders] processNewOrder error for ${order.id}:`,
-        err,
-      );
+      } as never,
+      });
     });
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (err) {
+    if ((err as Error).message === "INSUFFICIENT_BUYING_POWER") {
+      return NextResponse.json(
+        {
+          error: "Insufficient buying power",
+          requestedReservation: Number(reservedCash),
+        },
+        { status: 422 },
+      );
+    }
+    if ((err as Error).message === "INSUFFICIENT_SHARES") {
+      return NextResponse.json(
+        { error: "Insufficient shares", requested: Number(reservedQty) },
+        { status: 422 },
+      );
+    }
+
     console.error("[POST /api/v1/orders]", err);
     return NextResponse.json(
       { error: "Failed to create order" },
@@ -248,14 +267,42 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
 
+  if (!canAccessAccountMode(requestAuth, account.mode, "write")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  if (account.mode === "LIVE") {
+    return NextResponse.json(
+      { error: "Bulk cancel is not supported for live accounts" },
+      { status: 501 },
+    );
+  }
+
   try {
-    const result = await prisma.order.updateMany({
+    const orders = await prisma.order.findMany({
       where: {
         accountId: account.id,
         status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
         ...(symbol && { symbol }),
       },
-      data: { status: "CANCELED", canceledAt: new Date() },
+    });
+
+    const result = await prisma.$transaction(async (tx) => {
+      let canceledCount = 0;
+      for (const order of orders) {
+        const canceled = await tx.order.updateMany({
+          where: {
+            id: order.id,
+            status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+          },
+          data: { status: "CANCELED", canceledAt: new Date() },
+        });
+        if (canceled.count === 1) {
+          await releaseOrderReservation(order, tx);
+          canceledCount += 1;
+        }
+      }
+      return { count: canceledCount };
     });
 
     return NextResponse.json({ canceledCount: result.count });

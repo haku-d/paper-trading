@@ -24,9 +24,9 @@ export class LiveOrderEngine {
    * Called immediately after a new LIVE order is persisted.
    * Transitions PENDING_NEW → ACCEPTED, then submits to SnapTrade.
    */
-  async processNewOrder(orderId: string): Promise<void> {
-    const order = await prisma.order.findUnique({
-      where: { id: orderId },
+  async processNewOrder(orderId: string, accountId?: string): Promise<void> {
+    const order = await prisma.order.findFirst({
+      where: { id: orderId, ...(accountId ? { accountId } : {}) },
       include: { account: true },
     });
     if (!order) return;
@@ -39,10 +39,16 @@ export class LiveOrderEngine {
       return;
     }
 
-    await prisma.order.update({
-      where: { id: orderId },
+    const accepted = await prisma.order.updateMany({
+      where: {
+        id: orderId,
+        ...(accountId ? { accountId } : {}),
+        status: "PENDING_NEW",
+        account: { mode: "LIVE" },
+      },
       data: { status: "ACCEPTED", acceptedAt: new Date() },
     });
+    if (accepted.count === 0) return;
 
     try {
       const input: LiveOrderInput = {

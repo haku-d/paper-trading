@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { buildAccountAccessWhere } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 
 type Params = { params: Promise<{ id: string }> };
@@ -14,8 +15,13 @@ export async function GET(_req: Request, { params }: Params) {
 
   const { id } = await params;
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "read");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const order = await prisma.order.findFirst({
-    where: { id, account: { userId: requestAuth.userId } },
+    where: { id, account: accountWhere },
     include: { fills: { orderBy: { filledAt: "asc" } } },
   });
 
