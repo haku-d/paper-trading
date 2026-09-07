@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/auth", () => ({
-  auth: vi.fn(),
+vi.mock("@/lib/auth/request-auth", () => ({
+  authenticateRequest: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -30,11 +30,11 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { auth } from "@/auth";
+import { authenticateRequest } from "@/lib/auth/request-auth";
 import { prisma } from "@/lib/db";
 import { POST } from "./route";
 
-const authMock = auth as ReturnType<typeof vi.fn>;
+const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const prismaMock = prisma as unknown as {
   account: {
     findFirst: ReturnType<typeof vi.fn>;
@@ -58,27 +58,27 @@ describe("POST /api/v1/portfolio/reset", () => {
 
   it("returns 401 when unauthenticated", async () => {
     authMock.mockResolvedValue(null);
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/portfolio/reset", { method: "POST" }));
     expect(res.status).toBe(401);
     await expect(res.json()).resolves.toEqual({ error: "Unauthorized" });
   });
 
   it("returns 404 when sandbox account is not found", async () => {
-    authMock.mockResolvedValue({ user: { id: "user-1" } });
+    authMock.mockResolvedValue({ userId: "user-1", accountId: null, scopes: ["sandbox:write"], mode: "session" });
     prismaMock.account.findFirst.mockResolvedValue(null);
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/portfolio/reset", { method: "POST" }));
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: "Sandbox account not found" });
   });
 
   it("clears activity, resets balance, and writes reset ledger records", async () => {
-    authMock.mockResolvedValue({ user: { id: "user-1" } });
+    authMock.mockResolvedValue({ userId: "user-1", accountId: null, scopes: ["sandbox:write"], mode: "session" });
     prismaMock.account.findFirst.mockResolvedValue({
       id: "acct-1",
       initialBalance: 10000,
     });
 
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/portfolio/reset", { method: "POST" }));
     const body = await res.json();
 
     expect(prismaMock.position.deleteMany).toHaveBeenCalledWith({

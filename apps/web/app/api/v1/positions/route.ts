@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { canAccessAccountMode } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 
@@ -16,6 +17,9 @@ export async function GET(request: Request) {
 
   if (!account) {
     return NextResponse.json({ positions: [] });
+  }
+  if (!canAccessAccountMode(requestAuth, account.mode, "read")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const positions = await prisma.position.findMany({

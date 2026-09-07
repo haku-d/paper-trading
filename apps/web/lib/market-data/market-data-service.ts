@@ -11,12 +11,14 @@ import {
   searchSymbols as yahooSearch,
   getMarketClock as yahooGetMarketClock,
   getNews as yahooGetNews,
+  getMostActiveSymbols as yahooGetMostActiveSymbols,
 } from "./yahoo-finance";
 import type {
   Bar,
   BarMeta,
   MarketClock,
   MarketState,
+  MostActiveSymbol,
   NewsItem,
   Quote,
   SearchResult,
@@ -34,6 +36,30 @@ function inferCurrencyFromSymbol(symbol: string): string {
   return symbol.toUpperCase().endsWith(".TO") ? "CAD" : "USD";
 }
 
+function roundCachedPrice(value: number): number {
+  return Math.round(value * 10_000) / 10_000;
+}
+
+function reconstructPreviousClose(cached: QuoteCache): number {
+  const price = Number(cached.lastPrice);
+  const change = cached.changeAmt != null ? Number(cached.changeAmt) : null;
+  if (Number.isFinite(price) && change !== null && Number.isFinite(change)) {
+    const previousClose = price - change;
+    if (previousClose > 0) return roundCachedPrice(previousClose);
+  }
+
+  const changePercent = cached.changePct != null ? Number(cached.changePct) : null;
+  if (Number.isFinite(price) && changePercent !== null && Number.isFinite(changePercent)) {
+    const divisor = 1 + changePercent / 100;
+    if (divisor > 0) {
+      const previousClose = price / divisor;
+      if (previousClose > 0) return roundCachedPrice(previousClose);
+    }
+  }
+
+  return 0;
+}
+
 /**
  * Build a Quote from cached price fields.
  * Non-price fields (shortName, exchange, etc.) use the symbol or empty
@@ -47,7 +73,7 @@ function buildQuoteFromCache(cached: QuoteCache): Quote {
     shortName: cached.shortName ?? cached.symbol,
     longName: cached.shortName ?? cached.symbol,
     price: Number(cached.lastPrice),
-    previousClose: 0,
+    previousClose: reconstructPreviousClose(cached),
     change: cached.changeAmt != null ? Number(cached.changeAmt) : 0,
     changePercent: cached.changePct != null ? Number(cached.changePct) : 0,
     open: 0,
@@ -225,6 +251,10 @@ export class MarketDataService {
 
   async getNews(symbol: string, limit = 10): Promise<NewsItem[]> {
     return yahooGetNews(symbol, limit);
+  }
+
+  async getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol[]> {
+    return yahooGetMostActiveSymbols(limit);
   }
 }
 

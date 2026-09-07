@@ -17,6 +17,7 @@ import {
   BookOpen,
   BarChart2,
   Activity,
+  Gauge,
   Bell,
   Settings,
   LineChart,
@@ -43,6 +44,7 @@ const navItems: NavItem[] = [
   { label: "Orders", href: "/orders", icon: BookOpen },
   { label: "Markets", href: "/markets", icon: BarChart2 },
   { label: "Analysis", href: "/analysis", icon: Activity },
+  { label: "Engine", href: "/engine", icon: Gauge },
   { label: "Alerts", href: "/alerts", icon: Bell },
 ];
 

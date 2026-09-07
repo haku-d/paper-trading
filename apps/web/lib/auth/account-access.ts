@@ -3,6 +3,8 @@ import type { RequestAuth } from "./request-auth";
 
 type AccountAccessAction = "read" | "write";
 
+const ENGINE_ADMIN_SCOPE = "engine:admin";
+
 type AccountAccessWhere = {
   userId: string;
   id?: string;
@@ -45,4 +47,8 @@ export function canAccessAccountMode(
   action: AccountAccessAction,
 ): boolean {
   return allowedAccountModes(requestAuth, action).includes(mode);
+}
+
+export function canAccessEngineAdministration(requestAuth: RequestAuth): boolean {
+  return requestAuth.mode === "session" || requestAuth.scopes.includes(ENGINE_ADMIN_SCOPE);
 }

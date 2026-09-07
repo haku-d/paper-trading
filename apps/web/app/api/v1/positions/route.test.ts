@@ -56,7 +56,7 @@ describe("GET /api/v1/positions", () => {
 
   it("returns empty positions when account has none", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.position.findMany.mockResolvedValue([]);
     const res = await GET(new Request("http://localhost/api/v1/positions"));
     expect(res.status).toBe(200);
@@ -65,7 +65,7 @@ describe("GET /api/v1/positions", () => {
 
   it("enriches positions with live quotes and updates stored prices", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.position.findMany.mockResolvedValue([
       {
         id: "pos-1",
@@ -105,7 +105,7 @@ describe("GET /api/v1/positions", () => {
 
   it("falls back to stored price when quote fetch fails", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.position.findMany.mockResolvedValue([
       {
         id: "pos-1",

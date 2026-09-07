@@ -1,0 +1,466 @@
+import { Decimal } from "@prisma/client/runtime/library";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STRATEGY_CONTRACT_VERSION } from "@/lib/trading-engine/pipeline-contracts";
+import { RiskEvaluationInput } from "@/lib/trading-engine/risk-policy";
+import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { TradePlanningInput } from "@/lib/trading-engine/trade-planning";
+
+const mocks = vi.hoisted(() => ({
+  riskDecisionRecordUpsert: vi.fn(),
+  tradePlanRecordUpsert: vi.fn(),
+  orderUpsert: vi.fn(),
+  getEngineExecutionPermissions: vi.fn(),
+  reserveRiskForApprovedDecision: vi.fn(),
+  releaseRiskReservation: vi.fn(),
+  createOrLinkTradeEpisodeForPlan: vi.fn(),
+  applyOcoExitFill: vi.fn(),
+  journalSignalTriggered: vi.fn(),
+  journalTradeRejected: vi.fn(),
+  journalTradePlanned: vi.fn(),
+  journalOrderEvent: vi.fn(),
+  journalTradeCompleted: vi.fn(),
+  journalRiskReleased: vi.fn(),
+}));
+
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    riskDecisionRecord: { upsert: mocks.riskDecisionRecordUpsert },
+    tradePlanRecord: { upsert: mocks.tradePlanRecordUpsert },
+    order: { upsert: mocks.orderUpsert },
+  },
+}));
+
+vi.mock("@/lib/trading-engine/risk-reservations", () => ({
+  getEngineExecutionPermissions: mocks.getEngineExecutionPermissions,
+  reserveRiskForApprovedDecision: mocks.reserveRiskForApprovedDecision,
+  releaseRiskReservation: mocks.releaseRiskReservation,
+}));
+
+vi.mock("@/lib/trading-engine/journal", () => ({
+  journalSignalTriggered: mocks.journalSignalTriggered,
+  journalTradeRejected: mocks.journalTradeRejected,
+  journalTradePlanned: mocks.journalTradePlanned,
+  journalOrderEvent: mocks.journalOrderEvent,
+  journalTradeCompleted: mocks.journalTradeCompleted,
+  journalRiskReleased: mocks.journalRiskReleased,
+}));
+
+vi.mock("@/lib/trading-engine/trade-lifecycle", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/trading-engine/trade-lifecycle")>();
+  return {
+    ...actual,
+    createOrLinkTradeEpisodeForPlan: mocks.createOrLinkTradeEpisodeForPlan,
+    applyOcoExitFill: mocks.applyOcoExitFill,
+  };
+});
+
+import {
+  attachProtectionForEntryFill,
+  closeAutonomousPaperTrade,
+  createAutonomousPaperEntry,
+} from "@/lib/trading-engine/autonomous-paper-engine";
+
+const asOf = new Date("2026-09-08T14:00:00.000Z");
+
+function baseRiskInput(overrides: Partial<RiskEvaluationInput> = {}): RiskEvaluationInput {
+  return {
+    candidate: {
+      analysisId: "analysis-1",
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      strategyVersion: "rules-mvp-1",
+      profileVersionId: DEFAULT_TRADING_PROFILE.profileVersionId,
+      barTime: "2026-09-08T13:55:00.000Z",
+      qualityPassed: true,
+      score: 82,
+    },
+    account: {
+      id: "account-1",
+      currency: "CAD",
+      equity: "100000.0000",
+      cashAvailable: "100000.0000",
+    },
+    proposedTrade: {
+      symbol: "SHOP.TO",
+      direction: "long",
+      entryPrice: "12.6000",
+      stopPrice: "12.3100",
+      targetPrice: "13.2000",
+      latestPrice: "12.5900",
+      estimatedSlippageBps: 10,
+    },
+    portfolio: {
+      openPositionCount: 0,
+      openRiskAmount: "0.0000",
+      grossExposureAmount: "0.0000",
+      symbolExposureAmount: "0.0000",
+      sectorExposureAmount: "0.0000",
+      dayRealizedPnl: "0.0000",
+      currentDrawdownPct: 0,
+      consecutiveLosses: 0,
+    },
+    liquidity: { averageDailyVolumeShares: 1_000_000 },
+    controls: { killSwitchActive: false, inputsStale: false },
+    profile: DEFAULT_TRADING_PROFILE,
+    asOf: asOf.toISOString(),
+    ...overrides,
+  };
+}
+
+const planningInput: Omit<TradePlanningInput, "riskDecision" | "profile" | "asOf"> = {
+  signal: {
+    contractVersion: STRATEGY_CONTRACT_VERSION,
+    signalId: "signal-1",
+    profileVersionId: DEFAULT_TRADING_PROFILE.profileVersionId,
+    strategyVersionId: "rules-mvp-1",
+    setup: "BREAKOUT",
+    direction: "LONG",
+    symbol: "SHOP.TO",
+    barTime: "2026-09-08T13:55:00.000Z",
+    state: "TRIGGERED",
+    triggerPrice: "12.6030",
+    invalidationPrice: "12.3040",
+    targetPrice: "13.2030",
+    expiresAt: "2026-09-08T14:05:00.000Z",
+    evidence: [{ code: "SETUP_BREAKOUT_TRIGGERED", passed: true, message: "Breakout triggered", measured: {} }],
+  },
+  qualityDecisionId: "quality-1",
+  market: { currentPrice: "12.5900" },
+  execution: { tickSize: "0.01", lotSize: 1 },
+};
+
+function seedHappyPathMocks() {
+  mocks.getEngineExecutionPermissions.mockResolvedValue({
+    entriesAllowed: true,
+    entryCancellationAllowed: true,
+    exitProtectionAllowed: true,
+    reasonCodes: [],
+  });
+  mocks.riskDecisionRecordUpsert.mockResolvedValue({ id: "risk-decision-record-1" });
+  mocks.reserveRiskForApprovedDecision.mockResolvedValue({
+    outcome: "RESERVED",
+    reservation: { id: "reservation-1" },
+    created: true,
+  });
+  mocks.tradePlanRecordUpsert.mockResolvedValue({ id: "plan-record-1" });
+  mocks.orderUpsert.mockResolvedValue({ id: "entry-order-1" });
+  mocks.createOrLinkTradeEpisodeForPlan.mockResolvedValue({ id: "trade-1" });
+}
+
+describe("autonomous paper engine checkpoint", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    seedHappyPathMocks();
+  });
+
+  it("stays disabled unless explicitly enabled", async () => {
+    const result = await createAutonomousPaperEntry({
+      enabled: false,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput(),
+      planning: planningInput,
+      asOf,
+    });
+
+    expect(result).toEqual({ outcome: "DISABLED" });
+    expect(mocks.riskDecisionRecordUpsert).not.toHaveBeenCalled();
+    expect(mocks.orderUpsert).not.toHaveBeenCalled();
+  });
+
+  it("creates one approved risk decision, reservation, plan, and paper entry from a finalized triggered setup", async () => {
+    const result = await createAutonomousPaperEntry({
+      enabled: true,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput(),
+      planning: planningInput,
+      asOf,
+    });
+
+    expect(result).toMatchObject({
+      outcome: "ENTRY_CREATED",
+      riskDecisionRecordId: "risk-decision-record-1",
+      reservationId: "reservation-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      entryOrderId: "entry-order-1",
+    });
+    expect(mocks.reserveRiskForApprovedDecision).toHaveBeenCalledTimes(1);
+    expect(mocks.tradePlanRecordUpsert).toHaveBeenCalledTimes(1);
+    expect(mocks.orderUpsert).toHaveBeenCalledTimes(1);
+    expect(mocks.orderUpsert.mock.calls[0][0]).toMatchObject({
+      where: { clientOrderId: "plan:signal-1:quality-1:risk-policy.v1:862:12.6000:12.3100:13.2000:entry" },
+      create: {
+        accountId: "account-1",
+        symbol: "SHOP.TO",
+        side: "BUY",
+        orderType: "LIMIT",
+        timeInForce: "DAY",
+        limitPrice: "12.6000",
+        status: "PENDING_NEW",
+      },
+    });
+    expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
+      planId: "plan-record-1",
+      entryOrderId: "entry-order-1",
+      now: asOf,
+    });
+    expect(mocks.journalSignalTriggered).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      accountId: "account-1",
+      signalId: "signal-1",
+      symbol: "SHOP.TO",
+      score: { total: 82 },
+    }));
+    expect(mocks.journalTradePlanned).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      accountId: "account-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      riskDecisionId: "risk-decision-record-1",
+    }));
+    expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      eventType: "ORDER_SUBMITTED",
+      orderId: "entry-order-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+    }));
+  });
+
+  it("uses stable idempotency keys across duplicate entry attempts", async () => {
+    await createAutonomousPaperEntry({
+      enabled: true,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput(),
+      planning: planningInput,
+      asOf,
+    });
+    mocks.reserveRiskForApprovedDecision.mockResolvedValueOnce({
+      outcome: "RESERVED",
+      reservation: { id: "reservation-1" },
+      created: false,
+    });
+    await createAutonomousPaperEntry({
+      enabled: true,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput(),
+      planning: planningInput,
+      asOf,
+    });
+
+    const clientOrderIds = mocks.orderUpsert.mock.calls.map((call) => call[0].where.clientOrderId);
+    expect(new Set(clientOrderIds).size).toBe(1);
+    expect(mocks.reserveRiskForApprovedDecision).toHaveBeenCalledWith(expect.objectContaining({
+      idempotencyKey: "risk-reservation:risk-decision-record-1",
+    }));
+  });
+
+  it("attaches correctly sized stop and target protection after an entry fill", async () => {
+    mocks.orderUpsert
+      .mockResolvedValueOnce({ id: "stop-order-1" })
+      .mockResolvedValueOnce({ id: "target-order-1" });
+
+    const result = await attachProtectionForEntryFill({
+      accountId: "account-1",
+      userId: "user-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      symbol: "SHOP.TO",
+      entryFilledQty: "40",
+      currentProtectiveQty: "0",
+      currentTargetQty: "0",
+      protectiveStop: {
+        role: "PROTECTIVE_STOP",
+        side: "SELL",
+        orderType: "STOP",
+        timeInForce: "DAY",
+        quantity: "862",
+        stopPrice: "12.3100",
+        idempotencyKey: "plan-1:protective-stop",
+      },
+      target: {
+        role: "TARGET",
+        side: "SELL",
+        orderType: "LIMIT",
+        timeInForce: "DAY",
+        quantity: "862",
+        limitPrice: "13.2000",
+        idempotencyKey: "plan-1:target",
+      },
+    });
+
+    expect(result).toEqual({
+      protectiveStopOrderId: "stop-order-1",
+      targetOrderId: "target-order-1",
+      unprotectedQty: "40.00000000",
+    });
+    expect(mocks.orderUpsert.mock.calls[0][0]).toMatchObject({
+      where: { clientOrderId: "plan-1:protective-stop:qty:40.00000000" },
+      create: { side: "SELL", orderType: "STOP", qty: "40.00000000", reservedQty: new Decimal("40") },
+    });
+    expect(mocks.orderUpsert.mock.calls[1][0]).toMatchObject({
+      where: { clientOrderId: "plan-1:target:qty:40.00000000" },
+      create: { side: "SELL", orderType: "LIMIT", qty: "40.00000000", reservedQty: new Decimal("40") },
+    });
+    expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
+      planId: "plan-record-1",
+      protectiveStopOrderId: "stop-order-1",
+      targetOrderId: "target-order-1",
+    });
+    expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      eventType: "ORDER_SUBMITTED",
+      orderId: "stop-order-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      symbol: "SHOP.TO",
+    }));
+    expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      eventType: "ORDER_SUBMITTED",
+      orderId: "target-order-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      symbol: "SHOP.TO",
+    }));
+  });
+
+  it("closes a trade through OCO and releases risk exactly once across duplicate exit events", async () => {
+    mocks.applyOcoExitFill
+      .mockResolvedValueOnce({ closed: true, canceledSiblingOrderIds: ["target-order-1"] })
+      .mockResolvedValueOnce({ closed: false, canceledSiblingOrderIds: [] });
+    mocks.releaseRiskReservation.mockResolvedValueOnce(true);
+
+    const first = await closeAutonomousPaperTrade({
+      tradeId: "trade-1",
+      filledExitOrderId: "stop-order-1",
+      exitReason: "stop",
+      reservationId: "reservation-1",
+      accountId: "account-1",
+      userId: "user-1",
+      sessionId: "session-1",
+      planId: "plan-record-1",
+      symbol: "SHOP.TO",
+      riskAmount: "249.9800",
+      cashAmount: "10861.2000",
+      positionQty: "40",
+      exitQty: "40",
+      completedJournal: {
+        fills: [{ id: "entry-fill-1" }, { id: "exit-fill-1" }],
+        metrics: {
+          plannedRiskAmount: "249.9800",
+          actualPnl: "80.0000",
+          rMultiple: "0.3200",
+          plannedVsActualEntrySlippage: "0.0000",
+          plannedVsActualExitDelta: "0.0000",
+          mae: null,
+          mfe: "90.0000",
+          holdTimeSeconds: 1200,
+        },
+      },
+      now: asOf,
+    });
+    const second = await closeAutonomousPaperTrade({
+      tradeId: "trade-1",
+      filledExitOrderId: "stop-order-1",
+      exitReason: "stop",
+      reservationId: "reservation-1",
+      accountId: "account-1",
+      sessionId: "session-1",
+      riskAmount: "249.9800",
+      cashAmount: "10861.2000",
+      positionQty: "40",
+      exitQty: "40",
+      now: asOf,
+    });
+
+    expect(first).toEqual({ closed: true, riskReleased: true, cappedExitQty: "40.00000000", canceledSiblingOrderIds: ["target-order-1"] });
+    expect(second).toEqual({ closed: false, riskReleased: false, cappedExitQty: "40.00000000", canceledSiblingOrderIds: [] });
+    expect(mocks.releaseRiskReservation).toHaveBeenCalledTimes(1);
+    expect(mocks.journalTradeCompleted).toHaveBeenCalledTimes(1);
+    expect(mocks.journalTradeCompleted).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      accountId: "account-1",
+      tradeId: "trade-1",
+      planId: "plan-record-1",
+      symbol: "SHOP.TO",
+      exitReason: "stop",
+    }));
+    expect(mocks.journalRiskReleased).toHaveBeenCalledTimes(1);
+    expect(mocks.journalRiskReleased).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      reservationId: "reservation-1",
+      reason: "trade-stop",
+    }));
+  });
+
+  it("blocks new entries on daily loss risk rejection", async () => {
+    const result = await createAutonomousPaperEntry({
+      enabled: true,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput({ portfolio: { ...baseRiskInput().portfolio, dayRealizedPnl: "-1000.0000" } }),
+      planning: planningInput,
+      asOf,
+    });
+
+    expect(result.outcome).toBe("RISK_REJECTED");
+    if (result.outcome !== "RISK_REJECTED") return;
+    expect(result.decision.reasonCodes).toContain("RISK_DAILY_LOSS_LIMIT_EXCEEDED");
+    expect(mocks.reserveRiskForApprovedDecision).not.toHaveBeenCalled();
+    expect(mocks.orderUpsert).not.toHaveBeenCalled();
+  });
+
+  it("kill switches block entries while exit close/release remains available", async () => {
+    mocks.getEngineExecutionPermissions.mockResolvedValueOnce({
+      entriesAllowed: false,
+      entryCancellationAllowed: true,
+      exitProtectionAllowed: true,
+      reasonCodes: ["ENGINE_PAUSED"],
+    });
+
+    const blocked = await createAutonomousPaperEntry({
+      enabled: true,
+      accountId: "account-1",
+      sessionId: "session-1",
+      strategyVersionId: "rules-mvp-1",
+      risk: baseRiskInput(),
+      planning: planningInput,
+      asOf,
+    });
+
+    expect(blocked).toEqual({ outcome: "BLOCKED", reasonCodes: ["ENGINE_PAUSED"] });
+    expect(mocks.orderUpsert).not.toHaveBeenCalled();
+
+    mocks.applyOcoExitFill.mockResolvedValueOnce({ closed: true, canceledSiblingOrderIds: [] });
+    mocks.releaseRiskReservation.mockResolvedValueOnce(true);
+    const closed = await closeAutonomousPaperTrade({
+      tradeId: "trade-1",
+      filledExitOrderId: "target-order-1",
+      exitReason: "target",
+      reservationId: "reservation-1",
+      accountId: "account-1",
+      sessionId: "session-1",
+      riskAmount: "249.9800",
+      cashAmount: "10861.2000",
+      positionQty: "40",
+      exitQty: "40",
+      now: asOf,
+    });
+
+    expect(closed.closed).toBe(true);
+    expect(closed.riskReleased).toBe(true);
+    expect(mocks.applyOcoExitFill).toHaveBeenCalledTimes(1);
+    expect(mocks.releaseRiskReservation).toHaveBeenCalledTimes(1);
+  });
+});

@@ -6,24 +6,13 @@
 
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
 
 let _interval: ReturnType<typeof setInterval> | null = null;
 const INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
-function isMarketHours(): boolean {
-  const now = new Date();
-  const etStr = now.toLocaleString("en-US", { timeZone: "America/New_York" });
-  const et = new Date(etStr);
-  const day = et.getDay(); // 0=Sun, 6=Sat
-  const hour = et.getHours();
-  const min = et.getMinutes();
-  const totalMins = hour * 60 + min;
-  // Mon-Fri, 9:30 AM ET = 570, 4:00 PM ET = 960
-  return day >= 1 && day <= 5 && totalMins >= 570 && totalMins < 960;
-}
-
 async function recordSnapshots(): Promise<void> {
-  if (!isMarketHours()) return;
+  if (!isXtseMarketOpen()) return;
 
   const accounts = await prisma.account.findMany({
     where: { mode: "SANDBOX", active: true },

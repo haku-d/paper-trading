@@ -31,6 +31,11 @@ model User {
   watchlists    Watchlist[]
   priceAlerts   PriceAlert[]
   analyses      TradingEngineAnalysis[]
+  tradingProfiles TradingProfile[]
+  universeSnapshots UniverseSnapshot[]
+  strategyRuns      StrategyRun[]
+  journalEntries    EngineJournalEntry[]
+  backtestRuns      BacktestRun[]
   authAccounts  AuthAccount[]
   sessions      Session[]
 }
@@ -169,7 +174,221 @@ model Account {
   snapTradeCxn    SnapTradeConnection? @relation(fields: [snapTradeCxnId], references: [id])
   apiKeys         ApiKey[]
   analyses        TradingEngineAnalysis[]
+  tradingProfiles TradingProfile[]
+  universeSnapshots UniverseSnapshot[]
+  strategyRuns      StrategyRun[]
+  riskDecisions     RiskDecisionRecord[]
+  riskReservations  RiskReservation[]
+  tradePlans        TradePlanRecord[]
+  tradeEpisodes     TradeEpisode[]
+  executionIntents  ExecutionIntentRecord[]
+  journalEntries    EngineJournalEntry[]
+  backtestRuns      BacktestRun[]
+  dailyRiskStates   DailyRiskState[]
+  killSwitches      EngineKillSwitch[]
 
+}
+
+// ─────────────────────────────────────────────────────
+// TRADING PROFILE CONFIGURATION
+// ─────────────────────────────────────────────────────
+
+enum TradingProfileStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum MarketSessionStatus {
+  SCHEDULED
+  OPEN
+  CLOSED
+  EARLY_CLOSE
+  HOLIDAY
+}
+
+enum MarketInstrumentStatus {
+  ACTIVE
+  HALTED
+  SUSPENDED
+  DELISTED
+  UNKNOWN
+}
+
+enum MarketBarInterval {
+  ONE_DAY
+  FIVE_MINUTE
+}
+
+enum MarketDataQualityStatus {
+  VALID
+  QUARANTINED
+}
+
+enum StrategyRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ScannerName {
+  MOMENTUM
+  BREAKOUT_CANDIDATE
+}
+
+enum SetupType {
+  BREAKOUT
+  BREAKOUT_RETEST
+  VWAP_RECLAIM
+  TREND_PULLBACK
+  RANGE_BREAK
+}
+
+enum SetupSignalState {
+  WATCHING
+  ARMED
+  TRIGGERED
+  EXPIRED
+  INVALIDATED
+}
+
+enum QualityDecisionOutcome {
+  PASS
+  REJECT
+}
+
+enum TradeDirection {
+  LONG
+}
+
+enum RiskDecisionOutcome {
+  APPROVE
+  REJECT
+}
+
+enum RiskReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+enum KillSwitchScope {
+  GLOBAL
+  ACCOUNT
+  STRATEGY
+}
+
+enum TradePlanStatus {
+  PLANNED
+  ACTIVE
+  CANCELED
+  COMPLETED
+  EXPIRED
+  REJECTED
+}
+
+enum ExecutionIntentStatus {
+  PENDING
+  SUBMITTED
+  ACKNOWLEDGED
+  REJECTED
+  CANCELED
+  EXPIRED
+}
+
+enum TradeEpisodeStatus {
+  OPEN
+  CLOSED
+  CANCELED
+  FAULTED
+}
+
+enum OrderLegRole {
+  ENTRY
+  PROTECTIVE_STOP
+  TARGET
+  TIME_EXIT
+  EMERGENCY_EXIT
+}
+
+enum EngineJournalEventType {
+  SIGNAL_TRIGGERED
+  SIGNAL_REJECTED
+  TRADE_PLANNED
+  TRADE_REJECTED
+  ORDER_SUBMITTED
+  ORDER_FILLED
+  ORDER_CANCELED
+  TRADE_COMPLETED
+  RISK_RELEASED
+  ENGINE_FAULT
+}
+
+enum BacktestRunStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum EngineMetricScope {
+  ENGINE
+  ACCOUNT
+  PROFILE
+  STRATEGY
+  BACKTEST
+}
+
+model TradingProfile {
+  id              String                 @id @default(cuid())
+  userId          String
+  accountId       String
+  name            String
+  activeVersionId String?                @unique
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  activeVersion TradingProfileVersion?  @relation("ActiveTradingProfileVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions      TradingProfileVersion[] @relation("TradingProfileVersions")
+
+  @@unique([accountId, name])
+  @@index([userId])
+  @@index([accountId])
+}
+
+model TradingProfileVersion {
+  id            String               @id @default(cuid())
+  profileId     String
+  version       Int
+  status        TradingProfileStatus @default(DRAFT)
+  schemaVersion String
+  config        Json
+  createdBy     String?
+  activatedAt   DateTime?
+  archivedAt    DateTime?
+  createdAt     DateTime             @default(now())
+
+  profile           TradingProfile     @relation("TradingProfileVersions", fields: [profileId], references: [id], onDelete: Cascade)
+  activeForProfile  TradingProfile?    @relation("ActiveTradingProfileVersion")
+  universeSnapshots UniverseSnapshot[]
+  strategyRuns      StrategyRun[]
+  scannerDecisions  ScannerDecision[]
+  setupSignals      SetupSignalRecord[]
+  scoreCards        ScoreCardRecord[]
+  qualityDecisions  QualityDecisionRecord[]
+  riskPolicies      RiskPolicyVersion[]
+  riskDecisions     RiskDecisionRecord[]
+  tradePlans        TradePlanRecord[]
+  journalEntries    EngineJournalEntry[]
+  backtestRuns      BacktestRun[]
+
+  @@unique([profileId, version])
+  @@index([profileId, status])
+  @@index([status])
 }
 
 // ─────────────────────────────────────────────────────
@@ -264,12 +483,30 @@ enum OrderStatus {
   SUSPENDED
 }
 
+enum EngineJobStatus {
+  PENDING
+  LEASED
+  COMPLETED
+  FAILED
+  DEAD_LETTER
+}
+
+enum EngineOutboxStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+  DEAD_LETTER
+}
+
 model Order {
   id              String      @id @default(cuid())
   accountId       String
-  clientOrderId   String      @unique @default(cuid())
-  externalOrderId String?     @unique
-  symbol          String
+  clientOrderId      String      @unique @default(cuid())
+  externalOrderId    String?     @unique
+  providerTradeId    String?     @unique
+  providerRequestId  String?     @unique
+  executionAttemptId String?     @unique
+  symbol             String
   assetType       String      @default("equity")
   side            OrderSide
   orderType       OrderType
@@ -294,8 +531,13 @@ model Order {
   expiresAt       DateTime?
   updatedAt       DateTime    @updatedAt
 
-  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  fills   Fill[]
+  account                 Account                  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  fills                   Fill[]
+  providerExecutionEvents ProviderExecutionEvent[]
+  executionIntents        ExecutionIntentRecord[]
+  tradeOrderLegs          TradeOrderLeg[]
+
+  @@index([accountId, status, submittedAt])
 }
 
 model Fill {
@@ -309,6 +551,7 @@ model Fill {
   filledAt   DateTime  @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  attribution FillAttribution?
 }
 
 // ─────────────────────────────────────────────────────
@@ -426,6 +669,740 @@ model QuoteCache {
   changeAmt Decimal? @db.Decimal(18, 4)
   changePct Decimal? @db.Decimal(8, 4)
   updatedAt DateTime @updatedAt
+}
+
+model MarketInstrument {
+  id                   String                 @id @default(cuid())
+  provider             String
+  providerInstrumentId String?
+  symbol               String
+  venue                String
+  currency             String
+  securityType         String
+  name                 String?
+  isEtf                Boolean                @default(false)
+  status               MarketInstrumentStatus @default(UNKNOWN)
+  lotSize              Int?
+  tickSize             Decimal?               @db.Decimal(18, 8)
+  validFrom            DateTime
+  validTo              DateTime?
+  metadata             Json                   @default("{}")
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  universeMemberships UniverseMembership[]
+
+  @@unique([provider, symbol, venue, validFrom])
+  @@index([symbol, venue, validFrom])
+  @@index([providerInstrumentId])
+  @@index([status, venue])
+  @@map("market_instruments")
+}
+
+model MarketSession {
+  id           String              @id @default(cuid())
+  venue        String
+  sessionDate  DateTime
+  timezone     String
+  openAt       DateTime?
+  closeAt      DateTime?
+  forcedExitAt DateTime?
+  status       MarketSessionStatus
+  isEarlyClose Boolean             @default(false)
+  notes        String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  universeSnapshots UniverseSnapshot[]
+  strategyRuns      StrategyRun[]
+  dailyRiskStates   DailyRiskState[]
+  riskReservations  RiskReservation[]
+
+  @@unique([venue, sessionDate])
+  @@index([venue, status, sessionDate])
+  @@map("market_sessions")
+}
+
+model MarketQuoteSnapshot {
+  id            String                  @id @default(cuid())
+  provider      String
+  symbol        String
+  venue         String
+  currency      String
+  bid           Decimal?                @db.Decimal(18, 4)
+  ask           Decimal?                @db.Decimal(18, 4)
+  last          Decimal                 @db.Decimal(18, 4)
+  volume        BigInt?
+  tradingState  MarketInstrumentStatus  @default(UNKNOWN)
+  providerTs    DateTime
+  receivedAt    DateTime
+  dataVersion   String
+  qualityStatus MarketDataQualityStatus @default(VALID)
+  qualityReasons Json                   @default("[]")
+  createdAt     DateTime                @default(now())
+
+  @@unique([provider, symbol, venue, providerTs, dataVersion])
+  @@index([symbol, venue, providerTs])
+  @@index([qualityStatus, receivedAt])
+  @@index([tradingState, providerTs])
+  @@map("market_quote_snapshots")
+}
+
+model MarketBar {
+  id                String                  @id @default(cuid())
+  provider          String
+  symbol            String
+  venue             String
+  interval          MarketBarInterval
+  barStart          DateTime
+  barEnd            DateTime
+  open              Decimal                 @db.Decimal(18, 4)
+  high              Decimal                 @db.Decimal(18, 4)
+  low               Decimal                 @db.Decimal(18, 4)
+  close             Decimal                 @db.Decimal(18, 4)
+  volume            BigInt
+  vwap              Decimal?                @db.Decimal(18, 8)
+  adjustmentVersion String                  @default("raw")
+  dataVersion       String
+  providerTs        DateTime
+  receivedAt        DateTime
+  finalizedAt       DateTime?
+  qualityStatus     MarketDataQualityStatus @default(VALID)
+  qualityReasons    Json                    @default("[]")
+  createdAt         DateTime                @default(now())
+
+  @@unique([provider, symbol, venue, interval, barStart, dataVersion])
+  @@index([symbol, venue, interval, barStart])
+  @@index([provider, interval, receivedAt])
+  @@index([qualityStatus, receivedAt])
+  @@map("market_bars")
+}
+
+model UniverseSnapshot {
+  id               String   @id @default(cuid())
+  userId           String
+  accountId        String
+  sessionId        String
+  profileVersionId String
+  venue            String
+  snapshotAt       DateTime
+  dataVersion      String
+  thresholdValues  Json
+  reasonSummary    Json     @default("{}")
+  createdAt        DateTime @default(now())
+
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account        Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  session        MarketSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  profileVersion TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  memberships      UniverseMembership[]
+  strategyRuns     StrategyRun[]
+  scannerDecisions ScannerDecision[]
+  setupSignals     SetupSignalRecord[]
+  scoreCards       ScoreCardRecord[]
+  qualityDecisions QualityDecisionRecord[]
+
+  @@unique([accountId, sessionId, profileVersionId])
+  @@index([userId, snapshotAt])
+  @@index([venue, snapshotAt])
+  @@index([profileVersionId])
+  @@map("universe_snapshots")
+}
+
+model UniverseMembership {
+  id              String   @id @default(cuid())
+  snapshotId      String
+  instrumentId    String?
+  symbol          String
+  included        Boolean
+  reasonCodes     Json     @default("[]")
+  measuredValues  Json
+  thresholdValues Json
+  evaluatedAt     DateTime
+
+  snapshot   UniverseSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  instrument MarketInstrument? @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+
+  @@unique([snapshotId, symbol])
+  @@index([symbol, included])
+  @@index([instrumentId])
+  @@map("universe_memberships")
+}
+
+model StrategyVersion {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  name          String
+  description   String?
+  schemaVersion String
+  config        Json     @default("{}")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  archivedAt    DateTime?
+
+  runs             StrategyRun[]
+  scannerDecisions ScannerDecision[]
+  setupSignals     SetupSignalRecord[]
+  scoreCards       ScoreCardRecord[]
+  qualityDecisions QualityDecisionRecord[]
+  killSwitches     EngineKillSwitch[]
+  journalEntries   EngineJournalEntry[]
+  backtestRuns     BacktestRun[]
+
+  @@index([active, key])
+  @@map("strategy_versions")
+}
+
+model StrategyRun {
+  id                 String            @id @default(cuid())
+  userId             String
+  accountId          String
+  sessionId          String
+  universeSnapshotId String?
+  strategyVersionId  String
+  profileVersionId   String
+  status             StrategyRunStatus @default(PENDING)
+  trigger            String
+  sourceBarTime      DateTime?
+  inputSnapshot      Json              @default("{}")
+  outputSummary      Json              @default("{}")
+  faultReason        String?
+  startedAt          DateTime          @default(now())
+  completedAt        DateTime?
+
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account          Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  session          MarketSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  universeSnapshot UniverseSnapshot?     @relation(fields: [universeSnapshotId], references: [id], onDelete: SetNull)
+  strategyVersion  StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+  profileVersion   TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  scannerDecisions ScannerDecision[]
+  setupSignals     SetupSignalRecord[]
+  scoreCards       ScoreCardRecord[]
+  qualityDecisions QualityDecisionRecord[]
+
+  @@index([userId, startedAt])
+  @@index([accountId, status, startedAt])
+  @@index([sessionId, strategyVersionId])
+  @@index([universeSnapshotId])
+  @@map("strategy_runs")
+}
+
+model ScannerDecision {
+  id                 String      @id @default(cuid())
+  strategyRunId      String?
+  universeSnapshotId String?
+  profileVersionId   String
+  strategyVersionId  String
+  scanner            ScannerName
+  symbol             String
+  barTime            DateTime
+  passed             Boolean
+  ruleResults        Json
+  measuredValues     Json        @default("{}")
+  reasonCodes        Json        @default("[]")
+  createdAt          DateTime    @default(now())
+
+  strategyRun      StrategyRun?          @relation(fields: [strategyRunId], references: [id], onDelete: SetNull)
+  universeSnapshot UniverseSnapshot?     @relation(fields: [universeSnapshotId], references: [id], onDelete: SetNull)
+  profileVersion   TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  strategyVersion  StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([profileVersionId, strategyVersionId, scanner, symbol, barTime])
+  @@index([symbol, barTime])
+  @@index([universeSnapshotId, scanner, passed])
+  @@index([strategyRunId])
+  @@map("scanner_decisions")
+}
+
+model SetupSignalRecord {
+  id                 String           @id @default(cuid())
+  strategyRunId      String?
+  universeSnapshotId String?
+  profileVersionId   String
+  strategyVersionId  String
+  setup              SetupType
+  direction          TradeDirection
+  symbol             String
+  barTime            DateTime
+  state              SetupSignalState
+  triggerPrice       Decimal          @db.Decimal(18, 4)
+  invalidationPrice  Decimal          @db.Decimal(18, 4)
+  targetPrice        Decimal          @db.Decimal(18, 4)
+  expiresAt          DateTime
+  evidence           Json
+  reasonCodes        Json             @default("[]")
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  strategyRun      StrategyRun?          @relation(fields: [strategyRunId], references: [id], onDelete: SetNull)
+  universeSnapshot UniverseSnapshot?     @relation(fields: [universeSnapshotId], references: [id], onDelete: SetNull)
+  profileVersion   TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  strategyVersion  StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+  scoreCards       ScoreCardRecord[]
+  qualityDecisions QualityDecisionRecord[]
+  tradePlans       TradePlanRecord[]
+
+  @@unique([profileVersionId, strategyVersionId, setup, symbol, barTime])
+  @@index([symbol, state, expiresAt])
+  @@index([universeSnapshotId, state])
+  @@index([strategyRunId])
+  @@map("setup_signal_records")
+}
+
+model ScoreCardRecord {
+  id                 String   @id @default(cuid())
+  strategyRunId      String?
+  universeSnapshotId String?
+  signalId           String?
+  profileVersionId   String
+  strategyVersionId  String
+  symbol             String
+  barTime            DateTime
+  total              Int
+  factors            Json
+  createdAt          DateTime @default(now())
+
+  strategyRun      StrategyRun?          @relation(fields: [strategyRunId], references: [id], onDelete: SetNull)
+  universeSnapshot UniverseSnapshot?     @relation(fields: [universeSnapshotId], references: [id], onDelete: SetNull)
+  signal           SetupSignalRecord?    @relation(fields: [signalId], references: [id], onDelete: SetNull)
+  profileVersion   TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  strategyVersion  StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+  qualityDecisions QualityDecisionRecord[]
+
+  @@unique([profileVersionId, strategyVersionId, symbol, barTime])
+  @@index([signalId])
+  @@index([total])
+  @@index([strategyRunId])
+  @@map("score_card_records")
+}
+
+model QualityDecisionRecord {
+  id                 String                 @id @default(cuid())
+  strategyRunId      String?
+  universeSnapshotId String?
+  signalId           String?
+  scoreCardId        String?
+  profileVersionId   String
+  strategyVersionId  String
+  outcome            QualityDecisionOutcome
+  symbol             String
+  barTime            DateTime
+  decidedAt          DateTime
+  reasonCodes        Json                   @default("[]")
+  inputSnapshot      Json                   @default("{}")
+  createdAt          DateTime               @default(now())
+
+  strategyRun      StrategyRun?          @relation(fields: [strategyRunId], references: [id], onDelete: SetNull)
+  universeSnapshot UniverseSnapshot?     @relation(fields: [universeSnapshotId], references: [id], onDelete: SetNull)
+  signal           SetupSignalRecord?    @relation(fields: [signalId], references: [id], onDelete: SetNull)
+  scoreCard        ScoreCardRecord?      @relation(fields: [scoreCardId], references: [id], onDelete: SetNull)
+  profileVersion   TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  strategyVersion  StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+  riskDecisions    RiskDecisionRecord[]
+  tradePlans       TradePlanRecord[]
+
+  @@unique([profileVersionId, strategyVersionId, symbol, barTime])
+  @@index([outcome, decidedAt])
+  @@index([signalId])
+  @@index([scoreCardId])
+  @@index([strategyRunId])
+  @@map("quality_decision_records")
+}
+
+model RiskPolicyVersion {
+  id               String   @id @default(cuid())
+  key              String   @unique
+  profileVersionId String?
+  schemaVersion    String
+  config           Json
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  archivedAt       DateTime?
+
+  profileVersion TradingProfileVersion? @relation(fields: [profileVersionId], references: [id], onDelete: SetNull)
+  riskDecisions  RiskDecisionRecord[]
+  tradePlans     TradePlanRecord[]
+
+  @@index([active, key])
+  @@index([profileVersionId])
+  @@map("risk_policy_versions")
+}
+
+model RiskDecisionRecord {
+  id                String              @id @default(cuid())
+  accountId         String
+  qualityDecisionId String?
+  profileVersionId  String
+  policyVersionId   String
+  outcome           RiskDecisionOutcome
+  symbol            String
+  approvedQty       Decimal?            @db.Decimal(18, 8)
+  riskAmount        Decimal?            @db.Decimal(18, 4)
+  buyingPowerRequired Decimal?          @db.Decimal(18, 4)
+  reasonCodes       Json                @default("[]")
+  inputSnapshot     Json                @default("{}")
+  decidedAt         DateTime
+  expiresAt         DateTime?
+  createdAt         DateTime            @default(now())
+
+  account         Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  qualityDecision QualityDecisionRecord? @relation(fields: [qualityDecisionId], references: [id], onDelete: SetNull)
+  profileVersion  TradingProfileVersion  @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  policyVersion   RiskPolicyVersion      @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+  reservation     RiskReservation?
+  tradePlan       TradePlanRecord?
+
+  @@unique([qualityDecisionId, policyVersionId])
+  @@index([accountId, outcome, decidedAt])
+  @@index([symbol, decidedAt])
+  @@index([profileVersionId])
+  @@map("risk_decision_records")
+}
+
+model RiskReservation {
+  id                String                @id @default(cuid())
+  accountId         String
+  riskDecisionId    String                @unique
+  sessionId         String?
+  idempotencyKey    String                @unique
+  symbol            String
+  status            RiskReservationStatus @default(ACTIVE)
+  quantity          Decimal               @db.Decimal(18, 8)
+  riskAmount        Decimal               @db.Decimal(18, 4)
+  cashAmount        Decimal               @db.Decimal(18, 4)
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  releasedAt        DateTime?
+  releaseReason     String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  account      Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  riskDecision RiskDecisionRecord @relation(fields: [riskDecisionId], references: [id], onDelete: Cascade)
+  session      MarketSession?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, status, expiresAt])
+  @@index([sessionId])
+  @@index([symbol, status])
+  @@map("risk_reservations")
+}
+
+model DailyRiskState {
+  id                String   @id @default(cuid())
+  accountId         String
+  sessionId         String
+  realizedPnl       Decimal  @default(0) @db.Decimal(18, 4)
+  openRiskAmount    Decimal  @default(0) @db.Decimal(18, 4)
+  grossExposureAmount Decimal @default(0) @db.Decimal(18, 4)
+  consecutiveLosses Int      @default(0)
+  entriesApproved   Int      @default(0)
+  entriesRejected   Int      @default(0)
+  locked            Boolean  @default(false)
+  lockReason        String?
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+
+  account Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  session MarketSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, sessionId])
+  @@index([locked, updatedAt])
+  @@map("daily_risk_states")
+}
+
+model EngineKillSwitch {
+  id                String          @id @default(cuid())
+  scope             KillSwitchScope
+  accountId         String?
+  strategyVersionId String?
+  active            Boolean         @default(true)
+  reasonCode        String
+  reason            String
+  metadata          Json            @default("{}")
+  activatedBy       String?
+  activatedAt       DateTime        @default(now())
+  clearedBy         String?
+  clearedAt         DateTime?
+
+  account         Account?         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  strategyVersion StrategyVersion? @relation(fields: [strategyVersionId], references: [id], onDelete: Cascade)
+
+  @@index([scope, active, activatedAt])
+  @@index([accountId, active])
+  @@index([strategyVersionId, active])
+  @@map("engine_kill_switches")
+}
+
+model TradePlanRecord {
+  id                String          @id @default(cuid())
+  accountId         String
+  signalId          String
+  qualityDecisionId String
+  riskDecisionId    String          @unique
+  profileVersionId  String
+  policyVersionId   String
+  symbol            String
+  direction         TradeDirection
+  entryOrder        Json
+  protectiveStop    Json
+  targetOrder       Json
+  timeExitAt        DateTime
+  status            TradePlanStatus @default(PLANNED)
+  idempotencyKey    String          @unique
+  createdAt         DateTime        @default(now())
+  expiresAt         DateTime?
+  completedAt       DateTime?
+
+  account         Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  signal          SetupSignalRecord     @relation(fields: [signalId], references: [id], onDelete: Restrict)
+  qualityDecision QualityDecisionRecord @relation(fields: [qualityDecisionId], references: [id], onDelete: Restrict)
+  riskDecision    RiskDecisionRecord    @relation(fields: [riskDecisionId], references: [id], onDelete: Restrict)
+  profileVersion  TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  policyVersion   RiskPolicyVersion     @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+  executionIntents ExecutionIntentRecord[]
+  tradeEpisode     TradeEpisode?
+  orderLegs        TradeOrderLeg[]
+
+  @@index([accountId, status, createdAt])
+  @@index([symbol, status])
+  @@index([qualityDecisionId])
+  @@index([signalId])
+  @@map("trade_plan_records")
+}
+
+model ExecutionIntentRecord {
+  id             String                @id @default(cuid())
+  accountId      String
+  planId         String
+  orderId        String?
+  orderLegRole   OrderLegRole
+  orderPayload   Json
+  status         ExecutionIntentStatus @default(PENDING)
+  idempotencyKey String                @unique
+  createdAt      DateTime              @default(now())
+  expiresAt      DateTime
+  submittedAt    DateTime?
+  terminalAt     DateTime?
+  lastError      String?
+
+  account Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  plan    TradePlanRecord @relation(fields: [planId], references: [id], onDelete: Cascade)
+  order   Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([planId, orderLegRole])
+  @@index([accountId, status, expiresAt])
+  @@index([orderId])
+  @@map("execution_intent_records")
+}
+
+model TradeEpisode {
+  id               String             @id @default(cuid())
+  accountId        String
+  planId           String             @unique
+  symbol           String
+  status           TradeEpisodeStatus @default(OPEN)
+  plannedRiskAmount Decimal?          @db.Decimal(18, 4)
+  realizedPnl      Decimal            @default(0) @db.Decimal(18, 4)
+  mae              Decimal?           @db.Decimal(18, 4)
+  mfe              Decimal?           @db.Decimal(18, 4)
+  openedAt         DateTime?
+  closedAt         DateTime?
+  exitReason       String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  account Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  plan    TradePlanRecord @relation(fields: [planId], references: [id], onDelete: Cascade)
+  orderLegs TradeOrderLeg[]
+  fillAttributions FillAttribution[]
+  journalEntries   EngineJournalEntry[]
+
+  @@index([accountId, status, createdAt])
+  @@index([symbol, status])
+  @@map("trade_episodes")
+}
+
+model TradeOrderLeg {
+  id          String       @id @default(cuid())
+  tradeId     String
+  planId      String
+  orderId     String?
+  role        OrderLegRole
+  intendedQty Decimal      @db.Decimal(18, 8)
+  createdAt   DateTime     @default(now())
+
+  trade TradeEpisode   @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  plan  TradePlanRecord @relation(fields: [planId], references: [id], onDelete: Cascade)
+  order Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  fillAttributions FillAttribution[]
+
+  @@unique([tradeId, role])
+  @@unique([orderId])
+  @@index([planId, role])
+  @@map("trade_order_legs")
+}
+
+model FillAttribution {
+  id          String   @id @default(cuid())
+  tradeId     String
+  orderLegId  String
+  fillId      String   @unique
+  qty         Decimal  @db.Decimal(18, 8)
+  price       Decimal  @db.Decimal(18, 4)
+  commission  Decimal  @default(0) @db.Decimal(18, 4)
+  attributedAt DateTime @default(now())
+
+  trade    TradeEpisode @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  orderLeg TradeOrderLeg @relation(fields: [orderLegId], references: [id], onDelete: Cascade)
+  fill     Fill          @relation(fields: [fillId], references: [id], onDelete: Cascade)
+
+  @@index([tradeId, attributedAt])
+  @@index([orderLegId])
+  @@map("fill_attributions")
+}
+
+model EngineJournalEntry {
+  id                String                 @id @default(cuid())
+  userId            String
+  accountId         String
+  profileVersionId  String?
+  strategyVersionId String?
+  tradeId           String?
+  signalId          String?
+  qualityDecisionId String?
+  riskDecisionId    String?
+  planId            String?
+  idempotencyKey    String                 @unique
+  eventType         EngineJournalEventType
+  symbol            String?
+  reasonCodes       Json                   @default("[]")
+  payload           Json
+  occurredAt        DateTime
+  createdAt         DateTime               @default(now())
+
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account         Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profileVersion  TradingProfileVersion? @relation(fields: [profileVersionId], references: [id], onDelete: SetNull)
+  strategyVersion StrategyVersion?       @relation(fields: [strategyVersionId], references: [id], onDelete: SetNull)
+  trade           TradeEpisode?          @relation(fields: [tradeId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, occurredAt])
+  @@index([eventType, occurredAt])
+  @@index([tradeId, occurredAt])
+  @@index([symbol, occurredAt])
+  @@map("engine_journal_entries")
+}
+
+model BacktestRun {
+  id                String            @id @default(cuid())
+  userId            String
+  accountId         String?
+  profileVersionId  String
+  strategyVersionId String
+  status            BacktestRunStatus @default(PENDING)
+  datasetVersion    String
+  config            Json
+  randomSeed        String
+  metrics           Json              @default("{}")
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  faultReason       String?
+  createdAt         DateTime          @default(now())
+
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account         Account?              @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  profileVersion  TradingProfileVersion @relation(fields: [profileVersionId], references: [id], onDelete: Restrict)
+  strategyVersion StrategyVersion       @relation(fields: [strategyVersionId], references: [id], onDelete: Restrict)
+  metricRecords   EngineMetric[]
+
+  @@index([userId, startedAt])
+  @@index([status, startedAt])
+  @@index([profileVersionId, strategyVersionId])
+  @@map("backtest_runs")
+}
+
+model EngineMetric {
+  id          String            @id @default(cuid())
+  scope       EngineMetricScope
+  scopeId     String?
+  backtestId  String?
+  name        String
+  value       Decimal           @db.Decimal(24, 8)
+  unit        String?
+  tags        Json              @default("{}")
+  measuredAt  DateTime
+  createdAt   DateTime          @default(now())
+
+  backtest BacktestRun? @relation(fields: [backtestId], references: [id], onDelete: Cascade)
+
+  @@unique([scope, scopeId, name, measuredAt])
+  @@index([name, measuredAt])
+  @@index([backtestId])
+  @@map("engine_metrics")
+}
+
+model EngineJob {
+  id             String          @id @default(cuid())
+  type           String
+  queue          String          @default("default")
+  payload        Json
+  status         EngineJobStatus @default(PENDING)
+  idempotencyKey String          @unique
+  priority       Int             @default(0)
+  attempts       Int             @default(0)
+  maxAttempts    Int             @default(5)
+  runAt          DateTime        @default(now())
+  leasedBy       String?
+  leaseExpiresAt DateTime?
+  lastError      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  completedAt    DateTime?
+
+  @@index([queue, status, runAt, priority])
+  @@index([leaseExpiresAt])
+  @@map("engine_jobs")
+}
+
+model EngineOutboxEvent {
+  id             String             @id @default(cuid())
+  topic          String
+  payload        Json
+  status         EngineOutboxStatus @default(PENDING)
+  idempotencyKey String             @unique
+  attempts       Int                @default(0)
+  maxAttempts    Int                @default(5)
+  runAt          DateTime           @default(now())
+  lockedBy       String?
+  lockExpiresAt  DateTime?
+  lastError      String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  publishedAt    DateTime?
+
+  @@index([status, runAt])
+  @@index([lockExpiresAt])
+  @@map("engine_outbox_events")
+}
+
+model ProviderExecutionEvent {
+  id              String    @id @default(cuid())
+  provider        String
+  providerEventId String
+  orderId         String?
+  externalOrderId String?
+  eventType       String
+  payload         Json
+  receivedAt      DateTime  @default(now())
+  processedAt     DateTime?
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, providerEventId])
+  @@index([provider, externalOrderId])
+  @@index([orderId])
+  @@map("provider_execution_events")
 }
 
 model TradingEngineAnalysis {

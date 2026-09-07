@@ -69,6 +69,7 @@ describe("GET /api/v1/portfolio", () => {
     authMock.mockResolvedValue({ userId: "user-1" });
     prismaMock.account.findFirst.mockResolvedValue({
       id: "acct-1",
+      mode: "SANDBOX",
       cashBalance: 5000,
       initialBalance: 10000,
     });
@@ -108,6 +109,7 @@ describe("GET /api/v1/portfolio", () => {
     authMock.mockResolvedValue({ userId: "user-1" });
     prismaMock.account.findFirst.mockResolvedValue({
       id: "acct-1",
+      mode: "SANDBOX",
       cashBalance: 1000,
       initialBalance: 1000,
     });

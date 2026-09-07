@@ -35,7 +35,8 @@ import {
   type WatchlistSummary,
 } from "@/lib/market-data/types";
 import { type ChartRange } from "@/components/market/CandlestickChart";
-import { calculateRiskReward, type RiskRewardCalculation } from "@/lib/analysis/risk-reward";
+import { calculateAtrRiskReward, calculateRiskReward, type RiskRewardCalculation } from "@/lib/analysis/risk-reward";
+import { calculateTechnicalFeatures } from "@/lib/trading-engine/rules-analysis";
 import { type AnalyzeStockResponse, type AnalyzeStockSuccess } from "@/lib/analysis/types";
 
 const CandlestickChart = dynamic(
@@ -47,6 +48,25 @@ const CandlestickChart = dynamic(
 );
 
 const ANALYSIS_RANGES = ["1h", "1d", "5d", "1mo", "3mo", "ytd"] as const satisfies readonly ChartRange[];
+type AnalysisChartRange = (typeof ANALYSIS_RANGES)[number];
+const ANALYSIS_INTERVALS = [
+  { label: "1m", value: "1m" },
+  { label: "2m", value: "2m" },
+  { label: "5m", value: "5m" },
+  { label: "15m", value: "15m" },
+  { label: "30m", value: "30m" },
+  { label: "60m", value: "60m" },
+  { label: "90m", value: "90m" },
+  { label: "1h", value: "1h" },
+  { label: "1d", value: "1d" },
+  { label: "5d", value: "5d" },
+  { label: "1wk", value: "1wk" },
+  { label: "1mo", value: "1mo" },
+  { label: "3mo", value: "3mo" },
+] as const;
+
+type AnalysisChartInterval = (typeof ANALYSIS_INTERVALS)[number]["value"];
+
 const ANALYSIS_RANGE_TO_INTERVAL = {
   "1h": "1m",
   "1d": "5m",
@@ -54,8 +74,15 @@ const ANALYSIS_RANGE_TO_INTERVAL = {
   "1mo": "30m",
   "3mo": "1d",
   "ytd": "1d",
-} as const satisfies Record<(typeof ANALYSIS_RANGES)[number], string>;
-const ANALYSIS_INTERVALS = ["1m", "5m", "30m", "1h", "1d"] as const;
+} as const satisfies Record<AnalysisChartRange, AnalysisChartInterval>;
+const ANALYSIS_RANGE_TO_INTERVALS = {
+  "1h": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"],
+  "1d": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"],
+  "5d": ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d"],
+  "1mo": ["15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk"],
+  "3mo": ["1d", "5d", "1wk", "1mo"],
+  "ytd": ["1d", "5d", "1wk", "1mo", "3mo"],
+} as const satisfies Record<AnalysisChartRange, readonly AnalysisChartInterval[]>;
 const ORDERS_PANEL_DEFAULT_HEIGHT = 260;
 const ORDERS_PANEL_MIN_HEIGHT = 16;
 const ORDERS_PANEL_MAX_HEIGHT = 460;
@@ -156,7 +183,7 @@ function calculateDailyOhlc(bars: Bar[], quote?: Quote): DailyOhlc {
   };
 }
 
-function isAnalysisRange(range: ChartRange): range is (typeof ANALYSIS_RANGES)[number] {
+function isAnalysisRange(range: ChartRange): range is AnalysisChartRange {
   return ANALYSIS_RANGES.includes(range as (typeof ANALYSIS_RANGES)[number]);
 }
 
@@ -167,15 +194,24 @@ function clampOrdersPanelHeight(height: number) {
   );
 }
 
-function getDefaultAnalysisInterval(range: (typeof ANALYSIS_RANGES)[number]) {
+function getDefaultAnalysisInterval(range: AnalysisChartRange) {
   return ANALYSIS_RANGE_TO_INTERVAL[range];
 }
 
-function getMarketDataRange(range: (typeof ANALYSIS_RANGES)[number]) {
+function getCompatibleAnalysisInterval(
+  range: AnalysisChartRange,
+  selectedInterval: AnalysisChartInterval,
+) {
+  return (ANALYSIS_RANGE_TO_INTERVALS[range] as readonly AnalysisChartInterval[]).includes(selectedInterval)
+    ? selectedInterval
+    : getDefaultAnalysisInterval(range);
+}
+
+function getMarketDataRange(range: AnalysisChartRange) {
   return range === "1h" ? "1d" : range;
 }
 
-function getVisibleBarsForRange(bars: Bar[], range: (typeof ANALYSIS_RANGES)[number]) {
+function getVisibleBarsForRange(bars: Bar[], range: AnalysisChartRange) {
   if (range !== "1h" || bars.length === 0) return bars;
 
   const latestTime = Math.max(...bars.map((bar) => bar.time));
@@ -279,10 +315,12 @@ function SymbolHeader({
 function TradingControls({
   disabled,
   quotePrice,
+  atr14,
   onPlannerChange,
 }: {
   disabled: boolean;
   quotePrice?: number | null;
+  atr14?: number | null;
   onPlannerChange: (calculation: RiskRewardCalculation | null) => void;
 }) {
   const [entryPlannerOpen, setEntryPlannerOpen] = React.useState(false);
@@ -313,6 +351,7 @@ function TradingControls({
           </DialogHeader>
           <EntryPlanner
             quotePrice={quotePrice}
+            atr14={atr14}
             canAnalyze={!disabled}
             showHeader={false}
             showAnalyzeButton={false}
@@ -341,12 +380,12 @@ function ChartPanel({
   symbol: string;
   bars: Bar[];
   quote?: Quote;
-  range: ChartRange;
-  interval: string;
+  range: AnalysisChartRange;
+  interval: AnalysisChartInterval;
   isLoading: boolean;
   error?: Error;
   onRangeChange: (range: ChartRange) => void;
-  onIntervalChange: (interval: string) => void;
+  onIntervalChange: (interval: AnalysisChartInterval) => void;
   onHoverBarChange: (bar: Bar | null) => void;
 }) {
   if (isLoading && bars.length === 0) {
@@ -391,10 +430,10 @@ function ChartPanel({
         selectedRange={range}
         availableRanges={ANALYSIS_RANGES}
         selectedInterval={interval}
-        availableIntervals={ANALYSIS_INTERVALS}
+        availableIntervals={ANALYSIS_RANGE_TO_INTERVALS[range]}
         showIntervalControls
         onRangeChange={onRangeChange}
-        onIntervalChange={onIntervalChange}
+        onIntervalChange={(nextInterval) => onIntervalChange(nextInterval as AnalysisChartInterval)}
         onHoverBarChange={onHoverBarChange}
         className="min-h-0 w-full flex-1"
       />
@@ -731,8 +770,8 @@ function AnalysisLoadingDialog({ open, symbol }: { open: boolean; symbol: string
 export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const router = useRouter();
   const [selectedSymbol, setSelectedSymbol] = React.useState(initialSymbol);
-  const [range, setRange] = React.useState<(typeof ANALYSIS_RANGES)[number]>("1mo");
-  const [interval, setInterval] = React.useState<string>(() => getDefaultAnalysisInterval("1mo"));
+  const [range, setRange] = React.useState<AnalysisChartRange>("1mo");
+  const [interval, setInterval] = React.useState<AnalysisChartInterval>(() => getDefaultAnalysisInterval("1mo"));
   const [analysisResult, setAnalysisResult] = React.useState<AnalyzeStockResponse | null>(null);
   const [analysisError, setAnalysisError] = React.useState<AnalysisErrorState | null>(null);
   const [plannerCalculation, setPlannerCalculation] = React.useState<RiskRewardCalculation | null>(null);
@@ -833,17 +872,25 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     () => calculateDailyOhlc(dailyBars, quote),
     [dailyBars, quote],
   );
+  const decisionAtr14 = React.useMemo(() => {
+    if (!quote || dailyBars.length === 0) return null;
+    return calculateTechnicalFeatures(dailyBars, quote)?.atr14 ?? null;
+  }, [dailyBars, quote]);
   const headerOhlc = hoveredBar ?? dailyOhlc;
   const defaultPlannerCalculation = React.useMemo(() => {
     if (!quote?.price || !Number.isFinite(quote.price)) return null;
 
-    return calculateRiskReward({
+    return calculateAtrRiskReward({
+      direction: "long",
+      entryPrice: quote.price,
+      atr14: decisionAtr14,
+    }) ?? calculateRiskReward({
       direction: "long",
       entryPrice: quote.price,
       targetProfitPercent: 10,
       maxLossPercent: 5,
     });
-  }, [quote?.price]);
+  }, [decisionAtr14, quote?.price]);
   const activePlannerCalculation = plannerCalculation ?? defaultPlannerCalculation;
 
   const { data: newsData, isLoading: newsLoading, error: newsError } = useSWR<{
@@ -1017,6 +1064,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
           <TradingControls
             disabled={!selectedSymbol}
             quotePrice={quote?.price}
+            atr14={decisionAtr14}
             onPlannerChange={setPlannerCalculation}
           />
 
@@ -1038,13 +1086,13 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
                   onRangeChange={(nextRange) => {
                     if (!isAnalysisRange(nextRange)) return;
                     setRange(nextRange);
-                    setInterval(getDefaultAnalysisInterval(nextRange));
+                    setInterval((currentInterval) => getCompatibleAnalysisInterval(nextRange, currentInterval));
                     setAnalysisResult(null);
                     setAnalysisError(null);
                     setHoveredBar(null);
                   }}
                   onIntervalChange={(nextInterval) => {
-                    setInterval(nextInterval);
+                    setInterval(getCompatibleAnalysisInterval(range, nextInterval as AnalysisChartInterval));
                     setAnalysisResult(null);
                     setAnalysisError(null);
                     setHoveredBar(null);

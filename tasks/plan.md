@@ -75,12 +75,12 @@ Deferred until separately specified and tested: shorts, TSXV, US venues, options
 
 ### 3.2 Point-in-time universe rules
 
-Build the universe once before the session and revalidate liquidity/tradability immediately before an entry. A symbol is eligible only when every rule passes:
+Build the universe once before the session using the active trading profile and revalidate liquidity/tradability immediately before an entry. A symbol is eligible only when every rule passes:
 
 | Rule | Proposed default | Measurement |
 |---|---:|---|
 | Adjusted price | CAD 3.00–30.00 | Previous regular-session adjusted close; current price must also remain in range at decision time |
-| Average daily volume | ≥ 500,000 shares | Mean of the prior 20 completed sessions |
+| Average daily volume | ≥ 500,000 shares | Mean of the prior 20 completed sessions; user-configurable inside platform guardrails |
 | Median dollar volume | ≥ CAD 5,000,000/day | Median of `close × volume` over prior 20 completed sessions; configurable from CAD 3M–10M |
 | Intraday relative spread | ≤ 50 bps median and ≤ 75 bps current | `(ask - bid) / midpoint × 10,000`; median over the latest five valid quotes |
 | History | ≥ 60 completed sessions | Required for warm-up and level quality |
@@ -89,7 +89,7 @@ Build the universe once before the session and revalidate liquidity/tradability 
 | Security type | Common share | Point-in-time reference data, not symbol-name heuristics |
 | Corporate action | No unresolved symbol change/split adjustment | Provider reference/corporate-action feed |
 
-Liquidity rules are strict gates, not score bonuses. The engine must record a reason code for every exclusion.
+Liquidity rules are strict gates, not score bonuses. The engine must record a reason code for every exclusion and the profile version that supplied the threshold.
 
 ### 3.3 Market-data requirements
 
@@ -104,6 +104,21 @@ The current Yahoo adapter may remain for manual display, but it is not the execu
 - Usage rights for storage, derived indicators, and automated decisions.
 
 Do not assume the repository’s documented Polygon key covers TSX. Provider suitability is a blocking spike with official-document evidence.
+
+### 3.4 User trading profiles
+
+Add a per-user, per-account **Trading Profile** so users can configure trading variables without code changes. The profile owns user-tunable defaults for:
+
+- mandate/universe thresholds: price range, ADV20, median dollar volume, spread ceilings, minimum history, allowed venues/security types within platform guardrails;
+- scanner thresholds: RVOL, daily change, VWAP/EMA requirements, breakout proximity, headroom, ATR bands, compression bands;
+- setup behavior: trigger windows, expiry, cooldowns, retest tolerance, close-location requirements;
+- quality gate thresholds: passing score, minimum reward-to-risk, chase limits, spread limits;
+- risk policy defaults: risk per trade, portfolio exposure caps, max positions, drawdown/loss stops, participation caps;
+- execution preferences: entry order type, limit offset/slippage assumptions, time-in-force, flatten time, paper-fill realism settings.
+
+Profiles are not free-form unsafe overrides. Each setting has platform hard bounds, a documented default, validation, and a reason-code name. Changes create a new profile version. Every universe snapshot, scanner result, quality decision, risk decision, trade plan, and backtest records the exact profile version used.
+
+MVP default: create one conservative `DEFAULT_TSX_INTRADAY` profile per user/account at onboarding. Advanced profile editing can ship behind an explicit “advanced” UI, but the engine should be designed around profile-sourced thresholds from the start so values like liquidity gates are never hard-coded in scanner code.
 
 ## 4. Architecture Decisions
 
@@ -160,6 +175,7 @@ No setup may read an incomplete future bar. Persist the provider timestamp, rece
 Every `Signal`, `ScoreCard`, `QualityDecision`, `RiskDecision`, and `TradePlan` is append-only. Corrections create a new version; they do not rewrite why a historical trade happened. Every decision stores:
 
 - strategy and strategy-version ID,
+- trading-profile version ID,
 - risk-policy version ID,
 - universe snapshot ID,
 - source bar timestamp and data version,
@@ -168,7 +184,19 @@ Every `Signal`, `ScoreCard`, `QualityDecision`, `RiskDecision`, and `TradePlan` 
 - engine build/version,
 - correlation and causation IDs.
 
-### 4.5 Fail closed
+### 4.5 Profile-sourced configuration with platform guardrails
+
+The engine resolves one active trading profile version before any session job starts. Pure core functions receive a validated `TradingProfileSnapshot`; they do not import constants from infrastructure modules or read user settings directly. Profile resolution happens in the side-effecting shell and fails closed when:
+
+- no active profile exists for the account,
+- the profile schema version is unsupported,
+- a value is outside platform hard bounds,
+- a required threshold is missing or unparseable,
+- the profile was changed after a decision began and no immutable version was captured.
+
+Platform guardrails are stricter than user preferences. For example, a user may raise liquidity or lower risk, but cannot enable disallowed venues, bypass data-quality gates, exceed risk hard ceilings, or enable live autonomous trading without a separate promotion/interlock.
+
+### 4.6 Fail closed
 
 Missing, stale, contradictory, or unparseable data prevents new entries. Existing protective exits continue to be managed. A provider or worker failure must never silently turn a rejected or unknown decision into an approved one.
 
@@ -177,6 +205,26 @@ Missing, stale, contradictory, or unparseable data prevents new entries. Existin
 Define Zod schemas and TypeScript types before implementations. Names are illustrative but the separation is mandatory.
 
 ```ts
+type TradingProfileSnapshot = {
+  profileVersionId: string;
+  accountId: string;
+  schemaVersion: string;
+  mandate: {
+    minPriceCad: number;
+    maxPriceCad: number;
+    minAdv20Shares: number;
+    minMedianDollarVolumeCad: number;
+    maxCurrentSpreadBps: number;
+    maxMedianSpreadBps: number;
+  };
+  scanners: {
+    momentum: { minTodRvol: number; minDailyChangePct: number };
+    breakoutCandidate: { maxResistanceDistancePct: number; minHeadroomPct: number; minVolumeSlope: number };
+  };
+  quality: { minScore: number; minRewardRisk: number; maxEntryChaseAtr: number };
+  risk: { riskPerTradePct: number; maxOpenRiskPct: number; maxPositions: number };
+};
+
 type MarketSnapshot = {
   symbol: string;
   venue: "XTSE";
@@ -191,6 +239,7 @@ type MarketSnapshot = {
 };
 
 type ScannerHit = {
+  profileVersionId: string;
   scanner: "MOMENTUM" | "BREAKOUT_CANDIDATE";
   symbol: string;
   barTime: string;
@@ -199,6 +248,7 @@ type ScannerHit = {
 };
 
 type SetupSignal = {
+  profileVersionId: string;
   strategyVersionId: string;
   setup: "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK";
   direction: "LONG";
@@ -215,8 +265,8 @@ type ScoreCard = {
 };
 
 type QualityDecision =
-  | { outcome: "PASS"; scoreCardId: string }
-  | { outcome: "REJECT"; reasonCodes: string[] };
+  | { outcome: "PASS"; profileVersionId: string; scoreCardId: string }
+  | { outcome: "REJECT"; profileVersionId: string; reasonCodes: string[] };
 
 type RiskDecision =
   | {
@@ -224,10 +274,11 @@ type RiskDecision =
       approvedQty: number;
       riskAmount: number;
       reservationId: string;
+      profileVersionId: string;
       policyVersionId: string;
       expiresAt: string;
     }
-  | { outcome: "REJECT"; reasonCodes: string[]; policyVersionId: string };
+  | { outcome: "REJECT"; reasonCodes: string[]; profileVersionId: string; policyVersionId: string };
 
 type TradePlan = {
   signalId: string;
@@ -242,12 +293,13 @@ type TradePlan = {
 
 Required invariants:
 
-1. `SetupSignal` contains no account balance, buying power, or approved quantity.
-2. `RiskDecision` cannot alter strategy attractiveness or fabricate an entry/stop/target.
-3. `TradePlan` references exactly one passing quality decision and one unexpired risk approval.
-4. Execution accepts a `TradePlan`, never a raw strategy signal.
-5. Every rejection is persisted with machine-readable reason codes.
-6. A symbol/setup/version/session can produce at most one active signal unless an explicit cooldown permits another.
+1. Profile values are validated once into `TradingProfileSnapshot` and passed explicitly into pure engine functions.
+2. `SetupSignal` contains no account balance, buying power, or approved quantity.
+3. `RiskDecision` cannot alter strategy attractiveness or fabricate an entry/stop/target.
+4. `TradePlan` references exactly one passing quality decision and one unexpired risk approval.
+5. Execution accepts a `TradePlan`, never a raw strategy signal.
+6. Every rejection is persisted with machine-readable reason codes.
+7. A symbol/setup/version/session can produce at most one active signal unless an explicit cooldown permits another.
 
 ## 6. Market, Universe, and Scanner Design
 
@@ -271,11 +323,12 @@ Proposed freshness limits:
 
 At 08:45 America/Toronto:
 
-1. Load the point-in-time XTSE common-share instrument list.
-2. Compute 20-session average shares and median dollar volume.
-3. Apply price, history, completeness, security-type, corporate-action, and active-state gates.
-4. Persist `UniverseSnapshot` plus one `UniverseMembership` per evaluated symbol, including exclusion reasons.
-5. At decision time, recheck current price, quote freshness, spread, and halted state.
+1. Resolve and validate the active trading profile version for the account/session.
+2. Load the point-in-time XTSE common-share instrument list.
+3. Compute 20-session average shares and median dollar volume.
+4. Apply profile-sourced price/liquidity thresholds plus history, completeness, security-type, corporate-action, and active-state gates.
+5. Persist `UniverseSnapshot` plus one `UniverseMembership` per evaluated symbol, including exclusion reasons, measured values, and profile version.
+6. At decision time, recheck current price, quote freshness, spread, and halted state.
 
 Never reconstruct an old universe from today’s symbols; that introduces survivorship bias.
 
@@ -284,10 +337,12 @@ Never reconstruct an old universe from today’s symbols; that introduces surviv
 Evaluate each symbol after every finalized regular-session
 5-minute bar.
 
-A symbol passes only when all conditions below are true:
+A symbol passes only when all profile-sourced conditions below are true:
 
 1. Participation
-   TOD_RVOL >= 1.50
+   TOD_RVOL >= profile.scanners.momentum.minTodRvol
+
+   Default: 1.50
 
    TOD_RVOL =
        cumulative regular-session volume through bucket t
@@ -304,7 +359,9 @@ A symbol passes only when all conditions below are true:
    EMA20[t] > EMA20[t-1]
 
 4. Daily strength
-   close[t] / prior_regular_session_close - 1 > 1.0%
+   close[t] / prior_regular_session_close - 1 > profile.scanners.momentum.minDailyChangePct
+
+   Default: 1.0%
 
 5. Volume acceleration
    volume[t] > volume[t-1]
@@ -320,7 +377,7 @@ A symbol passes only when all conditions below are true:
 Evaluate each symbol after every finalized regular-session
 5-minute bar.
 
-A symbol passes only when all conditions below are true:
+A symbol passes only when all profile-sourced conditions below are true:
 
 1. Resistance proximity
    Let R1 be the nearest qualified resistance above price.
@@ -795,10 +852,11 @@ Add models incrementally rather than in one large migration. Candidate entities:
 - `Instrument`: point-in-time symbol/reference metadata and venue/security type.
 - `DailyBar`, `IntradayBar`: provider timestamps, finalization, adjustment/data version, unique symbol/timeframe/time/version.
 - `MarketSession`: exchange date, open/close, holiday/early close.
-- `UniverseSnapshot`, `UniverseMembership`: included/excluded plus reason codes and metrics.
+- `UniverseSnapshot`, `UniverseMembership`: included/excluded plus reason codes, metrics, and `tradingProfileVersionId`.
 
-### Strategy pipeline
+### User configuration and strategy pipeline
 
+- `TradingProfile`, `TradingProfileVersion`: account-scoped user configuration with validated JSON, platform-bound columns for critical limits, active/draft/archived status, audit fields, and immutable version snapshots.
 - `Strategy`, `StrategyVersion`: immutable parameter JSON validated by a versioned schema.
 - `EngineRun`: one stage invocation with status, source bar, counts, duration, and errors.
 - `ScannerResult`: scanner evidence per symbol/bar.
@@ -808,7 +866,7 @@ Add models incrementally rather than in one large migration. Candidate entities:
 
 ### Risk, execution, and lifecycle
 
-- `RiskPolicy`, `RiskPolicyVersion`.
+- `RiskPolicy`, `RiskPolicyVersion`: platform hard ceilings and derived/default policy values, linked to the trading profile version used for the decision.
 - `RiskDecision`, `RiskReservation`.
 - `TradePlan`, `ExecutionIntent`.
 - `Trade`: one episode with strategy attribution and lifecycle.
@@ -839,6 +897,10 @@ GET  /api/v1/engine/trades
 GET  /api/v1/engine/trades/:id
 GET  /api/v1/engine/journal
 GET  /api/v1/engine/risk
+GET  /api/v1/engine/profile
+PUT  /api/v1/engine/profile
+POST /api/v1/engine/profile/versions
+POST /api/v1/engine/profile/activate
 GET  /api/v1/engine/strategies
 POST /api/v1/engine/strategies/:id/versions
 POST /api/v1/engine/strategies/:id/promotions
@@ -859,6 +921,7 @@ Add an `/engine` workspace with:
 - Today’s funnel: universe → scanner hits → signals → quality passes → risk approvals → entries → exits.
 - Candidate table with scanner evidence and setup state.
 - Decision inspector showing exactly why a signal passed or failed.
+- Profile settings page for editable thresholds, guardrail validation, draft/activate flow, and profile-version history.
 - Risk dashboard with used/reserved/open risk and active limits.
 - Active trade cards with entry, stop, target, R, and exit protection status.
 - Journal and strategy-version performance.
@@ -1059,7 +1122,8 @@ Minimum proposed gate before considering live canary:
 
 **Acceptance criteria:**
 - [ ] Strategy/risk/planner boundaries enforce §5 invariants at compile and runtime boundaries.
-- [ ] Unknown enum/config versions fail closed.
+- [ ] Trading profile schema validates every configurable threshold and rejects values outside platform guardrails.
+- [ ] Unknown enum/config/profile versions fail closed.
 - [ ] Contract fixture tests cover every variant.
 
 **Verification:** validation tests and type-check.
@@ -1075,7 +1139,7 @@ Minimum proposed gate before considering live canary:
 **Acceptance criteria:**
 - [ ] Unique constraints enforce signal, event, reservation, and submission idempotency.
 - [ ] Worker query indexes exist.
-- [ ] Historical decisions reference immutable strategy/data/policy versions.
+- [ ] Historical decisions reference immutable strategy/data/profile/policy versions.
 
 **Verification:** Prisma validation/generation, migration on clean and populated test databases, schema integration tests.
 
@@ -1115,10 +1179,10 @@ Minimum proposed gate before considering live canary:
 
 #### Task 10: Build point-in-time universe snapshots
 
-**Description:** Compute and persist the exact §3.2 eligibility rules and decision-time revalidation.
+**Description:** Compute and persist the exact §3.2 eligibility rules and decision-time revalidation using the active trading profile version.
 
 **Acceptance criteria:**
-- [ ] Every symbol is included or excluded with measured values and reason codes.
+- [ ] Every symbol is included or excluded with measured values, reason codes, and profile threshold values.
 - [ ] Historical snapshot is reproducible from versioned input data.
 - [ ] TSXV, ETFs, stale/halted, illiquid, and insufficient-history fixtures are excluded.
 
@@ -1156,8 +1220,8 @@ Minimum proposed gate before considering live canary:
 **Description:** Evaluate, persist, expose, and observe Scanner A on each finalized bar without creating orders.
 
 **Acceptance criteria:**
-- [ ] Exact threshold boundary tests pass.
-- [ ] One result exists per universe symbol/bar/scanner version.
+- [ ] Exact profile-threshold boundary tests pass.
+- [ ] One result exists per universe symbol/bar/scanner/profile version.
 - [ ] UI/API can show passed and failed predicates.
 
 **Verification:** replay fixture and route tests.
@@ -1172,7 +1236,7 @@ Minimum proposed gate before considering live canary:
 
 **Acceptance criteria:**
 - [ ] Pivot confirmation delay and level clustering have golden tests.
-- [ ] Higher-low, ATR, volume, proximity, and resistance-headroom predicates are explicit.
+- [ ] Higher-low, ATR, volume, proximity, and resistance-headroom predicates are explicit and profile-sourced where configurable.
 - [ ] Scanner A/B share one normalized feature snapshot per symbol/bar.
 
 **Verification:** unit/replay/route tests.
@@ -1203,7 +1267,7 @@ Minimum proposed gate before considering live canary:
 **Acceptance criteria:**
 - [ ] Scores total exactly 100 maximum with factor explanations.
 - [ ] Every §9.2 hard gate rejects regardless of score.
-- [ ] Strategy parameter/version changes do not mutate historical scores.
+- [ ] Profile and strategy parameter/version changes do not mutate historical scores.
 
 **Verification:** scoring boundary tests and golden replay.
 
@@ -1224,8 +1288,8 @@ Minimum proposed gate before considering live canary:
 **Description:** Add risk math, policy hard ceilings, daily/open/reserved risk calculations, and reason-coded decisions.
 
 **Acceptance criteria:**
-- [ ] Every control in §§10–11 has exact boundary tests.
-- [ ] Missing/stale risk inputs reject.
+- [ ] Every control in §§10–11 has exact boundary tests against profile defaults and platform hard ceilings.
+- [ ] Missing/stale risk inputs or invalid profile values reject.
 - [ ] Strategy score cannot bypass risk rejection.
 
 **Verification:** unit/property tests with decimal edge cases.
@@ -1335,11 +1399,12 @@ Minimum proposed gate before considering live canary:
 
 #### Task 23: Add engine APIs and dashboard
 
-**Description:** Expose paginated status/decision/trade/risk/journal views and safe pause/resume controls, then build the `/engine` dashboard.
+**Description:** Expose profile editing plus paginated status/decision/trade/risk/journal views and safe pause/resume controls, then build the `/engine` dashboard.
 
 **Acceptance criteria:**
 - [ ] Every list is account-scoped, paginated, validated, and contract-tested.
-- [ ] Decision inspector shows reason codes and measured values.
+- [ ] Profile endpoints support read, draft update, version creation, activation, guardrail validation, and audit history.
+- [ ] Decision inspector shows reason codes, measured values, and profile thresholds used.
 - [ ] Dangerous controls require confirmation and record actor/reason.
 
 **Verification:** route/component tests, type-check, and browser smoke test.

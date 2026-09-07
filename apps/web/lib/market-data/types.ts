@@ -70,6 +70,16 @@ export interface SearchResult {
   score: number;
 }
 
+export interface MostActiveSymbol {
+  symbol: string;
+  shortName: string;
+  exchange: string;
+  quoteType: string;
+  volume: number;
+  regularMarketPrice: number;
+  currency: string;
+}
+
 export interface MarketClock {
   isOpen: boolean;
   state: string;

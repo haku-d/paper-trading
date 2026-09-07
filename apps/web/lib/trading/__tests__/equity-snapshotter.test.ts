@@ -26,7 +26,7 @@ describe("equity-snapshotter", () => {
     position: { findMany: ReturnType<typeof vi.fn> };
     equitySnapshot: { create: ReturnType<typeof vi.fn> };
   };
-const mdsMock = marketDataService as unknown as {
+  const mdsMock = marketDataService as unknown as {
     getQuotes: ReturnType<typeof vi.fn>;
   };
 
@@ -44,7 +44,7 @@ const mdsMock = marketDataService as unknown as {
   });
 
   it("does nothing outside market hours", async () => {
-    vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("1/7/2024, 8:00:00 PM"); // Sunday
+    vi.setSystemTime(new Date("2024-01-07T20:00:00.000Z")); // Sunday 15:00 Toronto
 
     snapshotter.startEquitySnapshotter();
     await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
@@ -54,7 +54,7 @@ const mdsMock = marketDataService as unknown as {
   });
 
   it("records snapshot with cash only when account has no positions", async () => {
-    vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("1/8/2024, 10:00:00 AM"); // Monday market hours
+    vi.setSystemTime(new Date("2024-01-08T15:00:00.000Z")); // Monday 10:00 Toronto
     prismaMock.account.findMany.mockResolvedValue([
       { id: "acct-1", cashBalance: "1000" },
     ]);
@@ -80,7 +80,7 @@ const mdsMock = marketDataService as unknown as {
   });
 
   it("uses quotes and fallback prices to compute market value", async () => {
-    vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("1/8/2024, 11:00:00 AM");
+    vi.setSystemTime(new Date("2024-01-08T16:00:00.000Z")); // Monday 11:00 Toronto
     prismaMock.account.findMany.mockResolvedValue([
       { id: "acct-1", cashBalance: "500" },
     ]);
@@ -108,7 +108,7 @@ const mdsMock = marketDataService as unknown as {
 
   it("logs account-scoped errors and continues processing other accounts", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("1/8/2024, 1:00:00 PM");
+    vi.setSystemTime(new Date("2024-01-08T18:00:00.000Z")); // Monday 13:00 Toronto
     prismaMock.account.findMany.mockResolvedValue([
       { id: "acct-1", cashBalance: "100" },
       { id: "acct-2", cashBalance: "200" },
@@ -133,7 +133,7 @@ const mdsMock = marketDataService as unknown as {
   });
 
   it("starts once and stops further polling", async () => {
-    vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("1/8/2024, 2:00:00 PM");
+    vi.setSystemTime(new Date("2024-01-08T19:00:00.000Z")); // Monday 14:00 Toronto
     prismaMock.account.findMany.mockResolvedValue([]);
 
     snapshotter.startEquitySnapshotter();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { canAccessAccountMode } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 
@@ -13,6 +14,9 @@ export async function GET(req: NextRequest) {
 
   if (!account) {
     return NextResponse.json({ transactions: [] });
+  }
+  if (!canAccessAccountMode(requestAuth, account.mode, "read")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const searchParams = req.nextUrl.searchParams;

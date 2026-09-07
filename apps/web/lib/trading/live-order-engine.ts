@@ -71,12 +71,13 @@ export class LiveOrderEngine {
         where: { id: orderId },
         data: {
           externalOrderId: result.brokerage_order_id || null,
+          providerTradeId: result.provider_trade_id || null,
           status: "OPEN", // brokerage-confirmed; webhook will update to FILLED
-        },
+        } as never,
       });
     } catch (err) {
       console.error("[LiveOrderEngine] placeOrder error:", err);
-      await this._markRejected(orderId, (err as Error).message ?? "SnapTrade error");
+      await this._markSubmissionOutcomeUnknown(orderId, (err as Error).message ?? "SnapTrade error");
     }
   }
 
@@ -105,6 +106,16 @@ export class LiveOrderEngine {
     await prisma.order.update({
       where: { id: orderId },
       data: { status: "REJECTED", statusMessage: reason },
+    });
+  }
+
+  private async _markSubmissionOutcomeUnknown(orderId: string, reason: string) {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: "SUSPENDED",
+        statusMessage: `Live submission outcome unknown; reconcile before retry: ${reason}`,
+      },
     });
   }
 }

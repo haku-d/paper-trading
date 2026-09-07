@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { buildAccountAccessWhere, canAccessAccountMode } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { RouteIdSchema, ShortTextSchema } from "@/lib/validations/common";
@@ -42,12 +43,23 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid account id" }, { status: 400 });
   }
   const id = parsedId.data;
+  if (requestAuth.accountId && requestAuth.accountId !== id) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  const accountWhere = buildAccountAccessWhere(requestAuth, "write");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const account = await prisma.account.findFirst({
-    where: { id, userId: requestAuth.userId, active: true },
+    where: { ...accountWhere, id, active: true },
   });
   if (!account) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+  if (!canAccessAccountMode(requestAuth, account.mode, "write")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   let body: unknown;

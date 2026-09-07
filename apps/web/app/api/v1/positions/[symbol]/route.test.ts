@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/auth", () => ({
-  auth: vi.fn(),
+vi.mock("@/lib/auth/request-auth", () => ({
+  authenticateRequest: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/resolve-account", () => ({
+  resolveAccount: vi.fn(),
+}));
+
+vi.mock("@/lib/auth/account-access", () => ({
+  canAccessAccountMode: vi.fn(() => true),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -24,13 +32,17 @@ vi.mock("@/lib/trading/fill-engine", () => ({
   },
 }));
 
-import { auth } from "@/auth";
+import { canAccessAccountMode } from "@/lib/auth/account-access";
+import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { DELETE, GET } from "./route";
 
-const authMock = auth as ReturnType<typeof vi.fn>;
+const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
+const resolveAccountMock = resolveAccount as ReturnType<typeof vi.fn>;
+const canAccessAccountModeMock = canAccessAccountMode as ReturnType<typeof vi.fn>;
 const prismaMock = prisma as unknown as {
   account: { findFirst: ReturnType<typeof vi.fn> };
   position: { findUnique: ReturnType<typeof vi.fn> };
@@ -44,6 +56,9 @@ const ctx = (symbol: string) => ({ params: Promise.resolve({ symbol }) });
 describe("/api/v1/positions/[symbol]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    authMock.mockResolvedValue({ userId: "user-1", accountId: null, scopes: ["sandbox:read", "sandbox:write"], mode: "session" });
+    resolveAccountMock.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
+    canAccessAccountModeMock.mockReturnValue(true);
     fillEngineMock.executeFill.mockResolvedValue(undefined);
   });
 
@@ -55,25 +70,29 @@ describe("/api/v1/positions/[symbol]", () => {
     });
 
     it("returns 404 when account does not exist", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue(null);
+      resolveAccountMock.mockResolvedValue(null);
       const res = await GET(new Request("http://localhost"), ctx("aapl"));
       expect(res.status).toBe(404);
       await expect(res.json()).resolves.toEqual({ error: "Account not found" });
     });
 
     it("returns 404 when position does not exist", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
       prismaMock.position.findUnique.mockResolvedValue(null);
       const res = await GET(new Request("http://localhost"), ctx("aapl"));
       expect(res.status).toBe(404);
       await expect(res.json()).resolves.toEqual({ error: "Position not found" });
     });
 
+    it("returns 403 when auth scopes cannot read the resolved account mode", async () => {
+      canAccessAccountModeMock.mockReturnValue(false);
+
+      const res = await GET(new Request("http://localhost"), ctx("aapl"));
+
+      expect(res.status).toBe(403);
+      expect(prismaMock.position.findUnique).not.toHaveBeenCalled();
+    });
+
     it("returns position for normalized symbol", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
       prismaMock.position.findUnique.mockResolvedValue({ symbol: "AAPL", quantity: 1 });
       const res = await GET(new Request("http://localhost"), ctx("aapl"));
       expect(prismaMock.position.findUnique).toHaveBeenCalledWith({
@@ -91,16 +110,21 @@ describe("/api/v1/positions/[symbol]", () => {
     });
 
     it("returns 404 when position does not exist", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
       prismaMock.position.findUnique.mockResolvedValue(null);
       const res = await DELETE(new Request("http://localhost"), ctx("aapl"));
       expect(res.status).toBe(404);
     });
 
+    it("returns 403 when auth scopes cannot write the resolved sandbox account", async () => {
+      canAccessAccountModeMock.mockReturnValue(false);
+
+      const res = await DELETE(new Request("http://localhost"), ctx("aapl"));
+
+      expect(res.status).toBe(403);
+      expect(prismaMock.position.findUnique).not.toHaveBeenCalled();
+    });
+
     it("creates market sell order and executes fill", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
       prismaMock.position.findUnique.mockResolvedValue({ quantity: 2 });
       mdsMock.getQuote.mockResolvedValue({ price: 150.1234 });
       prismaMock.order.create.mockResolvedValue({ id: "ord-1", account: { id: "acct-1" } });
@@ -129,8 +153,6 @@ describe("/api/v1/positions/[symbol]", () => {
     });
 
     it("returns 500 when close-position flow throws", async () => {
-      authMock.mockResolvedValue({ user: { id: "user-1" } });
-      prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
       prismaMock.position.findUnique.mockResolvedValue({ quantity: 2 });
       mdsMock.getQuote.mockRejectedValue(new Error("market down"));
 

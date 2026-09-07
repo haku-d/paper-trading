@@ -8,11 +8,8 @@ import {
   Bot,
   CheckCircle2,
   CircleDollarSign,
-  Clock3,
-  ListChecks,
   Play,
   Power,
-  RefreshCw,
   ScanLine,
   TrendingUp,
   XCircle,
@@ -59,6 +56,7 @@ type Portfolio = {
 type EngineEvent = {
   id: string;
   symbol: string;
+  accountId: string | null;
   generatedAt: string;
   barTime: string;
   recommendation: string;
@@ -74,9 +72,22 @@ type EngineEvent = {
 };
 
 type OrdersResponse = { orders: Array<{ status: string }> };
-type ActivityResponse = { events: EngineEvent[] };
+type ActivitySummary = {
+  decisions: number;
+  passed: number;
+  rejected: number;
+};
+
+type ActivityResponse = {
+  events: EngineEvent[];
+  summary?: ActivitySummary;
+};
 
 const OPEN_ORDER_STATUSES = ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED", "PENDING_CANCEL", "PENDING_REPLACE"];
+
+function sortEventsByGeneratedAtDesc(events: EngineEvent[]) {
+  return [...events].sort((a, b) => Date.parse(b.generatedAt) - Date.parse(a.generatedAt));
+}
 
 const fetcher = async <T,>(url: string): Promise<T> => {
   const res = await fetch(url);
@@ -95,13 +106,13 @@ function fmtPct(value: number | null | undefined): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function fmtDateTime(value: string | null): string {
-  if (!value) return "—";
-  return new Date(value).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
 
 function fmtTime(value: string): string {
   return new Date(value).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function formatScore(score: number | null): string {
+  return score == null ? "Score unavailable" : `Score ${score}/100`;
 }
 
 function MetricCard({ title, value, description, icon: Icon, valueClassName }: {
@@ -131,52 +142,6 @@ function MetricSkeleton() {
   return <Skeleton className="h-28 rounded-xl" />;
 }
 
-function WorkerConsole({ worker, workerError, workerLoading, updatingWorker, onRefresh, onUpdateWorker }: {
-  worker: WorkerStatus | undefined;
-  workerError: Error | undefined;
-  workerLoading: boolean;
-  updatingWorker: "start" | "stop" | null;
-  onRefresh: () => void;
-  onUpdateWorker: (action: "start" | "stop") => void;
-}) {
-  return (
-    <Card className="h-fit">
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base font-semibold"><Bot className="size-4" />Worker control</CardTitle>
-            <CardDescription>Execution process and safety gates.</CardDescription>
-          </div>
-          <Badge variant={worker?.running ? "success" : "secondary"}>{worker?.running ? "Running" : "Stopped"}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {workerError ? <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{workerError.message}</div> : null}
-        {workerLoading && !worker ? (
-          <div className="space-y-2"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
-        ) : (
-          <dl className="grid gap-2 text-sm">
-            <div className="flex justify-between gap-3 rounded-md border px-3 py-2"><dt className="text-muted-foreground">Started</dt><dd className="text-right tabular-nums">{fmtDateTime(worker?.startedAt ?? null)}</dd></div>
-            <div className="flex justify-between gap-3 rounded-md border px-3 py-2"><dt className="text-muted-foreground">Stopped</dt><dd className="text-right tabular-nums">{fmtDateTime(worker?.stoppedAt ?? null)}</dd></div>
-            <div className="flex justify-between gap-3 rounded-md border px-3 py-2"><dt className="text-muted-foreground">Process</dt><dd className="text-right tabular-nums">{worker?.processId ? `PID ${worker.processId}` : "—"}</dd></div>
-          </dl>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="outline">Orders {worker?.config.orderDispatch === false ? "off" : "on"}</Badge>
-          <Badge variant="outline">Equity {worker?.config.equitySnapshots === false ? "off" : "on"}</Badge>
-          <Badge variant="outline">Sync {worker?.config.liveAccountSync === false ? "off" : "on"}</Badge>
-          <Badge variant="outline">Watchlist scanner {worker?.scanner?.running ? "on" : worker?.config.shadowScanner === false ? "off" : "ready"}</Badge>
-          <Badge variant="warning">Autonomous plans {worker?.config.autonomousPaperEngine ? "requested" : "off"}</Badge>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-          <Button onClick={() => onUpdateWorker("start")} disabled={worker?.running || updatingWorker !== null}><Play className="size-4" />{updatingWorker === "start" ? "Starting…" : "Start"}</Button>
-          <Button variant="outline" onClick={() => onUpdateWorker("stop")} disabled={!worker?.running || updatingWorker !== null}><Power className="size-4" />{updatingWorker === "stop" ? "Stopping…" : "Stop"}</Button>
-          <Button variant="ghost" onClick={onRefresh} disabled={workerLoading}><RefreshCw className="size-4" />Refresh</Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 function EventLineGroup({ title, lines, fallback }: { title: string; lines: string[]; fallback: string }) {
   return (
@@ -189,8 +154,20 @@ function EventLineGroup({ title, lines, fallback }: { title: string; lines: stri
   );
 }
 
-function EngineActivityFeed({ events, isLoading, isWorkerRunning }: { events: EngineEvent[]; isLoading: boolean; isWorkerRunning: boolean }) {
-  if (isLoading) return <div className="space-y-3">{Array.from({ length: 4 }).map((_, index) => <Skeleton key={index} className="h-24 w-full" />)}</div>;
+function ScannerDecisionList({
+  events,
+  isLoading,
+  isWorkerRunning,
+  selectedEventId,
+  onSelectEvent,
+}: {
+  events: EngineEvent[];
+  isLoading: boolean;
+  isWorkerRunning: boolean;
+  selectedEventId: string | null;
+  onSelectEvent: (eventId: string) => void;
+}) {
+  if (isLoading) return <div className="space-y-2">{Array.from({ length: 6 }).map((_, index) => <Skeleton key={index} className="h-16 w-full" />)}</div>;
 
   if (!events.length) {
     return (
@@ -207,54 +184,164 @@ function EngineActivityFeed({ events, isLoading, isWorkerRunning }: { events: En
   }
 
   return (
-    <div className="space-y-3">
+    <div className="overflow-hidden rounded-lg border" role="list" aria-label="Scanner decisions">
       {events.map((event) => {
         const passed = event.qualityPassed;
-        const Icon = passed ? CheckCircle2 : XCircle;
+        const selected = event.id === selectedEventId;
         return (
-          <article key={event.id} className="rounded-lg border bg-card p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex min-w-0 gap-3">
-                <div className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", passed ? "bg-green-500/15 text-green-700 dark:text-green-400" : "bg-red-500/15 text-red-700 dark:text-red-400")}><Icon className="size-4" /></div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-semibold">{event.symbol}</span>
-                    <Badge variant={passed ? "success" : "destructive"}>{passed ? "Quality passed" : "Rejected"}</Badge>
-                    {event.score != null ? <Badge variant="outline">Score {event.score}/100</Badge> : null}
-                    <Badge variant="secondary">{event.recommendation}</Badge>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{event.summary ?? event.qualityReasons[0] ?? "Decision persisted by rules engine."}</p>
-                </div>
+          <button
+            key={event.id}
+            type="button"
+            className={cn(
+              "flex w-full items-center gap-3 border-b px-3 py-3 text-left transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected && "bg-muted",
+            )}
+            aria-pressed={selected}
+            onClick={() => onSelectEvent(event.id)}
+            role="listitem"
+          >
+            <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", passed ? "bg-green-500/15 text-green-700 dark:text-green-400" : "bg-red-500/15 text-red-700 dark:text-red-400")}>
+              {passed ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-mono text-sm font-semibold">{event.symbol}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{fmtTime(event.generatedAt)}</span>
               </div>
-              <div className="shrink-0 text-xs text-muted-foreground tabular-nums">{fmtTime(event.generatedAt)}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Badge variant="secondary" className="max-w-32 truncate">{event.recommendation}</Badge>
+                <Badge variant={passed ? "success" : "destructive"}>{passed ? "Passed" : "Rejected"}</Badge>
+                <span className="text-xs font-medium tabular-nums text-muted-foreground">{formatScore(event.score)}</span>
+              </div>
             </div>
-            <div className="mt-3 grid gap-3 text-xs md:grid-cols-3">
-              <EventLineGroup title="Scanner" lines={event.scannerLines} fallback="No scanner details recorded." />
-              <EventLineGroup title="Setup" lines={event.setupLines} fallback="No setup trigger recorded." />
-              <EventLineGroup title="Decision" lines={event.riskLines.length ? event.riskLines : event.qualityReasons} fallback="No decision reason recorded." />
-            </div>
-          </article>
+          </button>
         );
       })}
     </div>
   );
 }
 
+function ScannerDecisionDetail({ event }: { event: EngineEvent | null }) {
+  if (!event) {
+    return (
+      <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        Select a scanner row to view analysis detail.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border bg-muted/20 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-base font-semibold">{event.symbol}</span>
+            <Badge variant={event.qualityPassed ? "success" : "destructive"}>{event.qualityPassed ? "Quality passed" : "Rejected"}</Badge>
+            <Badge variant="outline">{formatScore(event.score)}</Badge>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">{event.summary ?? event.qualityReasons[0] ?? "Decision persisted by rules engine."}</p>
+        </div>
+        <div className="text-xs text-muted-foreground tabular-nums">{fmtTime(event.generatedAt)}</div>
+      </div>
+      <div className="mt-4 grid gap-3 text-xs md:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
+        <EventLineGroup title="Scanner" lines={event.scannerLines} fallback="No scanner details recorded." />
+        <EventLineGroup title="Setup" lines={event.setupLines} fallback="No setup trigger recorded." />
+        <EventLineGroup title="Decision" lines={event.riskLines.length ? event.riskLines : event.qualityReasons} fallback="No decision reason recorded." />
+      </div>
+      {event.warnings.length ? (
+        <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          <div className="font-medium">Warnings</div>
+          <ul className="mt-1 list-disc space-y-1 pl-4">
+            {event.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function TradePageClient() {
-  const { data: workerData, error: workerError, isLoading: workerLoading, mutate: mutateWorker } = useSWR<{ worker: WorkerStatus }>("/api/v1/trade/worker", fetcher, { refreshInterval: 3000 });
+  const { data: workerData, isLoading: workerLoading, mutate: mutateWorker } = useSWR<{ worker: WorkerStatus }>("/api/v1/trade/worker", fetcher, { refreshInterval: 3000 });
   const { data: portfolioData, isLoading: portfolioLoading } = useSWR<{ portfolio: Portfolio }>("/api/v1/portfolio", fetcher, { refreshInterval: 5000 });
   const { data: ordersData } = useSWR<OrdersResponse>("/api/v1/orders?limit=100", fetcher, { refreshInterval: 5000 });
-  const { data: activityData, isLoading: activityLoading, mutate: mutateActivity } = useSWR<ActivityResponse>("/api/v1/trade/activity?limit=25", fetcher, { refreshInterval: 3000 });
 
   const [updatingWorker, setUpdatingWorker] = React.useState<"start" | "stop" | null>(null);
+  const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
+  const [events, setEvents] = React.useState<EngineEvent[]>([]);
+  const [activitySummary, setActivitySummary] = React.useState<ActivitySummary | undefined>();
+  const [activityLoading, setActivityLoading] = React.useState(true);
+  const streamErrorShown = React.useRef(false);
   const worker = workerData?.worker;
   const portfolio = portfolioData?.portfolio;
-  const events = activityData?.events ?? [];
+  const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
   const openOrders = ordersData?.orders.filter((order) => OPEN_ORDER_STATUSES.includes(order.status)).length ?? 0;
   const filledOrders = ordersData?.orders.filter((order) => order.status === "FILLED").length ?? 0;
-  const passedDecisions = events.filter((event) => event.qualityPassed).length;
-  const rejectedDecisions = events.length - passedDecisions;
+  const summary = activitySummary;
+  const totalDecisions = summary?.decisions ?? events.length;
+  const passedDecisions = summary?.passed ?? events.filter((event) => event.qualityPassed).length;
+  const rejectedDecisions = summary?.rejected ?? events.length - passedDecisions;
   const pnlUp = (portfolio?.dailyPnl ?? 0) >= 0;
+  const workerAction = worker?.running ? "stop" : "start";
+  const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start";
+
+  React.useEffect(() => {
+    const source = new EventSource("/api/v1/trade/activity/stream");
+
+    source.addEventListener("snapshot", (message) => {
+      const payload = JSON.parse(message.data) as ActivityResponse;
+      setEvents(sortEventsByGeneratedAtDesc(payload.events ?? []).slice(0, 25));
+      setActivitySummary(payload.summary);
+      setActivityLoading(false);
+      streamErrorShown.current = false;
+    });
+
+    source.addEventListener("decision", (message) => {
+      const event = JSON.parse(message.data) as EngineEvent;
+
+      setEvents((currentEvents) => {
+        const existingEvent = currentEvents.find((item) => item.id === event.id);
+        setActivitySummary((currentSummary) => {
+          if (!currentSummary || existingEvent) return currentSummary;
+          return {
+            decisions: currentSummary.decisions + 1,
+            passed: currentSummary.passed + (event.qualityPassed ? 1 : 0),
+            rejected: currentSummary.rejected + (event.qualityPassed ? 0 : 1),
+          };
+        });
+
+        return sortEventsByGeneratedAtDesc([
+          event,
+          ...currentEvents.filter((item) => item.id !== event.id),
+        ]).slice(0, 25);
+      });
+      setActivityLoading(false);
+    });
+
+    source.addEventListener("summary", (message) => {
+      setActivitySummary(JSON.parse(message.data) as ActivitySummary);
+    });
+
+    source.onerror = () => {
+      setActivityLoading(false);
+      if (!streamErrorShown.current) {
+        toast.error("Scanner activity stream disconnected. Reconnecting…");
+        streamErrorShown.current = true;
+      }
+    };
+
+    return () => source.close();
+  }, []);
+
+  React.useEffect(() => {
+    if (!events.length) {
+      setSelectedEventId(null);
+      return;
+    }
+
+    if (!selectedEventId || !events.some((event) => event.id === selectedEventId)) {
+      setSelectedEventId(events[0].id);
+    }
+  }, [events, selectedEventId]);
 
   async function updateWorker(action: "start" | "stop") {
     setUpdatingWorker(action);
@@ -263,7 +350,6 @@ export function TradePageClient() {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? `Failed to ${action} worker`);
       await mutateWorker(json, { revalidate: false });
-      await mutateActivity();
       toast.success(action === "start" ? "Execution worker started" : "Execution worker stopped");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Worker update failed");
@@ -274,7 +360,7 @@ export function TradePageClient() {
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-3 pr-1">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Trade</h1>
@@ -282,52 +368,64 @@ export function TradePageClient() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Real-time operator console for worker status, scanner decisions, orders, positions, and account P&amp;L.</p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-3.5" />Activity refreshes every 3 seconds</div>
+        <Button
+          variant={worker?.running ? "outline" : "default"}
+          className="w-fit shrink-0"
+          onClick={() => void updateWorker(workerAction)}
+          disabled={workerLoading || updatingWorker !== null}
+        >
+          {worker?.running ? <Power className="size-4" /> : <Play className="size-4" />}
+          {workerButtonLabel}
+        </Button>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <WorkerConsole worker={worker} workerError={workerError} workerLoading={workerLoading} updatingWorker={updatingWorker} onRefresh={() => void mutateWorker()} onUpdateWorker={(action) => void updateWorker(action)} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {portfolioLoading ? <><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /></> : <>
+          <MetricCard title="Balance" value={fmtCurrency(portfolio?.equity)} description={`${fmtCurrency(portfolio?.cashBalance)} cash available`} icon={CircleDollarSign} />
+          <MetricCard title="Today's P&L" value={`${fmtCurrency(portfolio?.dailyPnl)} (${fmtPct(portfolio?.dailyPnlPct)})`} description={pnlUp ? "Account is up today" : "Account is down today"} icon={TrendingUp} valueClassName={pnlUp ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
+          <MetricCard title="Unrealized P&L" value={fmtCurrency(portfolio?.unrealizedPnl)} description={`${fmtCurrency(portfolio?.marketValue)} in open positions`} icon={Activity} valueClassName={(portfolio?.unrealizedPnl ?? 0) >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
+          <MetricCard title="Orders" value={`${openOrders} open`} description={`${filledOrders} filled in latest 100 orders`} icon={Bot} />
+        </>}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-5">
           <Card>
-            <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base font-semibold"><ListChecks className="size-4" />Latest run summary</CardTitle><CardDescription>Recent persisted strategy decisions.</CardDescription></CardHeader>
-            <CardContent className="grid gap-3 text-sm">
-              <div className="flex items-center justify-between rounded-md border px-3 py-2"><span className="text-muted-foreground">Decisions</span><span className="font-medium tabular-nums">{events.length}</span></div>
-              <div className="flex items-center justify-between rounded-md border px-3 py-2"><span className="text-muted-foreground">Passed quality</span><span className="font-medium tabular-nums text-green-600 dark:text-green-400">{passedDecisions}</span></div>
-              <div className="flex items-center justify-between rounded-md border px-3 py-2"><span className="text-muted-foreground">Rejected</span><span className="font-medium tabular-nums text-red-600 dark:text-red-400">{rejectedDecisions}</span></div>
-              <div className="flex items-center justify-between rounded-md border px-3 py-2"><span className="text-muted-foreground">Open orders</span><span className="font-medium tabular-nums">{openOrders}</span></div>
+            <CardHeader className="pb-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base font-semibold"><ScanLine className="size-4" />Scanner</CardTitle>
+                  <CardDescription>Click a stock row to view its latest analysis detail.</CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="outline">{totalDecisions} decisions</Badge>
+                  <Badge variant="success">{passedDecisions} passed</Badge>
+                  <Badge variant="destructive">{rejectedDecisions} rejected</Badge>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ScrollArea className="h-80 pr-4">
+                <ScannerDecisionList
+                  events={events}
+                  isLoading={activityLoading}
+                  isWorkerRunning={Boolean(worker?.running)}
+                  selectedEventId={selectedEventId}
+                  onSelectEvent={setSelectedEventId}
+                />
+              </ScrollArea>
+              <ScannerDecisionDetail event={selectedEvent} />
             </CardContent>
           </Card>
+
         </div>
 
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-            {portfolioLoading ? <><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /></> : <>
-              <MetricCard title="Balance" value={fmtCurrency(portfolio?.equity)} description={`${fmtCurrency(portfolio?.cashBalance)} cash available`} icon={CircleDollarSign} />
-              <MetricCard title="Today's P&L" value={`${fmtCurrency(portfolio?.dailyPnl)} (${fmtPct(portfolio?.dailyPnlPct)})`} description={pnlUp ? "Account is up today" : "Account is down today"} icon={TrendingUp} valueClassName={pnlUp ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
-              <MetricCard title="Unrealized P&L" value={fmtCurrency(portfolio?.unrealizedPnl)} description={`${fmtCurrency(portfolio?.marketValue)} in open positions`} icon={Activity} valueClassName={(portfolio?.unrealizedPnl ?? 0) >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
-              <MetricCard title="Orders" value={`${openOrders} open`} description={`${filledOrders} filled in latest 100 orders`} icon={Bot} />
-            </>}
-          </div>
-
-          <Tabs defaultValue="activity">
+        <div className="space-y-5 xl:col-span-7">
+          <Tabs defaultValue="orders" className="w-full">
             <TabsList>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="orders">Orders</TabsTrigger>
               <TabsTrigger value="positions">Positions</TabsTrigger>
             </TabsList>
-            <TabsContent value="activity">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base font-semibold"><ScanLine className="size-4" />Scanner and decision stream</CardTitle>
-                  <CardDescription>Latest scanner, setup, and quality-gate outputs. This panel polls persisted engine decisions.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ScrollArea className="h-140 pr-4">
-                    <EngineActivityFeed events={events} isLoading={activityLoading} isWorkerRunning={Boolean(worker?.running)} />
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-            </TabsContent>
             <TabsContent value="orders">
               <Card><CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Recent orders</CardTitle><CardDescription>Updates automatically as the worker dispatches and fills orders.</CardDescription></CardHeader><CardContent><OrderBlotter /></CardContent></Card>
             </TabsContent>

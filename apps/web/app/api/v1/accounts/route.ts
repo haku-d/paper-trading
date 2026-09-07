@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { buildAccountAccessWhere, canAccessAccountMode } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { ShortTextSchema } from "@/lib/validations/common";
@@ -11,8 +12,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "read");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const accounts = await prisma.account.findMany({
-    where: { userId: requestAuth.userId, active: true },
+    where: { ...accountWhere, active: true },
     select: {
       id: true,
       mode: true,
@@ -68,6 +74,10 @@ export async function POST(request: Request) {
   }
 
   const { name, mode, initialBalance = 100_000 } = parsed.data;
+  if (!canAccessAccountMode(requestAuth, mode, "write")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const balance = mode === "SANDBOX" ? initialBalance : 0;
 
   const account = await prisma.account.create({

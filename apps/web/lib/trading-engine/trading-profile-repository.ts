@@ -1,0 +1,221 @@
+import { randomUUID } from "node:crypto";
+import { Prisma, type TradingProfile, type TradingProfileVersion } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import {
+  DEFAULT_TRADING_PROFILE,
+  resolveTradingProfileSnapshot,
+  TRADING_PROFILE_SCHEMA_VERSION,
+  type TradingProfileSnapshot,
+} from "./trading-profile";
+
+type ProfileWithActiveVersion = TradingProfile & {
+  activeVersion: TradingProfileVersion | null;
+};
+
+export type TradingProfileRecord = {
+  profile: TradingProfile;
+  version: TradingProfileVersion;
+  snapshot: TradingProfileSnapshot;
+};
+
+function snapshotFromVersion(profile: TradingProfile, version: TradingProfileVersion): TradingProfileSnapshot {
+  return resolveTradingProfileSnapshot({
+    ...(version.config as unknown as TradingProfileSnapshot),
+    profileId: profile.id,
+    profileVersionId: version.id,
+    name: profile.name,
+    schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+  });
+}
+
+function buildVersionConfig(input: TradingProfileSnapshot, profileId: string, versionId: string, name: string): Prisma.InputJsonObject {
+  return resolveTradingProfileSnapshot({
+    ...input,
+    profileId,
+    profileVersionId: versionId,
+    name,
+    schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+  }) as unknown as Prisma.InputJsonObject;
+}
+
+function defaultVersionConfig(profileId: string, versionId: string): Prisma.InputJsonObject {
+  return buildVersionConfig(DEFAULT_TRADING_PROFILE, profileId, versionId, DEFAULT_TRADING_PROFILE.name);
+}
+
+export async function getOrCreateActiveTradingProfile(params: {
+  userId: string;
+  accountId: string;
+  actorId?: string;
+}): Promise<TradingProfileRecord> {
+  const existing = await prisma.tradingProfile.findFirst({
+    where: { userId: params.userId, accountId: params.accountId },
+    include: { activeVersion: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  if (existing?.activeVersion) {
+    return {
+      profile: existing,
+      version: existing.activeVersion,
+      snapshot: snapshotFromVersion(existing, existing.activeVersion),
+    };
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const profile = existing ?? await tx.tradingProfile.create({
+      data: {
+        userId: params.userId,
+        accountId: params.accountId,
+        name: DEFAULT_TRADING_PROFILE.name,
+      },
+    });
+    const latest = await tx.tradingProfileVersion.findFirst({
+      where: { profileId: profile.id },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
+
+    const versionId = randomUUID();
+    const version = await tx.tradingProfileVersion.create({
+      data: {
+        id: versionId,
+        profileId: profile.id,
+        version: (latest?.version ?? 0) + 1,
+        status: "ACTIVE",
+        schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+        config: defaultVersionConfig(profile.id, versionId),
+        createdBy: params.actorId ?? params.userId,
+        activatedAt: new Date(),
+      },
+    });
+
+    const updatedProfile = await tx.tradingProfile.update({
+      where: { id: profile.id },
+      data: { activeVersionId: version.id },
+    });
+
+    return {
+      profile: updatedProfile,
+      version,
+      snapshot: snapshotFromVersion(updatedProfile, version),
+    };
+  });
+}
+
+export async function getEditableTradingProfile(params: {
+  userId: string;
+  accountId: string;
+  actorId?: string;
+}): Promise<TradingProfileRecord> {
+  const activeRecord = await getOrCreateActiveTradingProfile(params);
+  const draftVersion = await prisma.tradingProfileVersion.findFirst({
+    where: { profileId: activeRecord.profile.id, status: "DRAFT" },
+    orderBy: { version: "desc" },
+  });
+
+  if (!draftVersion) return activeRecord;
+
+  return {
+    profile: activeRecord.profile,
+    version: draftVersion,
+    snapshot: snapshotFromVersion(activeRecord.profile, draftVersion),
+  };
+}
+
+export async function createDraftTradingProfileVersion(params: {
+  userId: string;
+  accountId: string;
+  snapshot: TradingProfileSnapshot;
+  actorId?: string;
+}): Promise<TradingProfileRecord> {
+  const activeRecord = await getOrCreateActiveTradingProfile({
+    userId: params.userId,
+    accountId: params.accountId,
+    actorId: params.actorId,
+  });
+
+  const name = params.snapshot.name.trim();
+  const validatedSnapshot = resolveTradingProfileSnapshot({
+    ...params.snapshot,
+    profileId: activeRecord.profile.id,
+    profileVersionId: activeRecord.version.id,
+    name,
+  });
+
+  return prisma.$transaction(async (tx) => {
+    const latest = await tx.tradingProfileVersion.findFirst({
+      where: { profileId: activeRecord.profile.id },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
+    const nextVersion = (latest?.version ?? 0) + 1;
+    const versionId = randomUUID();
+
+    await tx.tradingProfileVersion.updateMany({
+      where: { profileId: activeRecord.profile.id, status: "DRAFT" },
+      data: { status: "ARCHIVED", archivedAt: new Date() },
+    });
+
+    const profile = await tx.tradingProfile.update({
+      where: { id: activeRecord.profile.id },
+      data: { name },
+    });
+
+    const version = await tx.tradingProfileVersion.create({
+      data: {
+        id: versionId,
+        profileId: profile.id,
+        version: nextVersion,
+        status: "DRAFT",
+        schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+        config: buildVersionConfig(validatedSnapshot, profile.id, versionId, name),
+        createdBy: params.actorId ?? params.userId,
+      },
+    });
+
+    return {
+      profile,
+      version,
+      snapshot: snapshotFromVersion(profile, version),
+    };
+  });
+}
+
+export async function activateTradingProfileVersion(params: {
+  userId: string;
+  accountId: string;
+  versionId: string;
+}): Promise<TradingProfileRecord | null> {
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: params.userId, accountId: params.accountId },
+  });
+  if (!profile) return null;
+
+  const target = await prisma.tradingProfileVersion.findFirst({
+    where: { id: params.versionId, profileId: profile.id },
+  });
+  if (!target) return null;
+
+  return prisma.$transaction(async (tx) => {
+    await tx.tradingProfileVersion.updateMany({
+      where: { profileId: profile.id, id: { not: target.id } },
+      data: { status: "ARCHIVED", archivedAt: new Date() },
+    });
+
+    const version = await tx.tradingProfileVersion.update({
+      where: { id: target.id },
+      data: { status: "ACTIVE", activatedAt: new Date(), archivedAt: null },
+    });
+
+    const updatedProfile = await tx.tradingProfile.update({
+      where: { id: profile.id },
+      data: { activeVersionId: version.id },
+    });
+
+    return {
+      profile: updatedProfile,
+      version,
+      snapshot: snapshotFromVersion(updatedProfile, version),
+    };
+  });
+}

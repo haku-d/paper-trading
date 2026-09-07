@@ -111,8 +111,8 @@ describe("execution-plane worker", () => {
     expect(startLiveAccountSyncerMock).not.toHaveBeenCalled();
   });
 
-  it("warns but does not wire autonomous jobs when autonomous-paper is requested", () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
+  it("logs when autonomous-paper is enabled", () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     worker.startExecutionPlaneWorker({
@@ -124,9 +124,10 @@ describe("execution-plane worker", () => {
       scannerUserId: "user-1",
     });
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      "[ExecutionPlaneWorker] TRADING_ENGINE_AUTONOMOUS_PAPER is set, but autonomous risk/plan/order jobs are not wired yet. Running shadow scanner and execution maintenance jobs only.",
+    expect(logSpy).toHaveBeenCalledWith(
+      "[ExecutionPlaneWorker] Autonomous paper engine enabled; running risk/plan/order jobs with execution maintenance jobs.",
     );
+    expect(warnSpy).not.toHaveBeenCalled();
     expect(startOrderMonitorMock).toHaveBeenCalledTimes(1);
     expect(startWatchlistScannerMock).toHaveBeenCalledWith({ userId: "user-1" });
   });

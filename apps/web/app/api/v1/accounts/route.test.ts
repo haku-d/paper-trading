@@ -55,7 +55,7 @@ describe("GET /api/v1/accounts", () => {
 
     expect(res.status).toBe(200);
     expect(prismaMock.account.findMany).toHaveBeenCalledWith({
-      where: { userId: "user-1", active: true },
+      where: { userId: "user-1", mode: { in: ["SANDBOX", "LIVE"] }, active: true },
       select: {
         id: true,
         mode: true,

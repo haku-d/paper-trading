@@ -41,10 +41,18 @@ const PERIODS = [
 const DEFAULT_SHOW_VOLUME = true;
 const DEFAULT_INTERVAL_OPTIONS = [
   { label: "1m", value: "1m" },
+  { label: "2m", value: "2m" },
   { label: "5m", value: "5m" },
+  { label: "15m", value: "15m" },
   { label: "30m", value: "30m" },
+  { label: "60m", value: "60m" },
+  { label: "90m", value: "90m" },
   { label: "1h", value: "1h" },
   { label: "1d", value: "1d" },
+  { label: "5d", value: "5d" },
+  { label: "1wk", value: "1wk" },
+  { label: "1mo", value: "1mo" },
+  { label: "3mo", value: "3mo" },
 ] as const;
 const DEFAULT_SHOW_MOVING_AVERAGE = true;
 const DEFAULT_MOVING_AVERAGE_PERIODS = [20];

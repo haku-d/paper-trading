@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,8 +34,11 @@ import {
   KeyRound,
   FlaskConical,
   Zap,
+  ShieldCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import Link from "next/link";
+import type { TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -53,6 +57,21 @@ interface AccountSettings {
   cashBalance: number;
   initialBalance: number;
   slippageBps: number;
+}
+
+interface TradingProfileResponse {
+  profile: TradingProfileSnapshot;
+  version: {
+    id: string;
+    number: number;
+    status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+    createdAt: string;
+    activatedAt: string | null;
+  };
+  account: {
+    id: string;
+    mode: "SANDBOX" | "LIVE";
+  };
 }
 
 // ─── Skeleton loader ────────────────────────────────────────────────────────
@@ -778,6 +797,298 @@ function AccountsTab() {
   );
 }
 
+// ─── Trading Profile Tab ─────────────────────────────────────────────────────
+
+function ProfileNumberField({
+  id,
+  label,
+  value,
+  suffix,
+  helper,
+  min = 0,
+  step = 1,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  suffix?: string;
+  helper?: string;
+  min?: number;
+  step?: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="space-y-2 rounded-lg border bg-card p-3">
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+        {label}
+      </Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          type="number"
+          min={min}
+          step={step}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => onChange(Number(event.target.value))}
+          className="h-9 font-mono"
+        />
+        {suffix && <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span>}
+      </div>
+      {helper && <p className="text-xs text-muted-foreground">{helper}</p>}
+    </div>
+  );
+}
+
+function SettingsGroup({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3" aria-labelledby={`trading-profile-${title.toLowerCase().replaceAll(" ", "-")}`}>
+      <div>
+        <h3 id={`trading-profile-${title.toLowerCase().replaceAll(" ", "-")}`} className="text-sm font-semibold">
+          {title}
+        </h3>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </section>
+  );
+}
+
+function TradingProfileSkeleton() {
+  return (
+    <Card aria-busy="true" aria-label="Loading trading profile">
+      <CardHeader>
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-4 w-72" />
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {[0, 1, 2].map((group) => (
+          <div key={group} className="space-y-3">
+            <Skeleton className="h-4 w-32" />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((item) => (
+                <Skeleton key={item} className="h-20 rounded-lg" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TradingProfileTab() {
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [activating, setActivating] = React.useState(false);
+  const [data, setData] = React.useState<TradingProfileResponse | null>(null);
+  const [draftProfile, setDraftProfile] = React.useState<TradingProfileSnapshot | null>(null);
+  const [draftVersionId, setDraftVersionId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    fetch("/api/v1/engine/profile")
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? "Failed to load trading profile");
+        if (!cancelled) {
+          const next = body as TradingProfileResponse;
+          setData(next);
+          setDraftProfile(next.profile);
+          setDraftVersionId(next.version.status === "DRAFT" ? next.version.id : null);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) toast.error(error instanceof Error ? error.message : "Failed to load trading profile");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function updateDraft(updater: (profile: TradingProfileSnapshot) => TradingProfileSnapshot) {
+    setDraftProfile((current) => current ? updater(current) : current);
+    setDraftVersionId(null);
+  }
+
+  async function handleSaveDraft() {
+    if (!draftProfile) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/v1/engine/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: draftProfile }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast.error(body.error ?? "Failed to save trading profile");
+        return;
+      }
+      const next = body as TradingProfileResponse;
+      setData(next);
+      setDraftProfile(next.profile);
+      setDraftVersionId(next.version.id);
+      toast.success("Trading profile draft saved");
+    } catch {
+      toast.error("Failed to save trading profile");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleActivateDraft() {
+    if (!draftVersionId) return;
+    setActivating(true);
+    try {
+      const res = await fetch("/api/v1/engine/profile/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId: draftVersionId }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast.error(body.error ?? "Failed to activate trading profile");
+        return;
+      }
+      const next = body as TradingProfileResponse;
+      setData(next);
+      setDraftProfile(next.profile);
+      setDraftVersionId(null);
+      toast.success("Trading profile activated");
+    } catch {
+      toast.error("Failed to activate trading profile");
+    } finally {
+      setActivating(false);
+    }
+  }
+
+  if (loading) return <TradingProfileSkeleton />;
+
+  if (!data || !draftProfile) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Trading Profile</CardTitle>
+          <CardDescription>
+            Trading profile settings could not be loaded. Try refreshing the page.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const account = data.account;
+  const disabled = saving || activating;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="size-4 text-muted-foreground" />
+                <CardTitle>Trading Profile</CardTitle>
+              </div>
+              <CardDescription>
+                Configure the thresholds used by shadow analysis and future automated paper trading.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="secondary">{draftProfile.name}</Badge>
+              <Badge variant="outline">{account.mode.toLowerCase()} account</Badge>
+              <Badge variant={data.version.status === "ACTIVE" ? "success" : "warning"}>{data.version.status}</Badge>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
+            <div className="flex gap-3">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Versioned trading controls</p>
+                <p className="text-xs text-muted-foreground">
+                  Saving creates a draft version. Activate the draft to make future analysis use the new thresholds; historical decisions keep their original profile version.
+                </p>
+                <p className="text-xs font-mono text-muted-foreground">Active/draft version: {draftProfile.profileVersionId}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="trading-profile-name">Profile name</Label>
+            <Input
+              id="trading-profile-name"
+              value={draftProfile.name}
+              maxLength={100}
+              disabled={disabled}
+              onChange={(event) => updateDraft((profile) => ({ ...profile, name: event.target.value }))}
+            />
+          </div>
+
+          <SettingsGroup title="Universe mandate" description="Controls which TSX symbols can enter the strategy universe.">
+            <ProfileNumberField id="profile-min-price" label="Minimum price" value={draftProfile.mandate.minPriceCad} suffix="CAD" min={0.01} step={0.01} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, mandate: { ...profile.mandate, minPriceCad: value } }))} />
+            <ProfileNumberField id="profile-max-price" label="Maximum price" value={draftProfile.mandate.maxPriceCad} suffix="CAD" min={0.01} step={0.01} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, mandate: { ...profile.mandate, maxPriceCad: value } }))} />
+            <ProfileNumberField id="profile-min-adv" label="Minimum ADV" value={draftProfile.mandate.minAdv20Shares} suffix="shares" helper="Prior completed sessions" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, mandate: { ...profile.mandate, minAdv20Shares: value } }))} />
+            <ProfileNumberField id="profile-dollar-volume" label="Median dollar volume" value={draftProfile.mandate.minMedianDollarVolumeCad} suffix="CAD" min={0} step={100000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, mandate: { ...profile.mandate, minMedianDollarVolumeCad: value } }))} />
+            <ProfileNumberField id="profile-daily-bars" label="Daily bars required" value={draftProfile.mandate.requiredDailyBars} min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, mandate: { ...profile.mandate, requiredDailyBars: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Data quality" description="Freshness and consistency checks before scanner decisions are trusted.">
+            <ProfileNumberField id="profile-quote-age" label="Quote freshness" value={draftProfile.dataQuality.maxQuoteAgeMs / 1000} suffix="seconds" min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, maxQuoteAgeMs: value * 1000 } }))} />
+            <ProfileNumberField id="profile-bar-stale" label="Bar stale multiplier" value={draftProfile.dataQuality.barStaleMultiplier} suffix="× interval" min={1} step={0.5} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, barStaleMultiplier: value } }))} />
+            <ProfileNumberField id="profile-divergence" label="Quote/close divergence" value={draftProfile.dataQuality.maxQuoteLatestCloseDivergencePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, maxQuoteLatestCloseDivergencePct: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Scanner thresholds" description="Signals must satisfy these profile-sourced scanner rules.">
+            <ProfileNumberField id="profile-momentum-rvol" label="Momentum RVOL" value={draftProfile.scanners.momentum.minRvol} min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minRvol: value } } }))} />
+            <ProfileNumberField id="profile-daily-change" label="Daily change" value={draftProfile.scanners.momentum.minDailyChangePct} suffix="%" min={-100} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minDailyChangePct: value } } }))} />
+            <ProfileNumberField id="profile-quote-volume" label="Quote volume recheck" value={draftProfile.scanners.momentum.minQuoteVolumeShares} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minQuoteVolumeShares: value } } }))} />
+            <ProfileNumberField id="profile-breakout-headroom" label="Breakout headroom" value={draftProfile.scanners.breakoutCandidate.minHeadroomPct} suffix="%" min={0} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, minHeadroomPct: value } } }))} />
+            <ProfileNumberField id="profile-breakout-rvol" label="Breakout RVOL" value={draftProfile.scanners.breakoutCandidate.minRvol} min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, minRvol: value } } }))} />
+            <ProfileNumberField id="profile-breakout-atr" label="Max ATR / close" value={draftProfile.scanners.breakoutCandidate.maxAtrClosePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, maxAtrClosePct: value } } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Quality gate" description="Hard limits that a high score cannot override.">
+            <ProfileNumberField id="profile-min-score" label="Passing score" value={draftProfile.quality.minScore} suffix="/100" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minScore: value } }))} />
+            <ProfileNumberField id="profile-max-spread" label="Max spread" value={draftProfile.quality.maxCurrentSpreadBps} suffix="bps" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxCurrentSpreadBps: value } }))} />
+            <ProfileNumberField id="profile-min-rr" label="Minimum reward/risk" value={draftProfile.quality.minRewardRisk} suffix="R" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minRewardRisk: value } }))} />
+            <ProfileNumberField id="profile-min-stop" label="Minimum stop distance" value={draftProfile.quality.minStopAtrMultiple} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minStopAtrMultiple: value } }))} />
+            <ProfileNumberField id="profile-max-stop" label="Maximum stop distance" value={draftProfile.quality.maxStopAtrMultiple} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxStopAtrMultiple: value } }))} />
+            <ProfileNumberField id="profile-entry-chase" label="Max entry chase" value={draftProfile.quality.maxEntryChaseAtr} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxEntryChaseAtr: value } }))} />
+            <ProfileNumberField id="profile-bar-liquidity" label="Minimum bar liquidity" value={draftProfile.quality.minBarVolumeSma} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minBarVolumeSma: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Entry session" description="New entries are only considered inside this Toronto market window.">
+            <ProfileNumberField id="profile-entry-start" label="Entry opens" value={draftProfile.session.entryStartMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryStartMinutes: value } }))} />
+            <ProfileNumberField id="profile-entry-end" label="Entry closes" value={draftProfile.session.entryEndMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryEndMinutes: value } }))} />
+          </SettingsGroup>
+
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" disabled={disabled} onClick={handleSaveDraft}>
+              <Save className="size-4" />
+              {saving ? "Saving…" : "Save Draft"}
+            </Button>
+            <Button type="button" disabled={disabled || !draftVersionId} onClick={handleActivateDraft}>
+              <ShieldCheck className="size-4" />
+              {activating ? "Activating…" : "Activate Draft"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
@@ -807,7 +1118,7 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="h-full min-h-0 w-full space-y-6 overflow-y-auto pb-6 pr-1">
       {/* Page header */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
@@ -822,6 +1133,7 @@ export default function SettingsPage() {
         <TabsList>
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="trading-profile">Trading Profile</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6">
@@ -834,6 +1146,10 @@ export default function SettingsPage() {
 
         <TabsContent value="accounts" className="mt-6">
           <AccountsTab />
+        </TabsContent>
+
+        <TabsContent value="trading-profile" className="mt-6">
+          <TradingProfileTab />
         </TabsContent>
       </Tabs>
     </div>

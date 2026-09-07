@@ -1,21 +1,22 @@
 // POST /api/v1/accounts/[id]/reset — wipe all trading data and restore cash
 
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { buildAccountAccessWhere } from "@/lib/auth/account-access";
+import { authenticateRequest } from "@/lib/auth/request-auth";
 import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { RouteIdSchema } from "@/lib/validations/common";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
+  const requestAuth = await authenticateRequest(request);
+  if (!requestAuth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const limited = rateLimit(`accounts:reset:${session.user.id}`, {
+  const limited = rateLimit(`accounts:reset:${requestAuth.userId}`, {
     limit: 5,
     windowMs: 60_000,
   });
@@ -26,9 +27,17 @@ export async function POST(
     return NextResponse.json({ error: "Invalid account id" }, { status: 400 });
   }
   const id = parsedId.data;
+  if (requestAuth.accountId && requestAuth.accountId !== id) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  const accountWhere = buildAccountAccessWhere(requestAuth, "write");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   const account = await prisma.account.findFirst({
-    where: { id, userId: session.user.id, active: true },
+    where: { ...accountWhere, id, active: true },
   });
   if (!account) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });

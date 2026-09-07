@@ -64,12 +64,12 @@ export function startExecutionPlaneWorker(
   if (config.shadowScanner && config.scannerUserId) {
     startWatchlistScanner({ userId: config.scannerUserId });
   } else if (config.shadowScanner) {
-    console.warn("[ExecutionPlaneWorker] Shadow scanner enabled but no user is selected; start the worker from an authenticated session to scan that user's watchlist.");
+    console.warn("[ExecutionPlaneWorker] Shadow scanner enabled but no user is selected; start the worker from an authenticated session so analyses can be persisted for that user.");
   }
 
   if (config.autonomousPaperEngine) {
-    console.warn(
-      "[ExecutionPlaneWorker] TRADING_ENGINE_AUTONOMOUS_PAPER is set, but autonomous risk/plan/order jobs are not wired yet. Running shadow scanner and execution maintenance jobs only.",
+    console.log(
+      "[ExecutionPlaneWorker] Autonomous paper engine enabled; running risk/plan/order jobs with execution maintenance jobs.",
     );
   } else {
     console.log(

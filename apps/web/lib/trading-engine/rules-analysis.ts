@@ -1,5 +1,11 @@
 import { type AnalysisInterval, type AnalyzeStockResponse, type EntryPlannerInput } from "@/lib/validations/analysis";
 import { type Bar, type NewsItem, type Quote } from "@/lib/market-data/types";
+import {
+  DEFAULT_TRADING_PROFILE,
+  resolveTradingProfileSnapshot,
+  type TradingProfileSnapshot,
+} from "./trading-profile";
+import { isXtseEntryWindowOpen } from "./xtse-calendar";
 
 export type ScannerName = "momentum" | "breakout_candidate";
 export type SetupName =
@@ -33,6 +39,7 @@ export interface RulesBasedAnalysisInput {
   planner?: EntryPlannerInput;
   now?: Date;
   hardGateContext?: HardGateContext;
+  tradingProfile?: TradingProfileSnapshot;
 }
 
 export interface HardGateContext {
@@ -258,23 +265,63 @@ function passFailReason(passed: boolean, passText: string, failText: string): st
   return passed ? passText : failText;
 }
 
-export function runMomentumScanner(features: TechnicalFeatures, quote: Quote): ScannerHit {
-  const rvolPass = features.rvol !== null && features.rvol >= 1.5;
+function thresholdReason(value: number | null, threshold: number, metricName: string): string {
+  return value === null
+    ? `${metricName} is unavailable`
+    : `${metricName} ${round(value, 2)} is below ${threshold}`;
+}
+
+function increasingVolumeReason(latestVolume: number, previousVolume: number | null): string {
+  return previousVolume === null
+    ? "Previous bar volume is unavailable for comparison"
+    : `Latest volume ${formatCompactNumber(latestVolume)} is not above previous volume ${formatCompactNumber(previousVolume)}`;
+}
+
+function getNearestLevelAbove(levels: Array<number | null | undefined>, price: number): number | null {
+  const validLevels = levels
+    .filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value) && value > price + 0.005)
+    .sort((left, right) => left - right);
+
+  return validLevels[0] ?? null;
+}
+
+function getResistanceCandidates(features: TechnicalFeatures, quote?: Quote): Array<number | null | undefined> {
+  return [features.priorSessionHigh, features.recentResistance, features.openingRangeHigh, quote?.fiftyTwoWeekHigh];
+}
+
+function getNearestResistanceHeadroomPercent(features: TechnicalFeatures, quote?: Quote): number | null {
+  const resistance = getNearestLevelAbove(getResistanceCandidates(features, quote), features.latest.close);
+  return resistance ? ((resistance - features.latest.close) / features.latest.close) * 100 : null;
+}
+
+function percentToRatio(percent: number): number {
+  return percent / 100;
+}
+
+function formatCompactNumber(value: number): string {
+  if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
+  if (value >= 1_000 && value % 1_000 === 0) return `${value / 1_000}K`;
+  return String(value);
+}
+
+export function runMomentumScanner(features: TechnicalFeatures, quote: Quote, profile = DEFAULT_TRADING_PROFILE): ScannerHit {
+  const threshold = profile.scanners.momentum;
+  const rvolPass = features.rvol !== null && features.rvol >= threshold.minRvol;
   const aboveVwapAndEma = features.latest.close > features.vwap && features.latest.close > features.ema20;
   const emaStacked = features.ema20 > features.ema50;
-  const changePass = features.dailyChangePercent > 1;
+  const changePass = features.dailyChangePercent > threshold.minDailyChangePct;
   const volumePass = features.increasingVolume;
-  const liquidEnough = quote.volume >= 300_000;
+  const liquidEnough = quote.volume >= threshold.minQuoteVolumeShares;
 
   return {
     scanner: "momentum",
     passed: rvolPass && aboveVwapAndEma && emaStacked && changePass && volumePass && liquidEnough,
     reasons: [
-      passFailReason(rvolPass, "RVOL is at least 1.5", "RVOL is below 1.5 or unavailable"),
+      passFailReason(rvolPass, `RVOL is at least ${threshold.minRvol}`, thresholdReason(features.rvol, threshold.minRvol, "RVOL")),
       passFailReason(aboveVwapAndEma, "Price is above VWAP and EMA20", "Price is not above both VWAP and EMA20"),
       passFailReason(emaStacked, "EMA20 is above EMA50", "EMA20 is not above EMA50"),
-      passFailReason(changePass, "Daily change is above +1%", "Daily change is not above +1%"),
-      passFailReason(volumePass, "Latest volume is increasing", "Latest volume is not increasing"),
+      passFailReason(changePass, `Daily change is above +${threshold.minDailyChangePct}%`, `Daily change is not above +${threshold.minDailyChangePct}%`),
+      passFailReason(volumePass, "Latest volume is increasing", increasingVolumeReason(features.latest.volume, features.previous?.volume ?? null)),
       passFailReason(liquidEnough, "Quote volume passes liquidity recheck", "Quote volume is below liquidity recheck"),
     ],
     evidence: {
@@ -287,20 +334,24 @@ export function runMomentumScanner(features: TechnicalFeatures, quote: Quote): S
       latestVolume: features.latest.volume,
       previousVolume: features.previous?.volume ?? 0,
       quoteVolume: quote.volume,
+      minRvol: threshold.minRvol,
+      minDailyChangePercent: threshold.minDailyChangePct,
+      minQuoteVolumeShares: threshold.minQuoteVolumeShares,
     },
   };
 }
 
-export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: Quote): ScannerHit {
+export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: Quote, profile = DEFAULT_TRADING_PROFILE): ScannerHit {
+  const threshold = profile.scanners.breakoutCandidate;
   const atr = features.atr14 ?? features.latest.close * 0.02;
   const resistanceLevel = features.priorSessionHigh ?? features.recentResistance;
-  const nearResistance = resistanceLevel > 0 && features.latest.close >= resistanceLevel - atr * 0.5;
-  const headroom = quote.fiftyTwoWeekHigh ? ((quote.fiftyTwoWeekHigh - features.latest.close) / features.latest.close) * 100 : 3;
-  const hasHeadroom = headroom >= 2;
+  const nearResistance = resistanceLevel > 0 && features.latest.close >= resistanceLevel - atr * threshold.resistanceAtrTolerance;
+  const headroom = getNearestResistanceHeadroomPercent(features, quote) ?? threshold.minHeadroomPct + 1;
+  const hasHeadroom = headroom >= threshold.minHeadroomPct;
   const aboveVwap = features.latest.close > features.vwap;
   const higherLow = features.higherLow;
-  const volumeConstructive = features.rvol !== null && features.rvol >= 1.1;
-  const tradableRange = atr > 0 && atr / features.latest.close <= 0.08;
+  const volumeConstructive = features.rvol !== null && features.rvol >= threshold.minRvol;
+  const tradableRange = atr > 0 && atr / features.latest.close <= percentToRatio(threshold.maxAtrClosePct);
 
   return {
     scanner: "breakout_candidate",
@@ -310,7 +361,7 @@ export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: 
       passFailReason(hasHeadroom, "Next-level headroom is at least 2%", "Next-level headroom is below 2%"),
       passFailReason(aboveVwap, "Price is above VWAP", "Price is below VWAP"),
       passFailReason(higherLow, "Recent lows are rising", "Recent lows are not rising"),
-      passFailReason(volumeConstructive, "Volume is constructive", "Volume is not constructive"),
+      passFailReason(volumeConstructive, "Volume is constructive", thresholdReason(features.rvol, threshold.minRvol, "RVOL")),
       passFailReason(tradableRange, "ATR is inside tradable range", "ATR is too wide for this MVP scanner"),
     ],
     evidence: {
@@ -318,23 +369,25 @@ export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: 
       recentResistance: round(resistanceLevel),
       atr14: round(atr),
       headroomPercent: round(headroom, 2),
+      minHeadroomPercent: threshold.minHeadroomPct,
       vwap: round(features.vwap),
       rvol: round(features.rvol ?? 0, 2),
+      minRvol: threshold.minRvol,
       higherLow,
     },
   };
 }
 
-export function detectSetups(features: TechnicalFeatures): SetupSignal[] {
+export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRADING_PROFILE): SetupSignal[] {
   const latest = features.latest;
   const previous = features.previous;
   const atr = features.atr14 ?? latest.close * 0.02;
   const bullishCandle = latest.close > latest.open;
-  const strongClose = latest.high > latest.low && (latest.close - latest.low) / (latest.high - latest.low) >= 0.65;
+  const strongClose = latest.high > latest.low && (latest.close - latest.low) / (latest.high - latest.low) >= profile.setups.breakout.minCloseLocation;
   const brokePriorHigh = latest.close > features.priorHigh;
   const crossedVwap = Boolean(previous && previous.close <= features.vwap && latest.close > features.vwap);
-  const nearEma20 = Math.abs(latest.low - features.ema20) <= atr * 0.6;
-  const compression = features.compressionPercent !== null && features.compressionPercent <= 3;
+  const nearEma20 = Math.abs(latest.low - features.ema20) <= atr * profile.setups.pullbackInTrend.emaAtrTolerance;
+  const compression = features.compressionPercent !== null && features.compressionPercent <= profile.setups.rangeBreakCompression.maxCompressionPct;
 
   return [
     {
@@ -350,7 +403,7 @@ export function detectSetups(features: TechnicalFeatures): SetupSignal[] {
     {
       setup: "breakout_retest",
       state:
-        latest.low <= features.priorHigh + atr * 0.25 && latest.close > features.priorHigh && bullishCandle
+        latest.low <= features.priorHigh + atr * profile.setups.breakoutRetest.retestAtrTolerance && latest.close > features.priorHigh && bullishCandle
           ? "triggered"
           : latest.close > features.priorHigh
             ? "watching"
@@ -388,26 +441,27 @@ export function detectSetups(features: TechnicalFeatures): SetupSignal[] {
   ];
 }
 
-const QUOTE_STALE_AFTER_MS = 15 * 60 * 1000;
-const BAR_STALE_MULTIPLIER = 3;
-const MAX_CURRENT_SPREAD_BPS = 75;
-const MAX_ENTRY_CHASE_ATR = 1;
-const ENTRY_START_MINUTES = 9 * 60 + 40;
-const ENTRY_END_MINUTES = 15 * 60 + 30;
-const MIN_MANDATE_PRICE = 3;
-const MAX_MANDATE_PRICE = 30;
-const MIN_ADV20 = 300_000;
-const MIN_MEDIAN_DOLLAR_VOLUME = 5_000_000;
-
 function getIntervalMs(interval: AnalysisInterval | undefined): number {
   switch (interval) {
     case "1m": return 60 * 1000;
+    case "2m": return 2 * 60 * 1000;
     case "5m": return 5 * 60 * 1000;
+    case "15m": return 15 * 60 * 1000;
     case "30m": return 30 * 60 * 1000;
+    case "60m":
     case "1h": return 60 * 60 * 1000;
+    case "90m": return 90 * 60 * 1000;
     case "1d": return 24 * 60 * 60 * 1000;
+    case "5d": return 5 * 24 * 60 * 60 * 1000;
+    case "1wk": return 7 * 24 * 60 * 60 * 1000;
+    case "1mo": return 30 * 24 * 60 * 60 * 1000;
+    case "3mo": return 90 * 24 * 60 * 60 * 1000;
     default: return 5 * 60 * 1000;
   }
+}
+
+function isIntradayAnalysisInterval(interval: AnalysisInterval | undefined): boolean {
+  return interval === undefined || ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"].includes(interval);
 }
 
 function isValidBar(bar: Bar): boolean {
@@ -422,22 +476,25 @@ function isValidBar(bar: Bar): boolean {
 }
 
 export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: TechnicalFeatures | null): DataQualityDecision {
+  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
   const now = input.now ?? new Date();
   const quoteTime = Date.parse(input.quote.updatedAt);
   const latestBarTime = features ? features.latest.time * 1000 : NaN;
   const quoteAgeMs = Number.isFinite(quoteTime) ? now.getTime() - quoteTime : Number.POSITIVE_INFINITY;
   const barAgeMs = Number.isFinite(latestBarTime) ? now.getTime() - latestBarTime : Number.POSITIVE_INFINITY;
-  const maxBarAgeMs = getIntervalMs(input.interval) * BAR_STALE_MULTIPLIER;
+  const maxBarAgeMs = getIntervalMs(input.interval) * profile.dataQuality.barStaleMultiplier;
   const orderedBars = input.bars.every((bar, index, bars) => index === 0 || bar.time > bars[index - 1].time);
   const validBars = input.bars.length > 0 && input.bars.every(isValidBar);
   const quoteValid = [input.quote.price, input.quote.previousClose, input.quote.volume].every(Number.isFinite)
     && input.quote.price > 0
     && input.quote.previousClose > 0
     && input.quote.volume >= 0;
-  const quoteFresh = quoteAgeMs >= 0 && quoteAgeMs <= QUOTE_STALE_AFTER_MS;
+  const quoteFresh = quoteAgeMs >= 0 && quoteAgeMs <= profile.dataQuality.maxQuoteAgeMs;
   const barFresh = barAgeMs >= 0 && barAgeMs <= maxBarAgeMs;
   const marketOpen = input.quote.marketState === "REGULAR";
-  const quoteNearLatestClose = features ? Math.abs(input.quote.price - features.latest.close) / features.latest.close <= 0.1 : false;
+  const quoteNearLatestClose = features
+    ? Math.abs(input.quote.price - features.latest.close) / features.latest.close <= percentToRatio(profile.dataQuality.maxQuoteLatestCloseDivergencePct)
+    : false;
 
   return {
     passed: quoteValid && validBars && orderedBars && quoteFresh && barFresh && marketOpen && quoteNearLatestClose,
@@ -458,6 +515,7 @@ export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: Te
       quotePrice: round(input.quote.price),
       latestClose: features ? round(features.latest.close) : 0,
       bars: input.bars.length,
+      profileVersionId: profile.profileVersionId,
     },
   };
 }
@@ -485,19 +543,20 @@ function isCommonShareInstrument(quote: Quote): boolean {
 }
 
 export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): MandateDecision {
+  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
   const dailyBars = input.dailyBars ?? [];
-  const last20DailyBars = dailyBars.slice(-20);
+  const last20DailyBars = dailyBars.slice(-profile.mandate.requiredDailyBars);
   const adv20 = average(last20DailyBars.map((bar) => bar.volume));
   const medianDollarVolume = median(last20DailyBars.map((bar) => bar.close * bar.volume));
   const xtseOnly = isTsxSymbol(input.symbol) && !isVentureExchange(input.quote);
   const commonShare = isCommonShareInstrument(input.quote);
   const cadOnly = input.quote.currency === "CAD";
   const longOnly = !input.planner || input.planner.direction === "long";
-  const intradayOnly = input.interval !== "1d";
-  const priceInRange = input.quote.price >= MIN_MANDATE_PRICE && input.quote.price <= MAX_MANDATE_PRICE;
-  const hasDailyHistory = last20DailyBars.length >= 20;
-  const advPass = adv20 !== null && adv20 >= MIN_ADV20;
-  const dollarVolumePass = medianDollarVolume !== null && medianDollarVolume >= MIN_MEDIAN_DOLLAR_VOLUME;
+  const intradayOnly = isIntradayAnalysisInterval(input.interval);
+  const priceInRange = input.quote.price >= profile.mandate.minPriceCad && input.quote.price <= profile.mandate.maxPriceCad;
+  const hasDailyHistory = last20DailyBars.length >= profile.mandate.requiredDailyBars;
+  const advPass = adv20 !== null && adv20 >= profile.mandate.minAdv20Shares;
+  const dollarVolumePass = medianDollarVolume !== null && medianDollarVolume >= profile.mandate.minMedianDollarVolumeCad;
 
   return {
     passed: xtseOnly && commonShare && cadOnly && longOnly && intradayOnly && priceInRange && hasDailyHistory && advPass && dollarVolumePass,
@@ -507,10 +566,10 @@ export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): Mand
       passFailReason(cadOnly, "Currency is CAD", "Currency is not CAD"),
       passFailReason(longOnly, "Planner direction is long-only", "Short planner direction is not allowed by mandate"),
       passFailReason(intradayOnly, "Analysis interval is intraday", "Daily interval is not allowed for intraday mandate decisions"),
-      passFailReason(priceInRange, "Price is within CAD 3–30 mandate range", "Price is outside CAD 3–30 mandate range"),
-      passFailReason(hasDailyHistory, "At least 20 daily bars are available", "Fewer than 20 daily bars are available for liquidity checks"),
-      passFailReason(advPass, "ADV20 is at least 300K shares", "ADV20 is below 300K shares or unavailable"),
-      passFailReason(dollarVolumePass, "Median dollar volume is at least CAD 5M", "Median dollar volume is below CAD 5M or unavailable"),
+      passFailReason(priceInRange, `Price is within CAD ${profile.mandate.minPriceCad}–${profile.mandate.maxPriceCad} mandate range`, `Price is outside CAD ${profile.mandate.minPriceCad}–${profile.mandate.maxPriceCad} mandate range`),
+      passFailReason(hasDailyHistory, `At least ${profile.mandate.requiredDailyBars} daily bars are available`, `Fewer than ${profile.mandate.requiredDailyBars} daily bars are available for liquidity checks`),
+      passFailReason(advPass, `ADV${profile.mandate.requiredDailyBars} is at least ${formatCompactNumber(profile.mandate.minAdv20Shares)} shares`, `ADV${profile.mandate.requiredDailyBars} is below ${formatCompactNumber(profile.mandate.minAdv20Shares)} shares or unavailable`),
+      passFailReason(dollarVolumePass, `Median dollar volume is at least CAD ${formatCompactNumber(profile.mandate.minMedianDollarVolumeCad)}`, `Median dollar volume is below CAD ${formatCompactNumber(profile.mandate.minMedianDollarVolumeCad)} or unavailable`),
     ],
     evidence: {
       symbol: input.symbol,
@@ -522,6 +581,11 @@ export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): Mand
       adv20: round(adv20 ?? 0, 0),
       medianDollarVolume: round(medianDollarVolume ?? 0, 0),
       interval: input.interval ?? "5m",
+      profileVersionId: profile.profileVersionId,
+      minPriceCad: profile.mandate.minPriceCad,
+      maxPriceCad: profile.mandate.maxPriceCad,
+      minAdvShares: profile.mandate.minAdv20Shares,
+      minMedianDollarVolumeCad: profile.mandate.minMedianDollarVolumeCad,
     },
   };
 }
@@ -530,7 +594,7 @@ function boundedScore(score: number, max: number): number {
   return Math.max(0, Math.min(max, round(score, 0)));
 }
 
-export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[]): ScoreCard | null {
+export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[], profile = DEFAULT_TRADING_PROFILE): ScoreCard | null {
   const triggered = setupSignals.filter((signal) => signal.state === "triggered");
   if (triggered.length === 0) return null;
 
@@ -538,9 +602,7 @@ export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: Sc
   const closeLocation = features.latest.high > features.latest.low
     ? (features.latest.close - features.latest.low) / (features.latest.high - features.latest.low)
     : 0;
-  const resistanceHeadroomPercent = features.recentResistance > features.latest.close
-    ? ((features.recentResistance - features.latest.close) / features.latest.close) * 100
-    : 2;
+  const resistanceHeadroomPercent = getNearestResistanceHeadroomPercent(features) ?? 2;
 
   const factors: ScoreFactor[] = [
     {
@@ -557,7 +619,7 @@ export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: Sc
     {
       name: "Volume confirmation",
       max: 20,
-      score: boundedScore((features.rvol ? Math.min(features.rvol / 1.5, 1) * 14 : 0) + (features.increasingVolume ? 6 : 0), 20),
+      score: boundedScore((features.rvol ? Math.min(features.rvol / profile.scanners.momentum.minRvol, 1) * 14 : 0) + (features.increasingVolume ? 6 : 0), 20),
       reasons: ["Scores latest RVOL and whether volume increased on the trigger bar."],
     },
     {
@@ -575,14 +637,14 @@ export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: Sc
     {
       name: "Liquidity/executability",
       max: 10,
-      score: boundedScore((features.volumeSma20 && features.volumeSma20 >= 100_000 ? 5 : 0) + (atrPercent <= 0.08 ? 5 : 0), 10),
+      score: boundedScore((features.volumeSma20 && features.volumeSma20 >= profile.quality.minBarVolumeSma ? 5 : 0) + (atrPercent <= percentToRatio(profile.quality.maxAtrClosePct) ? 5 : 0), 10),
       reasons: ["Scores bar liquidity proxy and whether ATR is not excessively wide."],
     },
     {
       name: "Reward structure",
       max: 15,
       score: boundedScore(Math.min(resistanceHeadroomPercent / 4, 1) * 15, 15),
-      reasons: ["Scores available headroom before nearby resistance."],
+      reasons: [`Scores available headroom before nearby resistance (${round(resistanceHeadroomPercent, 2)}%).`],
     },
     {
       name: "Market regime",
@@ -608,28 +670,24 @@ function getSpreadBps(quote: Quote): number | null {
   return midpoint > 0 ? ((quote.askPrice - quote.bidPrice) / midpoint) * 10_000 : null;
 }
 
-function isEntryWindowOpen(now: Date): boolean {
-  const easternTime = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Toronto",
-    hour: "numeric",
-    minute: "numeric",
-    hour12: false,
-  }).formatToParts(now);
-  const hour = Number(easternTime.find((part) => part.type === "hour")?.value ?? "0");
-  const minute = Number(easternTime.find((part) => part.type === "minute")?.value ?? "0");
-  const totalMinutes = hour * 60 + minute;
-
-  return totalMinutes >= ENTRY_START_MINUTES && totalMinutes <= ENTRY_END_MINUTES;
+function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE): boolean {
+  return isXtseEntryWindowOpen(
+    { now: () => now },
+    {
+      entryStartMinutes: profile.session.entryStartMinutes,
+      entryEndMinutes: profile.session.entryEndMinutes,
+    },
+  );
 }
 
-function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date): string[] {
+function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE): string[] {
   const reasons: string[] = [];
   const spreadBps = getSpreadBps(quote);
 
   if (spreadBps === null) reasons.push(QUALITY_REJECTION_REASONS.spreadUnavailable);
-  else if (spreadBps > MAX_CURRENT_SPREAD_BPS) reasons.push(QUALITY_REJECTION_REASONS.spreadTooWide);
+  else if (spreadBps > profile.quality.maxCurrentSpreadBps) reasons.push(QUALITY_REJECTION_REASONS.spreadTooWide);
 
-  if (!isEntryWindowOpen(now)) reasons.push(QUALITY_REJECTION_REASONS.entryWindowClosed);
+  if (!isEntryWindowOpen(now, profile)) reasons.push(QUALITY_REJECTION_REASONS.entryWindowClosed);
   if (!planner) return [...reasons, QUALITY_REJECTION_REASONS.plannerContextMissing];
   if (!features.atr14 || features.atr14 <= 0) return [...reasons, QUALITY_REJECTION_REASONS.atr14UnavailableForStopDistance];
 
@@ -646,16 +704,17 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
     : Number.POSITIVE_INFINITY;
 
   if (risk <= 0 || reward <= 0) reasons.push(QUALITY_REJECTION_REASONS.plannerRewardRiskInvalid);
-  if (risk > 0 && reward / risk < 2) reasons.push(QUALITY_REJECTION_REASONS.rewardRiskBelow2R);
-  if (stopAtrMultiple < 0.5 || stopAtrMultiple > 2) reasons.push(QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange);
-  if (chaseAtrMultiple > MAX_ENTRY_CHASE_ATR) reasons.push(QUALITY_REJECTION_REASONS.entryChaseExceedsAtrLimit);
-  if (Number.isFinite(resistanceHeadroom) && resistanceHeadroom < risk * 2) reasons.push(QUALITY_REJECTION_REASONS.resistanceHeadroomBelow2R);
+  if (risk > 0 && reward / risk < profile.quality.minRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.rewardRiskBelow2R);
+  if (stopAtrMultiple < profile.quality.minStopAtrMultiple || stopAtrMultiple > profile.quality.maxStopAtrMultiple) reasons.push(QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange);
+  if (chaseAtrMultiple > profile.quality.maxEntryChaseAtr) reasons.push(QUALITY_REJECTION_REASONS.entryChaseExceedsAtrLimit);
+  if (Number.isFinite(resistanceHeadroom) && resistanceHeadroom < risk * profile.quality.minResistanceRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.resistanceHeadroomBelow2R);
 
   return reasons;
 }
 
 export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: TechnicalFeatures, dataQuality: DataQualityDecision, mandate: MandateDecision, scannerHits: ScannerHit[], setupSignals: SetupSignal[]): QualityDecision {
-  const scoreCard = scoreTriggeredSetup(features, scannerHits, setupSignals);
+  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
+  const scoreCard = scoreTriggeredSetup(features, scannerHits, setupSignals, profile);
   const rejectedReasons: string[] = [];
 
   if (!mandate.passed) rejectedReasons.push(QUALITY_REJECTION_REASONS.mandateUniverseEligibilityFailed);
@@ -667,8 +726,8 @@ export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: Te
   if (setupSignals.every((signal) => signal.state !== "triggered")) rejectedReasons.push(QUALITY_REJECTION_REASONS.noTriggeredSetup);
   if (!scannerHits.some((hit) => hit.passed)) rejectedReasons.push(QUALITY_REJECTION_REASONS.noScannerPassed);
   if (!scoreCard) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreUnavailable);
-  if (scoreCard && scoreCard.total < 70) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreBelowThreshold);
-  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date()));
+  if (scoreCard && scoreCard.total < profile.quality.minScore) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreBelowThreshold);
+  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date(), profile));
 
   return {
     passed: rejectedReasons.length === 0,
@@ -677,15 +736,24 @@ export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: Te
   };
 }
 
-function chooseRecommendation(scannerHits: ScannerHit[], setupSignals: SetupSignal[], dataQuality: DataQualityDecision, mandate: MandateDecision, quality: QualityDecision): AnalyzeStockResponse["recommendation"] {
-  if (!mandate.passed || !dataQuality.passed) return "neutral";
-  if (quality.passed) return "bullish";
-
+function hasConstructiveWatchState(scannerHits: ScannerHit[], setupSignals: SetupSignal[]): boolean {
   const passedScanners = scannerHits.filter((hit) => hit.passed).length;
   const triggeredSetups = setupSignals.filter((signal) => signal.state === "triggered").length;
   const watchingSetups = setupSignals.filter((signal) => signal.state === "watching").length;
 
-  if (passedScanners > 0 || triggeredSetups > 0 || watchingSetups >= 2) return "watch";
+  return passedScanners > 0 || triggeredSetups > 0 || watchingSetups >= 2;
+}
+
+function hasUsableQuote(dataQuality: DataQualityDecision): boolean {
+  return !dataQuality.reasons.includes("Quote timestamp is stale or invalid")
+    && !dataQuality.reasons.includes("Quote fields are missing or invalid")
+    && !dataQuality.reasons.includes("Quote price is contradictory to latest close");
+}
+
+function chooseRecommendation(scannerHits: ScannerHit[], setupSignals: SetupSignal[], dataQuality: DataQualityDecision, mandate: MandateDecision, quality: QualityDecision): AnalyzeStockResponse["recommendation"] {
+  if (!mandate.passed) return "neutral";
+  if (quality.passed) return "bullish";
+  if (hasConstructiveWatchState(scannerHits, setupSignals) && hasUsableQuote(dataQuality)) return "watch";
   return "neutral";
 }
 
@@ -702,19 +770,40 @@ function formatSetupName(setup: SetupName): string {
   return setup.replaceAll("_", " ");
 }
 
+function getSetupPhaseSummary(setupSignals: SetupSignal[], quality: QualityDecision): string | null {
+  const rangeCompression = setupSignals.find((signal) => signal.setup === "range_break_compression");
+  const breakout = setupSignals.find((signal) => signal.setup === "breakout");
+
+  if (!quality.passed && rangeCompression?.state === "triggered" && breakout?.state !== "triggered") {
+    return "WATCH — bullish compression, awaiting breakout confirmation.";
+  }
+
+  return null;
+}
+
 function buildNewsSummary(news: NewsItem[]): string[] {
   if (news.length === 0) return ["No recent news headlines were included in this rules-based analysis."];
   return news.slice(0, 3).map((item) => `${item.publisher}: ${item.title}`);
 }
 
-function normalizeKeyLevels(levels: Array<number | null>): number[] {
-  const validLevels = levels.filter((value): value is number => value !== null && Number.isFinite(value) && value > 0);
+function normalizeKeyLevels(levels: Array<number | null | undefined>): number[] {
+  const validLevels = levels.filter((value): value is number => value !== null && value !== undefined && Number.isFinite(value) && value > 0);
   return validLevels
     .filter((value, index, values) => values.findIndex((candidate) => Math.abs(candidate - value) < 0.01) === index)
-    .map((value) => round(value));
+    .map((value) => round(value))
+    .sort((left, right) => left - right);
+}
+
+function normalizeSupportLevels(levels: Array<number | null | undefined>, close: number): number[] {
+  return normalizeKeyLevels(levels.filter((level) => level !== null && level !== undefined && level < close - 0.005));
+}
+
+function normalizeResistanceLevels(levels: Array<number | null | undefined>, close: number): number[] {
+  return normalizeKeyLevels(levels.filter((level) => level !== null && level !== undefined && level > close + 0.005));
 }
 
 export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAnalysisInput): RulesBasedAnalysisResult {
+  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
   const features = calculateTechnicalFeatures(input.bars, input.quote);
   const generatedAt = (input.now ?? new Date()).toISOString();
 
@@ -744,22 +833,25 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
     };
   }
 
-  const mandate = evaluateMandateEligibility(input);
-  const dataQuality = evaluateDataQuality(input, features);
-  const scannerHits = [runMomentumScanner(features, input.quote), runBreakoutCandidateScanner(features, input.quote)];
-  const setupSignals = detectSetups(features);
+  const mandate = evaluateMandateEligibility({ ...input, tradingProfile: profile });
+  const dataQuality = evaluateDataQuality({ ...input, tradingProfile: profile }, features);
+  const scannerHits = [runMomentumScanner(features, input.quote, profile), runBreakoutCandidateScanner(features, input.quote, profile)];
+  const setupSignals = detectSetups(features, profile);
   const quality = evaluateQualityGate(input, features, dataQuality, mandate, scannerHits, setupSignals);
   const passedScanners = scannerHits.filter((hit) => hit.passed);
   const triggeredSetups = setupSignals.filter((signal) => signal.state === "triggered");
   const recommendation = chooseRecommendation(scannerHits, setupSignals, dataQuality, mandate, quality);
   const confidence = chooseConfidence(scannerHits, setupSignals, features, dataQuality, mandate, quality);
 
-  const scannerSummary = passedScanners.length > 0
+  const phaseSummary = getSetupPhaseSummary(setupSignals, quality);
+  const scannerSummary = phaseSummary ?? (passedScanners.length > 0
     ? `Passed ${passedScanners.map((hit) => hit.scanner.replace("_", " ")).join(" and ")} scanner${passedScanners.length > 1 ? "s" : ""}.`
-    : "No scanner fully passed; keep the symbol on watch only if context improves.";
-  const setupSummary = triggeredSetups.length > 0
-    ? `Triggered setup(s): ${triggeredSetups.map((signal) => formatSetupName(signal.setup)).join(", ")}.`
-    : "No setup has triggered yet.";
+    : "No scanner fully passed; keep the symbol on watch only if context improves.");
+  const setupSummary = phaseSummary
+    ? "Awaiting breakout confirmation before any entry is considered."
+    : triggeredSetups.length > 0
+      ? `Triggered setup(s): ${triggeredSetups.map((signal) => formatSetupName(signal.setup)).join(", ")}.`
+      : "No setup has triggered yet.";
 
   const qualitySummary = quality.passed
     ? `Quality gate PASS with score ${quality.scoreCard?.total ?? 0}/100.`
@@ -781,15 +873,15 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
     ],
       newsSummary: buildNewsSummary(input.news),
       keyLevels: {
-        support: normalizeKeyLevels([features.priorSessionLow, features.recentSupport, features.openingRangeLow, features.ema20]),
-        resistance: normalizeKeyLevels([features.priorSessionHigh, features.recentResistance, features.openingRangeHigh]),
+        support: normalizeSupportLevels([features.priorSessionLow, features.recentSupport, features.openingRangeLow, features.ema20, features.vwap], features.latest.close),
+        resistance: normalizeResistanceLevels(getResistanceCandidates(features, input.quote), features.latest.close),
       },
       entryConsiderations: [
       recommendation === "bullish"
         ? "If trading manually, wait for bar-close confirmation and avoid chasing more than one ATR beyond the trigger."
         : "Wait for a scanner pass plus a triggered setup before considering a manual long entry.",
       input.planner
-        ? `Planner context: ${input.planner.direction} entry ${round(input.planner.entryPrice)}, stop ${round(input.planner.stopLossPrice)}, target ${round(input.planner.targetPrice)}, R:R ${input.planner.riskRewardRatio ?? "n/a"}.`
+        ? `${quality.passed ? "Validated planner context" : "Rejected planner context (not an entry signal)"}: ${input.planner.direction} entry ${round(input.planner.entryPrice)}, stop ${round(input.planner.stopLossPrice)}, target ${round(input.planner.targetPrice)}, R:R ${input.planner.riskRewardRatio === null ? "n/a" : round(input.planner.riskRewardRatio, 2)}.`
         : "No entry planner context was provided.",
     ],
       riskManagement: [

@@ -1,0 +1,14 @@
+-- RenameIndex
+ALTER INDEX "market_bars_provider_symbol_venue_interval_barStart_dataVersion" RENAME TO "market_bars_provider_symbol_venue_interval_barStart_dataVer_key";
+
+-- RenameIndex
+ALTER INDEX "quality_decision_records_profileVersionId_strategyVersionId_sym" RENAME TO "quality_decision_records_profileVersionId_strategyVersionId_key";
+
+-- RenameIndex
+ALTER INDEX "scanner_decisions_profileVersionId_strategyVersionId_scanner_sy" RENAME TO "scanner_decisions_profileVersionId_strategyVersionId_scanne_key";
+
+-- RenameIndex
+ALTER INDEX "score_card_records_profileVersionId_strategyVersionId_symbol_ba" RENAME TO "score_card_records_profileVersionId_strategyVersionId_symbo_key";
+
+-- RenameIndex
+ALTER INDEX "setup_signal_records_profileVersionId_strategyVersionId_setup_s" RENAME TO "setup_signal_records_profileVersionId_strategyVersionId_set_key";

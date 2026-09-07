@@ -386,7 +386,7 @@ export class SnapTradeService {
     userId: string,
     account: { id: string; externalAcctId: string },
     input: LiveOrderInput,
-  ): Promise<{ brokerage_order_id: string; status: string }> {
+  ): Promise<{ brokerage_order_id: string; status: string; provider_trade_id: string }> {
     const connection = await prisma.snapTradeConnection.findFirst({
       where: { userId },
     });
@@ -439,6 +439,7 @@ export class SnapTradeService {
     return {
       brokerage_order_id: (brokerageOrder.brokerage_order_id as string) ?? "",
       status: (brokerageOrder.status as string) ?? "submitted",
+      provider_trade_id: tradeId,
     };
   }
 

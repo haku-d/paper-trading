@@ -1,0 +1,339 @@
+import { Decimal } from "@prisma/client/runtime/library";
+import { prisma } from "@/lib/db";
+
+export type OrderLegRole = "ENTRY" | "PROTECTIVE_STOP" | "TARGET" | "TIME_EXIT" | "EMERGENCY_EXIT";
+export type TradeEpisodeStatus = "OPEN" | "CLOSED" | "CANCELED" | "FAULTED";
+
+type JsonValue = unknown;
+
+type TradePlanRecord = {
+  id: string;
+  accountId: string;
+  signalId: string;
+  qualityDecisionId: string;
+  riskDecisionId: string;
+  profileVersionId: string;
+  policyVersionId: string;
+  symbol: string;
+  entryOrder: JsonValue;
+  protectiveStop: JsonValue;
+  targetOrder: JsonValue;
+  timeExitAt: Date;
+  status: string;
+  idempotencyKey: string;
+};
+
+type TradeEpisodeRecord = {
+  id: string;
+  accountId: string;
+  planId: string;
+  symbol: string;
+  status: TradeEpisodeStatus;
+  plannedRiskAmount: Decimal | null;
+  realizedPnl: Decimal;
+  mae: Decimal | null;
+  mfe: Decimal | null;
+  openedAt: Date | null;
+  closedAt: Date | null;
+  exitReason: string | null;
+};
+
+type TradeOrderLegRecord = {
+  id: string;
+  tradeId: string;
+  planId: string;
+  orderId: string | null;
+  role: OrderLegRole;
+  intendedQty: Decimal;
+};
+
+type FillRecord = {
+  id: string;
+  orderId: string;
+  symbol: string;
+  side: "BUY" | "SELL" | "SELL_SHORT" | "BUY_TO_COVER";
+  qty: Decimal;
+  price: Decimal;
+  commission: Decimal;
+  filledAt: Date;
+};
+
+type OrderRecord = {
+  id: string;
+  accountId: string;
+  symbol: string;
+  side: "BUY" | "SELL" | "SELL_SHORT" | "BUY_TO_COVER";
+  status: string;
+  qty: Decimal | null;
+  filledQty: Decimal;
+};
+
+type TradeLifecyclePrisma = Omit<
+  typeof prisma,
+  "tradePlanRecord" | "tradeEpisode" | "tradeOrderLeg" | "fillAttribution" | "order" | "$transaction" | "$queryRawUnsafe"
+> & {
+  tradePlanRecord: {
+    findUnique(args: unknown): Promise<TradePlanRecord | null>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+  tradeEpisode: {
+    upsert(args: unknown): Promise<TradeEpisodeRecord>;
+    findUnique(args: unknown): Promise<(TradeEpisodeRecord & { orderLegs: TradeOrderLegRecord[] }) | null>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+  tradeOrderLeg: {
+    upsert(args: unknown): Promise<TradeOrderLegRecord>;
+    findFirst(args: unknown): Promise<TradeOrderLegRecord | null>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+  fillAttribution: {
+    upsert(args: unknown): Promise<unknown>;
+    findMany(args: unknown): Promise<Array<{ qty: Decimal; price: Decimal; commission: Decimal; orderLeg: { role: OrderLegRole } }>>;
+  };
+  order: {
+    updateMany(args: unknown): Promise<{ count: number }>;
+    findMany(args: unknown): Promise<OrderRecord[]>;
+  };
+  $transaction<T>(fn: (tx: TradeLifecyclePrisma) => Promise<T>): Promise<T>;
+  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>;
+};
+
+function db(): TradeLifecyclePrisma {
+  return prisma as unknown as TradeLifecyclePrisma;
+}
+
+function decimal(value: Decimal | string | number | null | undefined): Decimal {
+  return new Decimal(value ?? 0);
+}
+
+function quantityFromPayload(payload: JsonValue): Decimal {
+  if (typeof payload === "object" && payload !== null && "quantity" in payload) {
+    return decimal((payload as { quantity?: unknown }).quantity as string | number | Decimal | null | undefined);
+  }
+  return new Decimal(0);
+}
+
+function isExitRole(role: OrderLegRole): boolean {
+  return role === "PROTECTIVE_STOP" || role === "TARGET" || role === "TIME_EXIT" || role === "EMERGENCY_EXIT";
+}
+
+export async function createOrLinkTradeEpisodeForPlan(input: {
+  planId: string;
+  entryOrderId?: string | null;
+  protectiveStopOrderId?: string | null;
+  targetOrderId?: string | null;
+  now?: Date;
+}): Promise<TradeEpisodeRecord | null> {
+  const now = input.now ?? new Date();
+  return db().$transaction(async (tx) => {
+    await tx.$queryRawUnsafe('SELECT "id" FROM "trade_plan_records" WHERE "id" = $1 FOR UPDATE', input.planId);
+    const plan = await tx.tradePlanRecord.findUnique({
+      where: { id: input.planId },
+      include: { riskDecision: true },
+    }) as (TradePlanRecord & { riskDecision?: { riskAmount?: Decimal | null } }) | null;
+    if (!plan) return null;
+
+    const trade = await tx.tradeEpisode.upsert({
+      where: { planId: plan.id },
+      create: {
+        accountId: plan.accountId,
+        planId: plan.id,
+        symbol: plan.symbol,
+        status: "OPEN",
+        plannedRiskAmount: plan.riskDecision?.riskAmount ?? null,
+      },
+      update: {},
+    });
+
+    await Promise.all([
+      tx.tradeOrderLeg.upsert({
+        where: { tradeId_role: { tradeId: trade.id, role: "ENTRY" } },
+        create: { tradeId: trade.id, planId: plan.id, orderId: input.entryOrderId ?? null, role: "ENTRY", intendedQty: quantityFromPayload(plan.entryOrder) },
+        update: { ...(input.entryOrderId ? { orderId: input.entryOrderId } : {}) },
+      }),
+      tx.tradeOrderLeg.upsert({
+        where: { tradeId_role: { tradeId: trade.id, role: "PROTECTIVE_STOP" } },
+        create: { tradeId: trade.id, planId: plan.id, orderId: input.protectiveStopOrderId ?? null, role: "PROTECTIVE_STOP", intendedQty: quantityFromPayload(plan.protectiveStop) },
+        update: { ...(input.protectiveStopOrderId ? { orderId: input.protectiveStopOrderId } : {}) },
+      }),
+      tx.tradeOrderLeg.upsert({
+        where: { tradeId_role: { tradeId: trade.id, role: "TARGET" } },
+        create: { tradeId: trade.id, planId: plan.id, orderId: input.targetOrderId ?? null, role: "TARGET", intendedQty: quantityFromPayload(plan.targetOrder) },
+        update: { ...(input.targetOrderId ? { orderId: input.targetOrderId } : {}) },
+      }),
+      tx.tradeOrderLeg.upsert({
+        where: { tradeId_role: { tradeId: trade.id, role: "TIME_EXIT" } },
+        create: { tradeId: trade.id, planId: plan.id, orderId: null, role: "TIME_EXIT", intendedQty: quantityFromPayload(plan.entryOrder) },
+        update: {},
+      }),
+    ]);
+
+    await tx.tradePlanRecord.updateMany({
+      where: { id: plan.id, status: "PLANNED" },
+      data: { status: "ACTIVE" },
+    });
+
+    return trade;
+  });
+}
+
+export async function attributeFillToTrade(input: {
+  fill: FillRecord;
+  now?: Date;
+}): Promise<boolean> {
+  const now = input.now ?? new Date();
+  return db().$transaction(async (tx) => {
+    const leg = await tx.tradeOrderLeg.findFirst({
+      where: { orderId: input.fill.orderId },
+    });
+    if (!leg) return false;
+
+    await tx.fillAttribution.upsert({
+      where: { fillId: input.fill.id },
+      create: {
+        tradeId: leg.tradeId,
+        orderLegId: leg.id,
+        fillId: input.fill.id,
+        qty: input.fill.qty,
+        price: input.fill.price,
+        commission: input.fill.commission,
+        attributedAt: now,
+      },
+      update: {},
+    });
+
+    if (leg.role === "ENTRY") {
+      await tx.tradeEpisode.updateMany({
+        where: { id: leg.tradeId },
+        data: { openedAt: input.fill.filledAt },
+      });
+    }
+
+    return true;
+  });
+}
+
+export function calculateProtectionResize(input: {
+  entryFilledQty: Decimal | string | number;
+  activeProtectiveQty: Decimal | string | number;
+  activeTargetQty: Decimal | string | number;
+}): { protectiveStopQtyNeeded: string; targetQtyNeeded: string; unprotectedQty: string } {
+  const entryFilledQty = decimal(input.entryFilledQty);
+  const activeProtectiveQty = decimal(input.activeProtectiveQty);
+  const activeTargetQty = decimal(input.activeTargetQty);
+  const protectiveStopQtyNeeded = Decimal.max(new Decimal(0), entryFilledQty.sub(activeProtectiveQty)).toDecimalPlaces(8);
+  const targetQtyNeeded = Decimal.max(new Decimal(0), entryFilledQty.sub(activeTargetQty)).toDecimalPlaces(8);
+  const unprotectedQty = Decimal.max(new Decimal(0), entryFilledQty.sub(activeProtectiveQty)).toDecimalPlaces(8);
+
+  return {
+    protectiveStopQtyNeeded: protectiveStopQtyNeeded.toFixed(8),
+    targetQtyNeeded: targetQtyNeeded.toFixed(8),
+    unprotectedQty: unprotectedQty.toFixed(8),
+  };
+}
+
+export async function applyOcoExitFill(input: {
+  tradeId: string;
+  filledExitOrderId: string;
+  exitReason: "stop" | "target" | "time" | "emergency" | "reconciliation";
+  now?: Date;
+}): Promise<{ closed: boolean; canceledSiblingOrderIds: string[] }> {
+  const now = input.now ?? new Date();
+  return db().$transaction(async (tx) => {
+    await tx.$queryRawUnsafe('SELECT "id" FROM "trade_episodes" WHERE "id" = $1 FOR UPDATE', input.tradeId);
+    const trade = await tx.tradeEpisode.findUnique({
+      where: { id: input.tradeId },
+      include: { orderLegs: true },
+    });
+    if (!trade || trade.status !== "OPEN") return { closed: false, canceledSiblingOrderIds: [] };
+
+    const filledLeg = trade.orderLegs.find((leg) => leg.orderId === input.filledExitOrderId);
+    if (!filledLeg || !isExitRole(filledLeg.role)) return { closed: false, canceledSiblingOrderIds: [] };
+
+    const siblingOrderIds = trade.orderLegs
+      .filter((leg) => isExitRole(leg.role) && leg.orderId && leg.orderId !== input.filledExitOrderId)
+      .map((leg) => leg.orderId as string);
+
+    for (const orderId of siblingOrderIds) {
+      await tx.order.updateMany({
+        where: { id: orderId, accountId: trade.accountId, status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] } },
+        data: { status: "CANCELED", canceledAt: now, statusMessage: `OCO canceled after ${input.exitReason} exit` },
+      });
+    }
+
+    const updated = await tx.tradeEpisode.updateMany({
+      where: { id: trade.id, status: "OPEN" },
+      data: { status: "CLOSED", closedAt: now, exitReason: input.exitReason },
+    });
+
+    await tx.tradePlanRecord.updateMany({
+      where: { id: trade.planId, status: { in: ["PLANNED", "ACTIVE"] } },
+      data: { status: "COMPLETED", completedAt: now },
+    });
+
+    return { closed: updated.count === 1, canceledSiblingOrderIds: siblingOrderIds };
+  });
+}
+
+export function preventOversellQuantity(input: {
+  positionQty: Decimal | string | number;
+  requestedExitQty: Decimal | string | number;
+}): { allowed: boolean; cappedQty: string } {
+  const positionQty = decimal(input.positionQty);
+  const requestedExitQty = decimal(input.requestedExitQty);
+  const cappedQty = Decimal.min(Decimal.max(new Decimal(0), positionQty), Decimal.max(new Decimal(0), requestedExitQty)).toDecimalPlaces(8);
+  return { allowed: requestedExitQty.lte(positionQty), cappedQty: cappedQty.toFixed(8) };
+}
+
+export async function updateTradeExcursionMetrics(input: {
+  tradeId: string;
+  entryAvgPrice: Decimal | string | number;
+  currentPrice: Decimal | string | number;
+  openQty: Decimal | string | number;
+  now?: Date;
+}): Promise<{ mae: string; mfe: string; openRisk: string }> {
+  const entryAvgPrice = decimal(input.entryAvgPrice);
+  const currentPrice = decimal(input.currentPrice);
+  const openQty = decimal(input.openQty);
+  const excursion = currentPrice.sub(entryAvgPrice).mul(openQty).toDecimalPlaces(4);
+  const mae = Decimal.min(new Decimal(0), excursion);
+  const mfe = Decimal.max(new Decimal(0), excursion);
+  const openRisk = Decimal.max(new Decimal(0), entryAvgPrice.sub(currentPrice).mul(openQty)).toDecimalPlaces(4);
+
+  await db().tradeEpisode.updateMany({
+    where: { id: input.tradeId, status: "OPEN" },
+    data: {
+      mae,
+      mfe,
+      updatedAt: input.now ?? new Date(),
+    },
+  });
+
+  return { mae: mae.toFixed(4), mfe: mfe.toFixed(4), openRisk: openRisk.toFixed(4) };
+}
+
+export async function findUnprotectedOpenTrades(input: {
+  toleranceQty?: Decimal | string | number;
+} = {}): Promise<Array<{ tradeId: string; symbol: string; unprotectedQty: string }>> {
+  const tolerance = decimal(input.toleranceQty ?? 0);
+  const rows = await db().$queryRawUnsafe<Array<{ tradeId: string; symbol: string; entryQty: Decimal; stopQty: Decimal }>>(
+    `SELECT t."id" AS "tradeId",
+            t."symbol" AS "symbol",
+            COALESCE(SUM(CASE WHEN l."role" = 'ENTRY' THEN f."qty" ELSE 0 END), 0) AS "entryQty",
+            COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP' THEN l."intendedQty" ELSE 0 END), 0) AS "stopQty"
+     FROM "trade_episodes" t
+     JOIN "trade_order_legs" l ON l."tradeId" = t."id"
+     LEFT JOIN "fill_attributions" f ON f."orderLegId" = l."id"
+     WHERE t."status" = 'OPEN'
+     GROUP BY t."id", t."symbol"
+     HAVING COALESCE(SUM(CASE WHEN l."role" = 'ENTRY' THEN f."qty" ELSE 0 END), 0)
+          - COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP' THEN l."intendedQty" ELSE 0 END), 0) > $1`,
+    tolerance,
+  );
+
+  return rows.map((row) => ({
+    tradeId: row.tradeId,
+    symbol: row.symbol,
+    unprotectedQty: decimal(row.entryQty).sub(row.stopQty).toDecimalPlaces(8).toFixed(8),
+  }));
+}

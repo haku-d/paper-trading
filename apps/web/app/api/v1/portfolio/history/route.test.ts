@@ -43,7 +43,7 @@ describe("GET /api/v1/portfolio/history", () => {
 
   it("uses start date filter for bounded periods and maps numeric payload", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.equitySnapshot.findMany.mockResolvedValue([
       {
         equity: 10100,
@@ -79,7 +79,7 @@ describe("GET /api/v1/portfolio/history", () => {
 
   it("uses unbounded account filter for period=all", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.equitySnapshot.findMany.mockResolvedValue([]);
 
     const req = new NextRequest("http://localhost/api/v1/portfolio/history?period=all");

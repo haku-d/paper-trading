@@ -48,12 +48,18 @@ describe("analysis validation schemas", () => {
     const result = AnalyzeStockRequestSchema.safeParse({
       symbol: "msft",
       range: "5d",
-      interval: "5m",
+      interval: "15m",
       planner: validPlanner,
     });
 
     expect(result.success).toBe(true);
     expect(result.success && result.data.symbol).toBe("MSFT");
+  });
+
+  it("accepts supported chart bar intervals", () => {
+    for (const interval of ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"]) {
+      expect(AnalyzeStockRequestSchema.safeParse({ symbol: "AAPL", interval }).success).toBe(true);
+    }
   });
 
   it("rejects unsupported range and interval values", () => {
@@ -69,12 +75,7 @@ describe("analysis validation schemas", () => {
 
     expect(AnalyzeStockRequestSchema.safeParse({
       symbol: "AAPL",
-      interval: "15m",
-    }).success).toBe(false);
-
-    expect(AnalyzeStockRequestSchema.safeParse({
-      symbol: "AAPL",
-      interval: "2m",
+      interval: "4h",
     }).success).toBe(false);
   });
 

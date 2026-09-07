@@ -49,7 +49,7 @@ describe("GET /api/v1/transactions", () => {
 
   it("queries with limit and cursor when provided", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.transaction.findMany.mockResolvedValue([]);
 
     const req = new NextRequest(
@@ -69,7 +69,7 @@ describe("GET /api/v1/transactions", () => {
 
   it("maps numeric and timestamp fields in response payload", async () => {
     authMock.mockResolvedValue({ userId: "user-1" });
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.transaction.findMany.mockResolvedValue([
       {
         id: "txn_1",

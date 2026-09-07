@@ -67,6 +67,7 @@ describe("LiveOrderEngine", () => {
     snapTradeMock.placeOrder.mockResolvedValue({
       brokerage_order_id: "broker-order-1",
       status: "submitted",
+      provider_trade_id: "trade-1",
     });
   });
 
@@ -86,7 +87,7 @@ describe("LiveOrderEngine", () => {
     expect(snapTradeMock.placeOrder).toHaveBeenCalledOnce();
     expect(prismaMock.order.update).toHaveBeenCalledWith({
       where: { id: "order-1" },
-      data: { externalOrderId: "broker-order-1", status: "OPEN" },
+      data: { externalOrderId: "broker-order-1", providerTradeId: "trade-1", status: "OPEN" },
     });
   });
 
@@ -128,6 +129,21 @@ describe("LiveOrderEngine", () => {
         account: { mode: "LIVE" },
       },
       data: { status: "ACCEPTED", acceptedAt: expect.any(Date) },
+    });
+  });
+
+  it("suspends claimed live orders when brokerage submission outcome is unknown", async () => {
+    prismaMock.order.findFirst.mockResolvedValue(makeLiveOrder());
+    snapTradeMock.placeOrder.mockRejectedValue(new Error("network timeout"));
+
+    await engine.processNewOrder("order-1");
+
+    expect(prismaMock.order.update).toHaveBeenCalledWith({
+      where: { id: "order-1" },
+      data: {
+        status: "SUSPENDED",
+        statusMessage: "Live submission outcome unknown; reconcile before retry: network timeout",
+      },
     });
   });
 });

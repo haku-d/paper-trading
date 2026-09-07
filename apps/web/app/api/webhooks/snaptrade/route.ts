@@ -2,10 +2,14 @@
 // SnapTrade signs requests with HMAC-SHA256: header "Signature" = HMAC(consumerKey, rawBody)
 
 import { NextResponse } from "next/server";
-import { createHmac } from "crypto";
+import { createHash, createHmac } from "crypto";
 import { prisma } from "@/lib/db";
 import { snapTradeService } from "@/lib/services/snaptrade";
 import { rateLimit, requestRateLimitKey } from "@/lib/rate-limit";
+import {
+  markProviderExecutionEventProcessed,
+  recordProviderExecutionEvent,
+} from "@/lib/trading-engine/durable-jobs";
 
 function verifySignature(rawBody: string, signature: string): boolean {
   const expected = createHmac("sha256", process.env.SNAPTRADE_CONSUMER_KEY!)
@@ -171,20 +175,51 @@ const TERMINAL_ORDER_STATUSES = [
   "DONE_FOR_DAY",
 ] as const;
 
+function stableEventHash(event: Record<string, unknown>): string {
+  return createHash("sha256")
+    .update(JSON.stringify(event, Object.keys(event).sort()))
+    .digest("hex");
+}
+
+function snapTradeProviderEventId(event: Record<string, unknown>): string {
+  const explicitId = event.event_id ?? event.eventId ?? event.id;
+  if (typeof explicitId === "string" && explicitId.length > 0) return explicitId;
+
+  const brokerageOrderId = typeof event.brokerage_order_id === "string" ? event.brokerage_order_id : "unknown-order";
+  const eventType = typeof event.type === "string" ? event.type : "unknown-type";
+  return `${eventType}:${brokerageOrderId}:${stableEventHash(event)}`;
+}
+
 async function handleOrderExecuted(event: Record<string, unknown>) {
   const brokerageOrderId = event.brokerage_order_id as string;
   const status = event.status as string;
   if (!brokerageOrderId) return;
 
+  const providerEventId = snapTradeProviderEventId(event);
+  const providerEvent = await recordProviderExecutionEvent({
+    provider: "snaptrade",
+    providerEventId,
+    eventType: "ORDER_EXECUTED",
+    externalOrderId: brokerageOrderId,
+    payload: event,
+  });
+  if (providerEvent.processedAt) return;
+
   const order = await prisma.order.findFirst({
     where: { externalOrderId: brokerageOrderId, account: { mode: "LIVE" } },
   });
-  if (!order) return;
+  if (!order) {
+    await markProviderExecutionEventProcessed({ provider: "snaptrade", providerEventId });
+    return;
+  }
 
-  if ((TERMINAL_ORDER_STATUSES as readonly string[]).includes(order.status)) return;
+  if ((TERMINAL_ORDER_STATUSES as readonly string[]).includes(order.status)) {
+    await markProviderExecutionEventProcessed({ provider: "snaptrade", providerEventId });
+    return;
+  }
 
   const mappedStatus = mapSnapTradeOrderStatus(status);
-  await prisma.order.updateMany({
+  const updated = await prisma.order.updateMany({
     where: {
       id: order.id,
       account: { mode: "LIVE" },
@@ -197,6 +232,10 @@ async function handleOrderExecuted(event: Record<string, unknown>) {
       filledAt: mappedStatus === "FILLED" ? new Date() : order.filledAt,
     },
   });
+
+  if (updated.count === 1) {
+    await markProviderExecutionEventProcessed({ provider: "snaptrade", providerEventId });
+  }
 }
 
 function mapSnapTradeOrderStatus(

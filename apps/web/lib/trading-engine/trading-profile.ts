@@ -1,0 +1,194 @@
+import { z } from "zod";
+
+export const TRADING_PROFILE_SCHEMA_VERSION = "trading-profile.v1";
+export const DEFAULT_TRADING_PROFILE_ID = "DEFAULT_TSX_INTRADAY";
+export const DEFAULT_TRADING_PROFILE_VERSION_ID = "DEFAULT_TSX_INTRADAY.v1";
+
+const positiveNumber = z.number().finite().positive();
+const nonNegativeNumber = z.number().finite().nonnegative();
+
+export const TradingProfileSnapshotSchema = z.object({
+  profileId: z.string().min(1),
+  profileVersionId: z.string().min(1),
+  schemaVersion: z.literal(TRADING_PROFILE_SCHEMA_VERSION),
+  name: z.string().min(1),
+  mandate: z.object({
+    minPriceCad: positiveNumber,
+    maxPriceCad: positiveNumber,
+    minAdv20Shares: nonNegativeNumber,
+    minMedianDollarVolumeCad: nonNegativeNumber,
+    requiredDailyBars: z.number().int().positive(),
+  }),
+  dataQuality: z.object({
+    maxQuoteAgeMs: positiveNumber,
+    barStaleMultiplier: positiveNumber,
+    maxQuoteLatestCloseDivergencePct: positiveNumber,
+  }),
+  scanners: z.object({
+    momentum: z.object({
+      minRvol: positiveNumber,
+      minDailyChangePct: z.number().finite(),
+      minQuoteVolumeShares: nonNegativeNumber,
+    }),
+    breakoutCandidate: z.object({
+      resistanceAtrTolerance: positiveNumber,
+      minHeadroomPct: nonNegativeNumber,
+      minRvol: positiveNumber,
+      maxAtrClosePct: positiveNumber,
+    }),
+  }),
+  setups: z.object({
+    breakout: z.object({ minCloseLocation: positiveNumber }),
+    breakoutRetest: z.object({ retestAtrTolerance: positiveNumber }),
+    pullbackInTrend: z.object({ emaAtrTolerance: positiveNumber }),
+    rangeBreakCompression: z.object({ maxCompressionPct: positiveNumber }),
+  }),
+  quality: z.object({
+    minScore: z.number().int().min(0).max(100),
+    maxCurrentSpreadBps: positiveNumber,
+    minRewardRisk: positiveNumber,
+    minStopAtrMultiple: positiveNumber,
+    maxStopAtrMultiple: positiveNumber,
+    maxEntryChaseAtr: positiveNumber,
+    minResistanceRewardRisk: positiveNumber,
+    minBarVolumeSma: nonNegativeNumber,
+    maxAtrClosePct: positiveNumber,
+  }),
+  session: z.object({
+    entryStartMinutes: z.number().int().min(0).max(24 * 60 - 1),
+    entryEndMinutes: z.number().int().min(0).max(24 * 60 - 1),
+  }),
+  risk: z.object({
+    riskPerTradePct: positiveNumber,
+    maxOpenRiskPct: positiveNumber,
+    maxDailyLossPct: positiveNumber,
+    maxDrawdownPct: positiveNumber,
+    maxPositions: z.number().int().positive(),
+    maxSymbolExposurePct: positiveNumber,
+    maxGrossExposurePct: positiveNumber,
+    maxLiquidityParticipationPct: positiveNumber,
+    maxSectorExposurePct: positiveNumber.optional(),
+    maxEntryGapBps: positiveNumber.optional(),
+    maxSlippageBps: positiveNumber.optional(),
+  }),
+}).superRefine((profile, ctx) => {
+  if (profile.mandate.minPriceCad >= profile.mandate.maxPriceCad) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["mandate", "minPriceCad"],
+      message: "Minimum price must be below maximum price",
+    });
+  }
+
+  if (profile.quality.minStopAtrMultiple >= profile.quality.maxStopAtrMultiple) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["quality", "minStopAtrMultiple"],
+      message: "Minimum stop ATR multiple must be below maximum stop ATR multiple",
+    });
+  }
+
+  if (profile.session.entryStartMinutes >= profile.session.entryEndMinutes) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["session", "entryStartMinutes"],
+      message: "Entry start must be before entry end",
+    });
+  }
+
+  if (profile.risk.riskPerTradePct > profile.risk.maxOpenRiskPct) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["risk", "riskPerTradePct"],
+      message: "Per-trade risk cannot exceed the total open-risk cap",
+    });
+  }
+
+  if (profile.risk.maxSymbolExposurePct > profile.risk.maxGrossExposurePct) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["risk", "maxSymbolExposurePct"],
+      message: "Per-symbol exposure cannot exceed the gross exposure cap",
+    });
+  }
+
+  if (profile.risk.maxSectorExposurePct && profile.risk.maxSectorExposurePct > profile.risk.maxGrossExposurePct) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["risk", "maxSectorExposurePct"],
+      message: "Sector exposure cannot exceed the gross exposure cap",
+    });
+  }
+});
+
+export type TradingProfileSnapshot = z.infer<typeof TradingProfileSnapshotSchema>;
+
+export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSnapshotSchema.parse({
+  profileId: DEFAULT_TRADING_PROFILE_ID,
+  profileVersionId: DEFAULT_TRADING_PROFILE_VERSION_ID,
+  schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+  name: "Default TSX intraday paper profile",
+  mandate: {
+    minPriceCad: 3,
+    maxPriceCad: 30,
+    minAdv20Shares: 300_000,
+    minMedianDollarVolumeCad: 5_000_000,
+    requiredDailyBars: 20,
+  },
+  dataQuality: {
+    maxQuoteAgeMs: 15 * 60 * 1000,
+    barStaleMultiplier: 3,
+    maxQuoteLatestCloseDivergencePct: 10,
+  },
+  scanners: {
+    momentum: {
+      minRvol: 1.5,
+      minDailyChangePct: 1,
+      minQuoteVolumeShares: 300_000,
+    },
+    breakoutCandidate: {
+      resistanceAtrTolerance: 0.5,
+      minHeadroomPct: 2,
+      minRvol: 1.1,
+      maxAtrClosePct: 8,
+    },
+  },
+  setups: {
+    breakout: { minCloseLocation: 0.65 },
+    breakoutRetest: { retestAtrTolerance: 0.25 },
+    pullbackInTrend: { emaAtrTolerance: 0.6 },
+    rangeBreakCompression: { maxCompressionPct: 3 },
+  },
+  quality: {
+    minScore: 70,
+    maxCurrentSpreadBps: 75,
+    minRewardRisk: 2,
+    minStopAtrMultiple: 0.5,
+    maxStopAtrMultiple: 2,
+    maxEntryChaseAtr: 1,
+    minResistanceRewardRisk: 2,
+    minBarVolumeSma: 100_000,
+    maxAtrClosePct: 8,
+  },
+  session: {
+    entryStartMinutes: 9 * 60 + 40,
+    entryEndMinutes: 15 * 60 + 30,
+  },
+  risk: {
+    riskPerTradePct: 0.25,
+    maxOpenRiskPct: 1,
+    maxDailyLossPct: 1,
+    maxDrawdownPct: 5,
+    maxPositions: 3,
+    maxSymbolExposurePct: 25,
+    maxGrossExposurePct: 75,
+    maxLiquidityParticipationPct: 2,
+    maxSectorExposurePct: 50,
+    maxEntryGapBps: 75,
+    maxSlippageBps: 50,
+  },
+});
+
+export function resolveTradingProfileSnapshot(profile?: TradingProfileSnapshot): TradingProfileSnapshot {
+  return profile ? TradingProfileSnapshotSchema.parse(profile) : DEFAULT_TRADING_PROFILE;
+}

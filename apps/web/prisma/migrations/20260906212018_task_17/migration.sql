@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "market_quote_snapshots_provider_symbol_venue_providerTs_dataVer" RENAME TO "market_quote_snapshots_provider_symbol_venue_providerTs_dat_key";

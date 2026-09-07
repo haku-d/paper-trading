@@ -139,6 +139,12 @@ describe("trading engine persistence", () => {
         isInCooldown: false,
       },
     });
+    expect(prismaMock.account.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        userId: "user-1",
+        active: true,
+      },
+    }));
     expect(prismaMock.order.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         accountId: "acct-1",
@@ -146,6 +152,31 @@ describe("trading engine persistence", () => {
         side: { in: ["BUY"] },
       }),
     }));
+  });
+
+  it("uses a resolved account id instead of hard-coding the sandbox account", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "live-acct-1" });
+    prismaMock.position.findUnique.mockResolvedValue(null);
+    prismaMock.order.findFirst.mockResolvedValue(null);
+    prismaMock.tradingEngineAnalysis.findUnique.mockResolvedValue(null);
+    prismaMock.tradingEngineAnalysis.findFirst.mockResolvedValue(null);
+
+    const result = await buildTradingEngineHardGateContext({
+      userId: "user-1",
+      accountId: "live-acct-1",
+      symbol: "AAPL",
+      latestBarTime: new Date("2026-08-31T14:05:00.000Z"),
+    });
+
+    expect(result.accountId).toBe("live-acct-1");
+    expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: "live-acct-1",
+        userId: "user-1",
+        active: true,
+      },
+      select: { id: true },
+    });
   });
 
   it("builds cooldown hard-gate context from recent approved analyses", async () => {
@@ -236,6 +267,7 @@ describe("trading engine persistence", () => {
           dailyBars,
           news,
           decisionEvidence,
+          tradingProfile: null,
           summary: {
             quoteUpdatedAt: "2026-08-31T14:04:00.000Z",
             latestBarTime: "2026-05-01T15:05:00.000Z",

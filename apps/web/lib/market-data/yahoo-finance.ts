@@ -3,7 +3,7 @@
 // Uses query1 with automatic fallback to query2
 // ─────────────────────────────────────────────────────
 
-import type { Bar, BarMeta, MarketClock, MarketState, NewsItem, Quote, SearchResult } from "./types";
+import type { Bar, BarMeta, MarketClock, MarketState, MostActiveSymbol, NewsItem, Quote, SearchResult } from "./types";
 import crypto from "node:crypto";
 
 const PRIMARY_BASE = "https://query1.finance.yahoo.com";
@@ -101,6 +101,25 @@ interface YahooSearchResponse {
     providerPublishTime?: number;
     thumbnail?: { resolutions?: Array<{ url?: string }> };
   }>;
+}
+
+interface YahooScreenerQuote {
+  symbol?: string;
+  shortName?: string;
+  exchange?: string;
+  quoteType?: string;
+  regularMarketVolume?: { raw?: number } | number;
+  regularMarketPrice?: { raw?: number } | number;
+  currency?: string;
+}
+
+interface YahooScreenerResponse {
+  finance?: {
+    result?: Array<{
+      quotes?: YahooScreenerQuote[];
+    }>;
+    error?: { code?: string; description?: string } | null;
+  };
 }
 
 // ─────────────────────────────────────────────────────
@@ -325,6 +344,38 @@ export async function searchSymbols(query: string): Promise<SearchResult[]> {
       exchangeDisplay: q.exchDisp ?? q.exchange ?? "",
       quoteType: q.quoteType ?? "EQUITY",
       score: q.score ?? 0,
+    }));
+}
+
+function rawYahooNumber(value: { raw?: number } | number | undefined): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const raw = value?.raw;
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+}
+
+export async function getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol[]> {
+  const count = Math.max(1, Math.min(limit, 100));
+  const path = `/v1/finance/screener/predefined/saved?scrIds=most_actives_ca&count=${count}&region=CA&lang=en-CA`;
+  const res = await fetchWithFallback(path);
+  const data = (await res.json()) as YahooScreenerResponse;
+
+  if (data.finance?.error) {
+    throw new Error(
+      `Yahoo Finance screener error: ${data.finance.error.description ?? data.finance.error.code ?? "unknown error"}`,
+    );
+  }
+
+  const quotes = data.finance?.result?.[0]?.quotes ?? [];
+  return quotes
+    .filter((quote) => quote.symbol)
+    .map((quote) => ({
+      symbol: quote.symbol!,
+      shortName: quote.shortName ?? quote.symbol!,
+      exchange: quote.exchange ?? "",
+      quoteType: quote.quoteType ?? "EQUITY",
+      volume: rawYahooNumber(quote.regularMarketVolume),
+      regularMarketPrice: rawYahooNumber(quote.regularMarketPrice),
+      currency: quote.currency ?? "",
     }));
 }
 

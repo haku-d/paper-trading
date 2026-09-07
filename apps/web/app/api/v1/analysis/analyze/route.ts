@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/auth/request-auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { AnalyzeStockRequestSchema } from "@/lib/validations/analysis";
@@ -35,8 +36,10 @@ export async function POST(request: Request) {
   const { symbol, range, interval, planner } = parsed.data;
 
   try {
+    const account = await resolveAccount(requestAuth, request);
     const result = await runShadowAnalysisForSymbol({
       userId: requestAuth.userId,
+      accountId: account?.id ?? null,
       symbol,
       range,
       interval,

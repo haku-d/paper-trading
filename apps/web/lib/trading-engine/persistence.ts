@@ -11,6 +11,12 @@ import {
   type HardGateContext,
   type RulesBasedDecisionEvidence,
 } from "@/lib/trading-engine/rules-analysis";
+import { type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import {
+  publishTradeActivityEvent,
+  serializeTradeActivityEvent,
+  type TradingEngineAnalysisRecord,
+} from "@/lib/trade-activity/events";
 
 export const TRADING_ENGINE_STRATEGY_VERSION = "rules-mvp-1";
 export const SIGNAL_COOLDOWN_MS = 30 * 60 * 1000;
@@ -52,11 +58,15 @@ const QUALITY_REASON_CODES = {
 interface TradingEngineAnalysisModel {
   findUnique(args: unknown): Promise<{ id: string; qualityPassed: boolean } | null>;
   findFirst(args: unknown): Promise<{ id: string } | null>;
-  upsert(args: unknown): Promise<unknown>;
+  upsert(args: unknown): Promise<TradingEngineAnalysisRecord>;
 }
 
 function tradingEngineAnalysisModel(): TradingEngineAnalysisModel {
   return (prisma as unknown as { tradingEngineAnalysis: TradingEngineAnalysisModel }).tradingEngineAnalysis;
+}
+
+function isPublishableTradingEngineAnalysis(value: TradingEngineAnalysisRecord): boolean {
+  return value.generatedAt instanceof Date && value.barTime instanceof Date;
 }
 
 export function getLatestBarTime(bars: Bar[]): Date | null {
@@ -67,18 +77,29 @@ export function getLatestBarTime(bars: Bar[]): Date | null {
 
 export async function buildTradingEngineHardGateContext(input: {
   userId: string;
+  accountId?: string | null;
   symbol: string;
   latestBarTime: Date | null;
 }): Promise<{ accountId: string | null; hardGateContext: HardGateContext }> {
-  const account = await prisma.account.findFirst({
-    where: {
-      userId: input.userId,
-      active: true,
-      mode: "SANDBOX",
-    },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-  });
+  const account = input.accountId === undefined
+    ? await prisma.account.findFirst({
+        where: {
+          userId: input.userId,
+          active: true,
+        },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+      })
+    : input.accountId
+      ? await prisma.account.findFirst({
+          where: {
+            id: input.accountId,
+            userId: input.userId,
+            active: true,
+          },
+          select: { id: true },
+        })
+      : null;
 
   const accountId = account?.id ?? null;
   const cooldownSince = new Date(Date.now() - SIGNAL_COOLDOWN_MS);
@@ -202,6 +223,7 @@ function buildInputSummary(input: {
   news?: unknown[];
   decisionEvidence?: RulesBasedDecisionEvidence;
   qualityReasons: string[];
+  tradingProfile?: TradingProfileSnapshot;
 }) {
   const latestBarTime = getLatestBarTime(input.bars);
 
@@ -216,6 +238,7 @@ function buildInputSummary(input: {
     dailyBars: input.dailyBars ?? [],
     news: input.news ?? [],
     decisionEvidence: input.decisionEvidence ?? null,
+    tradingProfile: input.tradingProfile ?? null,
     summary: {
       quoteUpdatedAt: input.quote.updatedAt,
       latestBarTime: latestBarTime?.toISOString() ?? null,
@@ -240,6 +263,7 @@ export async function persistTradingEngineAnalysis(input: {
   news?: unknown[];
   decisionEvidence?: RulesBasedDecisionEvidence;
   analysis: AnalyzeStockResponse;
+  tradingProfile?: TradingProfileSnapshot;
 }): Promise<void> {
   const latestBarTime = getLatestBarTime(input.bars);
   if (!latestBarTime) return;
@@ -257,9 +281,10 @@ export async function persistTradingEngineAnalysis(input: {
     news: input.news,
     decisionEvidence: input.decisionEvidence,
     qualityReasons: quality.reasons,
+    tradingProfile: input.tradingProfile,
   });
 
-  await tradingEngineAnalysisModel().upsert({
+  const persistedAnalysis = await tradingEngineAnalysisModel().upsert({
     where: {
       userId_symbol_strategyVersion_barTime: {
         userId: input.userId,
@@ -297,4 +322,11 @@ export async function persistTradingEngineAnalysis(input: {
       inputSummary,
     },
   });
+
+  if (isPublishableTradingEngineAnalysis(persistedAnalysis)) {
+    publishTradeActivityEvent(
+      input.userId,
+      serializeTradeActivityEvent(persistedAnalysis),
+    );
+  }
 }

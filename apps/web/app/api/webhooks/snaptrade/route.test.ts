@@ -26,7 +26,16 @@ vi.mock("@/lib/services/snaptrade", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/durable-jobs", () => ({
+  recordProviderExecutionEvent: vi.fn(),
+  markProviderExecutionEventProcessed: vi.fn(),
+}));
+
 import { prisma } from "@/lib/db";
+import {
+  markProviderExecutionEventProcessed,
+  recordProviderExecutionEvent,
+} from "@/lib/trading-engine/durable-jobs";
 import { POST } from "./route";
 
 const prismaMock = prisma as unknown as {
@@ -35,6 +44,8 @@ const prismaMock = prisma as unknown as {
     updateMany: ReturnType<typeof vi.fn>;
   };
 };
+const recordProviderEventMock = recordProviderExecutionEvent as ReturnType<typeof vi.fn>;
+const markProviderEventProcessedMock = markProviderExecutionEventProcessed as ReturnType<typeof vi.fn>;
 
 function webhookRequest(body: unknown): Request {
   return new Request("http://localhost/api/webhooks/snaptrade", {
@@ -47,6 +58,8 @@ describe("POST /api/webhooks/snaptrade", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.SNAPTRADE_CONSUMER_KEY;
+    recordProviderEventMock.mockResolvedValue({ id: "provider-event-1", processedAt: null });
+    markProviderEventProcessedMock.mockResolvedValue(true);
   });
 
   it("applies order execution events only to matching live orders", async () => {
@@ -70,6 +83,12 @@ describe("POST /api/webhooks/snaptrade", () => {
       }),
     );
 
+    expect(recordProviderEventMock).toHaveBeenCalledWith(expect.objectContaining({
+      provider: "snaptrade",
+      eventType: "ORDER_EXECUTED",
+      externalOrderId: "broker-1",
+      payload: expect.objectContaining({ status: "FILLED" }),
+    }));
     expect(prismaMock.order.findFirst).toHaveBeenCalledWith({
       where: { externalOrderId: "broker-1", account: { mode: "LIVE" } },
     });
@@ -86,6 +105,10 @@ describe("POST /api/webhooks/snaptrade", () => {
         filledAt: expect.any(Date),
       },
     });
+    expect(markProviderEventProcessedMock).toHaveBeenCalledWith(expect.objectContaining({
+      provider: "snaptrade",
+      providerEventId: expect.stringContaining("ORDER_EXECUTED:broker-1:"),
+    }));
     expect(res.status).toBe(200);
   });
 
@@ -101,6 +124,26 @@ describe("POST /api/webhooks/snaptrade", () => {
     );
 
     expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    expect(markProviderEventProcessedMock).toHaveBeenCalledWith(expect.objectContaining({
+      provider: "snaptrade",
+      providerEventId: expect.stringContaining("ORDER_EXECUTED:broker-1:"),
+    }));
+  });
+
+  it("skips already processed duplicate provider events", async () => {
+    recordProviderEventMock.mockResolvedValue({ id: "provider-event-1", processedAt: new Date("2026-09-06T14:00:00.000Z") });
+
+    await POST(
+      webhookRequest({
+        type: "ORDER_EXECUTED",
+        brokerage_order_id: "broker-1",
+        status: "FILLED",
+      }),
+    );
+
+    expect(prismaMock.order.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    expect(markProviderEventProcessedMock).not.toHaveBeenCalled();
   });
 
   it("does not regress an already terminal local order from a stale webhook", async () => {
@@ -122,5 +165,9 @@ describe("POST /api/webhooks/snaptrade", () => {
     );
 
     expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    expect(markProviderEventProcessedMock).toHaveBeenCalledWith(expect.objectContaining({
+      provider: "snaptrade",
+      providerEventId: expect.stringContaining("ORDER_EXECUTED:broker-1:"),
+    }));
   });
 });

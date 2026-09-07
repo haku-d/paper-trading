@@ -25,6 +25,14 @@ export interface RiskRewardDisplayValues {
   riskRewardRatio: number;
 }
 
+export interface AtrRiskRewardInput {
+  direction: EntryPlannerDirection;
+  entryPrice: number;
+  atr14: number | null;
+  riskAtrMultiple?: number;
+  rewardRiskRatio?: number;
+}
+
 export function calculateRiskReward(
   input: EntryPlannerCalculationInput,
 ): RiskRewardCalculation | null {
@@ -68,6 +76,28 @@ export function calculateRiskReward(
 export function roundTo(value: number, decimals: number): number {
   const multiplier = 10 ** decimals;
   return Math.round((value + Number.EPSILON) * multiplier) / multiplier;
+}
+
+export function calculateAtrRiskReward(input: AtrRiskRewardInput): RiskRewardCalculation | null {
+  const riskAtrMultiple = input.riskAtrMultiple ?? 1;
+  const rewardRiskRatio = input.rewardRiskRatio ?? 2;
+
+  if (!Number.isFinite(input.entryPrice) || input.entryPrice <= 0) return null;
+  if (input.atr14 === null || !Number.isFinite(input.atr14) || input.atr14 <= 0) return null;
+  if (!Number.isFinite(riskAtrMultiple) || riskAtrMultiple <= 0) return null;
+  if (!Number.isFinite(rewardRiskRatio) || rewardRiskRatio <= 0) return null;
+
+  const riskPerShare = input.atr14 * riskAtrMultiple;
+  const rewardPerShare = riskPerShare * rewardRiskRatio;
+  const maxLossPercent = (riskPerShare / input.entryPrice) * 100;
+  const targetProfitPercent = (rewardPerShare / input.entryPrice) * 100;
+
+  return calculateRiskReward({
+    direction: input.direction,
+    entryPrice: input.entryPrice,
+    targetProfitPercent,
+    maxLossPercent,
+  });
 }
 
 export function toRiskRewardDisplayValues(

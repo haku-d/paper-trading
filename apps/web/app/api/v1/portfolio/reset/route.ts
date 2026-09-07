@@ -1,22 +1,28 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { buildAccountAccessWhere } from "@/lib/auth/account-access";
+import { authenticateRequest } from "@/lib/auth/request-auth";
 import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 
-export async function POST() {
-  const session = await auth();
-  if (!session?.user?.id) {
+export async function POST(request: Request) {
+  const requestAuth = await authenticateRequest(request);
+  if (!requestAuth?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const limited = rateLimit(`portfolio:reset:${session.user.id}`, {
+  const limited = rateLimit(`portfolio:reset:${requestAuth.userId}`, {
     limit: 5,
     windowMs: 60_000,
   });
   if (limited) return limited;
 
+  const accountWhere = buildAccountAccessWhere(requestAuth, "write");
+  if (!accountWhere) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const account = await prisma.account.findFirst({
-    where: { userId: session.user.id, mode: "SANDBOX", active: true },
+    where: { ...accountWhere, mode: "SANDBOX", active: true },
   });
 
   if (!account) {

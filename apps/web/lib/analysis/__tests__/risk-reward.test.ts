@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateAtrRiskReward,
   calculateRiskReward,
   roundTo,
   toRiskRewardDisplayValues,
@@ -91,6 +92,35 @@ describe("calculateRiskReward", () => {
       rewardPerShare: 9.26,
       riskRewardRatio: 3,
     });
+  });
+});
+
+describe("calculateAtrRiskReward", () => {
+  it("derives an intraday stop from ATR instead of a fixed percent loss", () => {
+    const result = calculateAtrRiskReward({
+      direction: "long",
+      entryPrice: 4.72,
+      atr14: 0.01,
+      riskAtrMultiple: 1,
+      rewardRiskRatio: 2,
+    });
+
+    expect(result).not.toBeNull();
+    if (!result) return;
+
+    expect(result.riskPerShare).toBeCloseTo(0.01);
+    expect(result.rewardPerShare).toBeCloseTo(0.02);
+    expect(result.stopLossPrice).toBeCloseTo(4.71);
+    expect(result.targetPrice).toBeCloseTo(4.74);
+    expect(result.riskRewardRatio).toBeCloseTo(2);
+  });
+
+  it("returns null when ATR is unavailable", () => {
+    expect(calculateAtrRiskReward({
+      direction: "long",
+      entryPrice: 4.72,
+      atr14: null,
+    })).toBeNull();
   });
 });
 

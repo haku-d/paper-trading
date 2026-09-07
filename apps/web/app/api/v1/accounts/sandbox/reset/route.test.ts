@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/auth", () => ({
-  auth: vi.fn(),
+vi.mock("@/lib/auth/request-auth", () => ({
+  authenticateRequest: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -27,11 +27,11 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { auth } from "@/auth";
+import { authenticateRequest } from "@/lib/auth/request-auth";
 import { prisma } from "@/lib/db";
 import { POST } from "./route";
 
-const authMock = auth as ReturnType<typeof vi.fn>;
+const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const prismaMock = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
   account: {
@@ -55,17 +55,17 @@ describe("POST /api/v1/accounts/sandbox/reset", () => {
   it("returns 401 when unauthenticated", async () => {
     authMock.mockResolvedValue(null);
 
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/accounts/sandbox/reset", { method: "POST" }));
 
     expect(res.status).toBe(401);
     await expect(res.json()).resolves.toEqual({ error: "Unauthorized" });
   });
 
   it("returns 404 when sandbox account is not found", async () => {
-    authMock.mockResolvedValue({ user: { id: "user-1" } });
+    authMock.mockResolvedValue({ userId: "user-1", accountId: null, scopes: ["sandbox:write"], mode: "session" });
     prismaMock.account.findFirst.mockResolvedValue(null);
 
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/accounts/sandbox/reset", { method: "POST" }));
 
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({
@@ -74,7 +74,7 @@ describe("POST /api/v1/accounts/sandbox/reset", () => {
   });
 
   it("wipes sandbox activity and restores initial balance", async () => {
-    authMock.mockResolvedValue({ user: { id: "user-1" } });
+    authMock.mockResolvedValue({ userId: "user-1", accountId: null, scopes: ["sandbox:write"], mode: "session" });
     prismaMock.account.findFirst.mockResolvedValue({
       id: "acct-1",
       initialBalance: { toString: () => "10000" },
@@ -83,7 +83,7 @@ describe("POST /api/v1/accounts/sandbox/reset", () => {
       await cb(prismaMock);
     });
 
-    const res = await POST();
+    const res = await POST(new Request("http://localhost/api/v1/accounts/sandbox/reset", { method: "POST" }));
 
     expect(prismaMock.position.deleteMany).toHaveBeenCalledWith({
       where: { accountId: "acct-1" },

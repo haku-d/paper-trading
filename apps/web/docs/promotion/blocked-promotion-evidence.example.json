@@ -1,0 +1,18 @@
+{
+  "profileVersionId": "replace-with-profile-version-id",
+  "strategyVersionId": "replace-with-strategy-version-id",
+  "replayGatePassed": false,
+  "liveShadowSessions": 0,
+  "paperAdvisoryGatePassed": false,
+  "autonomousPaperApproved": false,
+  "paperSessions": 0,
+  "closedPaperTrades": 0,
+  "outOfSampleExpectancy": "0",
+  "profitFactor": "0",
+  "maxDrawdownPct": 0,
+  "maxDrawdownPolicyPct": 5,
+  "unresolvedIncidentCount": 0,
+  "humanSignedBy": null,
+  "humanSignedAt": null,
+  "evidenceUri": "replace-with-evidence-bundle-uri"
+}

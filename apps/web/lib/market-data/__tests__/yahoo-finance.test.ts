@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getNews } from "../yahoo-finance";
+import { getMostActiveSymbols, getNews } from "../yahoo-finance";
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -8,7 +8,7 @@ function jsonResponse(body: unknown): Response {
   });
 }
 
-describe("yahoo-finance getNews", () => {
+describe("yahoo-finance", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
@@ -18,6 +18,48 @@ describe("yahoo-finance getNews", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it("uses the Canadian most-active screener", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        finance: {
+          result: [
+            {
+              quotes: [
+                {
+                  symbol: "CNQ.TO",
+                  shortName: "Canadian Natural Resources Limited",
+                  exchange: "TOR",
+                  quoteType: "EQUITY",
+                  regularMarketVolume: { raw: 12_345_678 },
+                  regularMarketPrice: { raw: 48.25 },
+                  currency: "CAD",
+                },
+              ],
+            },
+          ],
+          error: null,
+        },
+      }),
+    );
+
+    await expect(getMostActiveSymbols(5)).resolves.toEqual([
+      {
+        symbol: "CNQ.TO",
+        shortName: "Canadian Natural Resources Limited",
+        exchange: "TOR",
+        quoteType: "EQUITY",
+        volume: 12_345_678,
+        regularMarketPrice: 48.25,
+        currency: "CAD",
+      },
+    ]);
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(requestUrl.searchParams.get("scrIds")).toBe("most_actives_ca");
+    expect(requestUrl.searchParams.get("region")).toBe("CA");
+    expect(requestUrl.searchParams.get("lang")).toBe("en-CA");
   });
 
   it("uses company metadata and filters unrelated headlines for ambiguous symbols", async () => {

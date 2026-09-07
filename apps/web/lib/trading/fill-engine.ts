@@ -5,7 +5,7 @@
 //   MARKET  → fills immediately at current price ± slippage
 //   LIMIT   → queued; filled by order monitor when price conditions met
 //   STOP    → queued; triggered when price crosses stop level
-//   DAY     → expired by order monitor at/after 4 PM ET
+//   DAY     → expired by order monitor at/after the XTSE session close
 //
 // On every fill:
 //   1. Insert Fill record
@@ -19,10 +19,17 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import type { Account, Order, OrderSide, OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import type { Quote } from "@/lib/market-data/types";
+import { isXtseDayOrderExpiryTime } from "@/lib/trading-engine/xtse-calendar";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { releaseOrderReservation } from "./reservations";
 
 // ─── Helpers ─────────────────────────────────────────
+
+const DEFAULT_MAX_VOLUME_PARTICIPATION_PCT = 2;
+const DEFAULT_COMMISSION_PER_SHARE = new Decimal("0.01");
+const DEFAULT_MIN_COMMISSION = new Decimal("1.00");
+const SIMULATED_DECISION_TO_SUBMISSION_LATENCY_MS = 250;
 
 function isBuySide(side: OrderSide): boolean {
   return side === "BUY" || side === "BUY_TO_COVER";
@@ -34,12 +41,46 @@ function isBuySide(side: OrderSide): boolean {
  * 1 bps = 0.0001 = 0.01%
  */
 function applySlippage(
-  price: number,
+  price: Decimal,
   side: OrderSide,
   slippageBps: number,
-): number {
-  const factor = slippageBps / 10_000;
-  return isBuySide(side) ? price * (1 + factor) : price * (1 - factor);
+): Decimal {
+  const factor = new Decimal(slippageBps).div(10_000);
+  return isBuySide(side) ? price.mul(new Decimal(1).add(factor)) : price.mul(new Decimal(1).sub(factor));
+}
+
+function getExecutableQuotePrice(quote: Quote, side: OrderSide): Decimal {
+  const bid = quote.bidPrice != null ? new Decimal(quote.bidPrice) : null;
+  const ask = quote.askPrice != null ? new Decimal(quote.askPrice) : null;
+  if (isBuySide(side) && ask?.gt(0)) return ask;
+  if (!isBuySide(side) && bid?.gt(0)) return bid;
+  return new Decimal(quote.price);
+}
+
+function estimateParticipationSlippageBps(qty: Decimal, quote: Quote): number {
+  if (!quote.volume || quote.volume <= 0) return 0;
+  const estimatedBps = qty.div(quote.volume).mul(100).mul(10);
+  return estimatedBps.lt(1) ? 0 : estimatedBps.ceil().toNumber();
+}
+
+function volumeConstrainedQty(requestedQty: Decimal, quote: Quote): Decimal {
+  if (!quote.volume || quote.volume <= 0) return requestedQty;
+  const maxQty = new Decimal(quote.volume)
+    .mul(DEFAULT_MAX_VOLUME_PARTICIPATION_PCT)
+    .div(100)
+    .floor();
+  if (maxQty.lte(0)) return new Decimal(0);
+  return Decimal.min(requestedQty, maxQty);
+}
+
+function estimateCommission(qty: Decimal): Decimal {
+  if (qty.lte(0)) return new Decimal(0);
+  return Decimal.max(DEFAULT_MIN_COMMISSION, qty.mul(DEFAULT_COMMISSION_PER_SHARE)).toDecimalPlaces(4);
+}
+
+function describeFillLatency(submittedAt: Date, filledAt: Date): string {
+  const observedLatencyMs = Math.max(0, filledAt.getTime() - submittedAt.getTime());
+  return `simulatedLatencyMs=${SIMULATED_DECISION_TO_SUBMISSION_LATENCY_MS}; observedSubmissionToFillLatencyMs=${observedLatencyMs}`;
 }
 
 // ─── Fill Engine ─────────────────────────────────────
@@ -64,6 +105,12 @@ export class SimulatedFillEngine {
 
     if (order.account.mode !== "SANDBOX") {
       throw new Error(`SimulatedFillEngine called for non-SANDBOX account ${order.accountId}`);
+    }
+
+    const unsupportedReason = this._unsupportedOrderReason(order);
+    if (unsupportedReason) {
+      await this._rejectOrder(order.id, unsupportedReason);
+      return;
     }
 
     // Atomically claim PENDING_NEW so overlapping workers cannot dispatch twice.
@@ -97,18 +144,27 @@ export class SimulatedFillEngine {
   ): Promise<void> {
     try {
       const quote = await marketDataService.getQuote(order.symbol);
-      const rawPrice = quote.price;
-      const fillPrice = new Decimal(
-        applySlippage(rawPrice, order.side, account.slippageBps),
-      ).toDecimalPlaces(4);
+      const executablePrice = getExecutableQuotePrice(quote, order.side);
+      const preliminaryPrice = applySlippage(executablePrice, order.side, account.slippageBps).toDecimalPlaces(4);
 
-      const qty = this._resolveQty(order, fillPrice);
-      if (!qty) {
+      const requestedQty = this._resolveQty(order, preliminaryPrice);
+      if (!requestedQty) {
         await this._rejectOrder(order.id, "Unable to determine order quantity");
         return;
       }
 
-      await this._executeFill(order, account, fillPrice, qty);
+      const qty = volumeConstrainedQty(requestedQty, quote);
+      if (qty.lte(0)) {
+        await this._rejectOrder(order.id, "No simulated liquidity available for fill");
+        return;
+      }
+
+      const fillPrice = applySlippage(
+        executablePrice,
+        order.side,
+        account.slippageBps + estimateParticipationSlippageBps(qty, quote),
+      ).toDecimalPlaces(4);
+      await this._executeFill(order, account, fillPrice, qty, estimateCommission(qty));
     } catch (err) {
       console.error("[FillEngine] _processMarketOrder error:", err);
       await this._rejectOrder(order.id, "Failed to fetch market price");
@@ -122,7 +178,7 @@ export class SimulatedFillEngine {
     fillPrice: Decimal,
     qty: Decimal,
   ): Promise<void> {
-    return this._executeFill(order, order.account, fillPrice, qty);
+    return this._executeFill(order, order.account, fillPrice, qty, new Decimal(0));
   }
 
   private async _executeFill(
@@ -130,9 +186,19 @@ export class SimulatedFillEngine {
     account: Account,
     fillPrice: Decimal,
     qty: Decimal,
+    commission: Decimal,
   ): Promise<void> {
     const isBuy = isBuySide(order.side);
-    const tradeAmount = fillPrice.mul(qty).toDecimalPlaces(4);
+    const existingFilledQty = new Decimal(order.filledQty ?? 0);
+    const orderQty = order.qty ? new Decimal(order.qty) : existingFilledQty.add(qty);
+    const remainingBeforeFill = Decimal.max(new Decimal(0), orderQty.sub(existingFilledQty));
+    const fillQty = Decimal.min(qty, remainingBeforeFill).toDecimalPlaces(8);
+    if (fillQty.lte(0)) return;
+
+    const totalFilledQty = existingFilledQty.add(fillQty).toDecimalPlaces(8);
+    const fullyFilled = totalFilledQty.gte(orderQty);
+    const tradeAmount = fillPrice.mul(fillQty).toDecimalPlaces(4);
+    const commissionAmount = commission.toDecimalPlaces(4);
     const now = new Date();
 
     await prisma.$transaction(async (tx) => {
@@ -150,7 +216,28 @@ export class SimulatedFillEngine {
       });
       if (claimed.count === 0) return;
 
-      await releaseOrderReservation(order, tx);
+      if (fullyFilled) {
+        await releaseOrderReservation(order, tx);
+      } else if (isBuy) {
+        const releasedCash = Decimal.min(new Decimal(order.reservedCash ?? 0), tradeAmount.add(commissionAmount));
+        if (releasedCash.gt(0)) {
+          await tx.$executeRaw`
+            UPDATE "Account"
+            SET "reservedCash" = GREATEST(0, "reservedCash" - ${releasedCash})
+            WHERE "id" = ${order.accountId}
+          `;
+        }
+      } else {
+        const releasedQty = Decimal.min(new Decimal(order.reservedQty ?? 0), fillQty);
+        if (releasedQty.gt(0)) {
+          await tx.$executeRaw`
+            UPDATE "Position"
+            SET "reservedQty" = GREATEST(0, "reservedQty" - ${releasedQty})
+            WHERE "accountId" = ${order.accountId}
+              AND "symbol" = ${order.symbol}
+          `;
+        }
+      }
 
       // ── 1. Insert Fill ──────────────────────────────
       await tx.fill.create({
@@ -158,21 +245,28 @@ export class SimulatedFillEngine {
           orderId: order.id,
           symbol: order.symbol,
           side: order.side,
-          qty,
+          qty: fillQty,
           price: fillPrice,
-          commission: new Decimal(0),
+          commission: commissionAmount,
           filledAt: now,
         },
       });
 
       // ── 2. Update Order ─────────────────────────────
+      const priorAvgPrice = order.filledAvgPrice ? new Decimal(order.filledAvgPrice) : new Decimal(0);
+      const weightedAvgPrice = existingFilledQty.gt(0)
+        ? priorAvgPrice.mul(existingFilledQty).add(fillPrice.mul(fillQty)).div(totalFilledQty).toDecimalPlaces(4)
+        : fillPrice;
       await tx.order.update({
         where: { id: order.id },
         data: {
-          status: "FILLED",
-          filledQty: qty,
-          filledAvgPrice: fillPrice,
-          filledAt: now,
+          status: fullyFilled ? "FILLED" : "PARTIALLY_FILLED",
+          filledQty: totalFilledQty,
+          filledAvgPrice: weightedAvgPrice,
+          filledAt: fullyFilled ? now : null,
+          reservedCash: fullyFilled ? new Decimal(0) : isBuy ? Decimal.max(new Decimal(0), new Decimal(order.reservedCash ?? 0).sub(tradeAmount.add(commissionAmount))) : order.reservedCash,
+          reservedQty: fullyFilled ? new Decimal(0) : isBuy ? order.reservedQty : Decimal.max(new Decimal(0), new Decimal(order.reservedQty ?? 0).sub(fillQty)),
+          statusMessage: describeFillLatency(order.submittedAt, now),
         },
       });
 
@@ -185,7 +279,7 @@ export class SimulatedFillEngine {
 
       if (isBuy) {
         if (existing) {
-          const newQty = new Decimal(existing.quantity).add(qty);
+          const newQty = new Decimal(existing.quantity).add(fillQty);
           const newTotalCost = new Decimal(existing.totalCost).add(tradeAmount);
           const newAvgCost = newTotalCost.div(newQty).toDecimalPlaces(4);
           await tx.position.update({
@@ -201,7 +295,7 @@ export class SimulatedFillEngine {
             data: {
               accountId: account.id,
               symbol: order.symbol,
-              quantity: qty,
+              quantity: fillQty,
               averageCost: fillPrice,
               totalCost: tradeAmount,
             },
@@ -209,13 +303,13 @@ export class SimulatedFillEngine {
         }
       } else {
         // SELL / SELL_SHORT — use average cost for realized P&L
-        if (existing && new Decimal(existing.quantity).gte(qty)) {
+        if (existing && new Decimal(existing.quantity).gte(fillQty)) {
           const avgCost = new Decimal(existing.averageCost);
           const realizedPnl = fillPrice
             .sub(avgCost)
-            .mul(qty)
+            .mul(fillQty)
             .toDecimalPlaces(4);
-          const newQty = new Decimal(existing.quantity).sub(qty);
+          const newQty = new Decimal(existing.quantity).sub(fillQty);
 
           if (newQty.lte(0)) {
             await tx.position.delete({ where: { id: existing.id } });
@@ -238,7 +332,7 @@ export class SimulatedFillEngine {
       }
 
       // ── 4. Update Account.cashBalance ───────────────
-      const cashDelta = isBuy ? tradeAmount.neg() : tradeAmount;
+      const cashDelta = isBuy ? tradeAmount.add(commissionAmount).neg() : tradeAmount.sub(commissionAmount);
       const updatedAccount = await tx.account.update({
         where: { id: account.id },
         data: { cashBalance: { increment: cashDelta } },
@@ -255,11 +349,11 @@ export class SimulatedFillEngine {
           orderId: order.id,
           type: isBuy ? "BUY" : "SELL",
           symbol: order.symbol,
-          qty,
+          qty: fillQty,
           price: fillPrice,
           amount: cashDelta,
           balance: newCashBalance,
-          description: `${isBuy ? "Bought" : "Sold"} ${qty.toFixed(4).replace(/\.?0+$/, "")} ${order.symbol} @ $${fillPrice.toFixed(2)}`,
+          description: `${isBuy ? "Bought" : "Sold"} ${fillQty.toFixed(4).replace(/\.?0+$/, "")} ${order.symbol} @ $${fillPrice.toFixed(2)}${commissionAmount.gt(0) ? `; commission $${commissionAmount.toFixed(2)}` : ""}`,
           occurredAt: now,
         },
       });
@@ -301,8 +395,8 @@ export class SimulatedFillEngine {
     const openOrders = await prisma.order.findMany({
       where: {
         ...(accountId ? { accountId } : {}),
-        status: { in: ["OPEN", "ACCEPTED"] },
-        orderType: { in: ["LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP"] },
+        status: { in: ["OPEN", "ACCEPTED", "PARTIALLY_FILLED"] },
+        orderType: { in: ["MARKET", "LIMIT", "STOP", "STOP_LIMIT", "TRAILING_STOP"] },
         account: { mode: "SANDBOX" },
       },
       include: { account: true },
@@ -315,21 +409,32 @@ export class SimulatedFillEngine {
     const quoteMap = new Map(quotes.map((q) => [q.symbol, q]));
 
     for (const order of openOrders) {
+      const unsupportedReason = this._unsupportedOrderReason(order);
+      if (unsupportedReason) {
+        await this._rejectOrder(order.id, unsupportedReason);
+        continue;
+      }
+
       const quote = quoteMap.get(order.symbol);
       if (!quote) continue;
 
-      const fillPrice = this._checkFillCondition(order, quote.price);
+      const fillPrice = this._checkFillCondition(order, quote);
       if (fillPrice === null) continue;
 
-      const qty = this._resolveQty(order, fillPrice);
-      if (!qty) continue;
+      const requestedQty = this._resolveQty(order, fillPrice);
+      if (!requestedQty) continue;
+
+      const qty = volumeConstrainedQty(requestedQty, quote);
+      if (qty.lte(0)) continue;
+      const realisticFillPrice = this._applyPendingOrderRealism(order, order.account, quote, fillPrice, qty);
 
       try {
         await this._executeFill(
           order as Order & { account: Account },
           order.account,
-          fillPrice,
+          realisticFillPrice,
           qty,
+          estimateCommission(qty),
         );
       } catch (err) {
         console.error(`[FillEngine] Failed to fill order ${order.id}:`, err);
@@ -338,16 +443,13 @@ export class SimulatedFillEngine {
   }
 
   /**
-   * Expires DAY orders that are still open after 4:00 PM ET.
+   * Expires DAY orders that are still open after the XTSE session close.
    * Called by the order monitor.
    */
   async expireDayOrders(accountId?: string): Promise<void> {
     const now = new Date();
-    // Convert to ET
-    const etStr = now.toLocaleString("en-US", { timeZone: "America/New_York" });
-    const etNow = new Date(etStr);
 
-    if (etNow.getHours() >= 16) {
+    if (isXtseDayOrderExpiryTime({ now: () => now })) {
       const expirableOrders = await prisma.order.findMany({
         where: {
           ...(accountId ? { accountId } : {}),
@@ -393,41 +495,52 @@ export class SimulatedFillEngine {
   /** Returns the fill price if order conditions are satisfied, else null. */
   private _checkFillCondition(
     order: Order,
-    currentPrice: number,
+    quote: Quote,
   ): Decimal | null {
     const isBuy = isBuySide(order.side);
+    const executablePrice = getExecutableQuotePrice(quote, order.side);
+
+    if (order.orderType === "MARKET") {
+      return executablePrice;
+    }
 
     if (order.orderType === "LIMIT") {
       if (!order.limitPrice) return null;
-      const limit = Number(order.limitPrice);
-      if (isBuy && currentPrice <= limit) return new Decimal(limit);
-      if (!isBuy && currentPrice >= limit) return new Decimal(limit);
+      const limit = new Decimal(order.limitPrice);
+      if (isBuy && executablePrice.lte(limit)) return limit;
+      if (!isBuy && executablePrice.gte(limit)) return limit;
     } else if (order.orderType === "STOP") {
       if (!order.stopPrice) return null;
-      const stop = Number(order.stopPrice);
-      if (isBuy && currentPrice >= stop) return new Decimal(currentPrice);
-      if (!isBuy && currentPrice <= stop) return new Decimal(currentPrice);
+      const stop = new Decimal(order.stopPrice);
+      if (isBuy && executablePrice.gte(stop)) return executablePrice;
+      if (!isBuy && executablePrice.lte(stop)) return executablePrice;
     } else if (order.orderType === "STOP_LIMIT") {
       if (!order.stopPrice || !order.limitPrice) return null;
-      const stop = Number(order.stopPrice);
-      const limit = Number(order.limitPrice);
-      // Buy stop-limit: stop triggered when price >= stop, fill at limit (if still reachable)
-      if (isBuy && currentPrice >= stop && currentPrice <= limit)
-        return new Decimal(limit);
-      // Sell stop-limit: stop triggered when price <= stop, fill at limit (if still reachable)
-      if (!isBuy && currentPrice <= stop && currentPrice >= limit)
-        return new Decimal(limit);
-    } else if (order.orderType === "TRAILING_STOP") {
-      // Simple trailing stop: treat trailPrice as an absolute stop floor/ceiling
-      const trailStop = order.trailPrice ? Number(order.trailPrice) : null;
-      if (trailStop !== null) {
-        if (isBuy && currentPrice >= trailStop)
-          return new Decimal(currentPrice);
-        if (!isBuy && currentPrice <= trailStop)
-          return new Decimal(currentPrice);
-      }
+      const stop = new Decimal(order.stopPrice);
+      const limit = new Decimal(order.limitPrice);
+      if (isBuy && executablePrice.gte(stop) && executablePrice.lte(limit)) return limit;
+      if (!isBuy && executablePrice.lte(stop) && executablePrice.gte(limit)) return limit;
     }
 
+    return null;
+  }
+
+  private _applyPendingOrderRealism(order: Order, account: Account, quote: Quote, triggeredPrice: Decimal, qty: Decimal): Decimal {
+    const slippageBps = account.slippageBps + estimateParticipationSlippageBps(qty, quote);
+    if (order.orderType === "STOP") {
+      return applySlippage(getExecutableQuotePrice(quote, order.side), order.side, slippageBps).toDecimalPlaces(4);
+    }
+    return applySlippage(triggeredPrice, order.side, slippageBps).toDecimalPlaces(4);
+  }
+
+  private _unsupportedOrderReason(order: Order): string | null {
+    if (order.extendedHours) return "Sandbox fill engine does not support extended-hours orders";
+    if (order.timeInForce === "IOC" || order.timeInForce === "FOK") {
+      return `Sandbox fill engine does not support ${order.timeInForce} orders`;
+    }
+    if (order.orderType === "TRAILING_STOP") {
+      return "Sandbox fill engine does not support trailing stop orders";
+    }
     return null;
   }
 

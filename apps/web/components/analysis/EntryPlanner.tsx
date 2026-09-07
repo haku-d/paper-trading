@@ -9,7 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
+  calculateAtrRiskReward,
   calculateRiskReward,
+  roundTo,
   toRiskRewardDisplayValues,
   type RiskRewardCalculation,
 } from "@/lib/analysis/risk-reward";
@@ -17,6 +19,7 @@ import { type EntryPlannerDirection } from "@/lib/analysis/types";
 
 interface EntryPlannerProps {
   quotePrice?: number | null;
+  atr14?: number | null;
   canAnalyze?: boolean;
   isAnalyzing?: boolean;
   showHeader?: boolean;
@@ -49,6 +52,7 @@ function ResultRow({ label, value }: { label: string; value: string }) {
 
 export function EntryPlanner({
   quotePrice,
+  atr14,
   canAnalyze = true,
   isAnalyzing = false,
   showHeader = true,
@@ -63,11 +67,26 @@ export function EntryPlanner({
   const [targetProfitPercent, setTargetProfitPercent] = React.useState("10");
   const [maxLossPercent, setMaxLossPercent] = React.useState("5");
   const [entryEdited, setEntryEdited] = React.useState(false);
+  const [riskEdited, setRiskEdited] = React.useState(false);
 
   React.useEffect(() => {
     if (entryEdited || !quotePrice || !Number.isFinite(quotePrice)) return;
     setEntryPrice(quotePrice.toFixed(2));
   }, [entryEdited, quotePrice]);
+
+  React.useEffect(() => {
+    if (riskEdited || !quotePrice || !Number.isFinite(quotePrice)) return;
+
+    const atrCalculation = calculateAtrRiskReward({
+      direction,
+      entryPrice: quotePrice,
+      atr14: atr14 ?? null,
+    });
+    if (!atrCalculation) return;
+
+    setMaxLossPercent(String(roundTo(atrCalculation.maxLossPercent, 2)));
+    setTargetProfitPercent(String(roundTo(atrCalculation.targetProfitPercent, 2)));
+  }, [atr14, direction, quotePrice, riskEdited]);
 
   const parsedEntryPrice = parsePositiveNumber(entryPrice);
   const parsedTargetProfitPercent = parsePositiveNumber(targetProfitPercent);
@@ -156,7 +175,10 @@ export function EntryPlanner({
               min="0"
               step="0.1"
               value={targetProfitPercent}
-              onChange={(event) => setTargetProfitPercent(event.target.value)}
+              onChange={(event) => {
+                setRiskEdited(true);
+                setTargetProfitPercent(event.target.value);
+              }}
               aria-invalid={targetProfitPercent.trim() !== "" && !parsedTargetProfitPercent}
             />
             {targetProfitPercent.trim() !== "" && !parsedTargetProfitPercent ? (
@@ -173,7 +195,10 @@ export function EntryPlanner({
               min="0"
               step="0.1"
               value={maxLossPercent}
-              onChange={(event) => setMaxLossPercent(event.target.value)}
+              onChange={(event) => {
+                setRiskEdited(true);
+                setMaxLossPercent(event.target.value);
+              }}
               aria-invalid={maxLossPercent.trim() !== "" && !parsedMaxLossPercent}
             />
             {maxLossPercent.trim() !== "" && !parsedMaxLossPercent ? (

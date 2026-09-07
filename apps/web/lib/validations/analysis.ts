@@ -11,10 +11,18 @@ export const AnalysisRangeSchema = z.enum([
 
 export const AnalysisIntervalSchema = z.enum([
   "1m",
+  "2m",
   "5m",
+  "15m",
   "30m",
+  "60m",
+  "90m",
   "1h",
   "1d",
+  "5d",
+  "1wk",
+  "1mo",
+  "3mo",
 ]);
 
 export const EntryPlannerDirectionSchema = z.enum(["long", "short"]);
@@ -206,11 +214,22 @@ export const AnalyzeStockSuccessSchema = z
     analysis: AnalyzeStockResponseSchema,
     dataContext: z.object({
       symbol: SymbolSchema,
-      range: AnalysisRangeSchema,
-      interval: AnalysisIntervalSchema,
-      barsUsed: z.number().int().min(0),
+      mandateData: z.object({
+        range: AnalysisRangeSchema,
+        interval: AnalysisIntervalSchema,
+        barsUsed: z.number().int().min(0),
+        purpose: z.literal("mandate_eligibility"),
+      }),
+      decisionData: z.object({
+        interval: AnalysisIntervalSchema,
+        purpose: z.literal("scanner_setup_and_trade_decision"),
+        barsUsed: z.number().int().min(0),
+        latestBarAt: z.string().datetime().nullable(),
+      }),
+      quote: z.object({
+        updatedAt: z.string().datetime().optional(),
+      }),
       newsUsed: z.number().int().min(0),
-      quoteUpdatedAt: z.string().datetime().optional(),
     }),
   })
   .strict();
