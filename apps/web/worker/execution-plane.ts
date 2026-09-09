@@ -62,7 +62,10 @@ export function startExecutionPlaneWorker(
   if (config.equitySnapshots) startEquitySnapshotter();
   if (config.liveAccountSync) startLiveAccountSyncer();
   if (config.shadowScanner && config.scannerUserId) {
-    startWatchlistScanner({ userId: config.scannerUserId });
+    startWatchlistScanner({
+      userId: config.scannerUserId,
+      autonomousPaperEngine: config.autonomousPaperEngine,
+    });
   } else if (config.shadowScanner) {
     console.warn("[ExecutionPlaneWorker] Shadow scanner enabled but no user is selected; start the worker from an authenticated session so analyses can be persisted for that user.");
   }

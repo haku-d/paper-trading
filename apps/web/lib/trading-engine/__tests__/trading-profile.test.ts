@@ -68,16 +68,41 @@ describe("trading profile contract", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects sector exposure above the gross exposure cap", () => {
-    const result = TradingProfileSnapshotSchema.safeParse({
-      ...DEFAULT_TRADING_PROFILE,
-      risk: {
-        ...DEFAULT_TRADING_PROFILE.risk,
-        maxSectorExposurePct: 80,
-        maxGrossExposurePct: 75,
+  it("safely merges partial or legacy profile configs with default values", () => {
+    const partialProfile = {
+      profileId: "custom-profile",
+      profileVersionId: "custom-version",
+      name: "Custom Profile",
+      mandate: {
+        minPriceCad: 5,
+        maxPriceCad: 25,
       },
-    });
+      quality: {
+        minScore: 80,
+      },
+    };
 
-    expect(result.success).toBe(false);
+    const resolved = resolveTradingProfileSnapshot(partialProfile);
+
+    expect(resolved.profileId).toBe("custom-profile");
+    expect(resolved.mandate.minPriceCad).toBe(5);
+    expect(resolved.mandate.maxPriceCad).toBe(25);
+    expect(resolved.mandate.minAdv20Shares).toBe(DEFAULT_TRADING_PROFILE.mandate.minAdv20Shares);
+    expect(resolved.quality.minScore).toBe(80);
+    expect(resolved.dataQuality).toEqual(DEFAULT_TRADING_PROFILE.dataQuality);
+    expect(resolved.scanners).toEqual(DEFAULT_TRADING_PROFILE.scanners);
+    expect(resolved.setups).toEqual(DEFAULT_TRADING_PROFILE.setups);
+  });
+
+  it("falls back to default profile when given completely invalid structure", () => {
+    const invalidProfile = {
+      mandate: {
+        minPriceCad: 50,
+        maxPriceCad: 5, // invalid bounds
+      },
+    };
+
+    const resolved = resolveTradingProfileSnapshot(invalidProfile);
+    expect(resolved).toEqual(DEFAULT_TRADING_PROFILE);
   });
 });

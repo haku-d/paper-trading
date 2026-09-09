@@ -175,6 +175,36 @@ export async function getEngineDashboardStatus(input: {
   };
 }
 
+export async function getEngineStrategyMetrics(input: { accountId: string }) {
+  const closedTrades = await db().tradeEpisode.findMany({
+    where: { accountId: input.accountId, status: "CLOSED" },
+  });
+
+  let totalPnl = new Decimal(0);
+  let grossProfit = new Decimal(0);
+  let grossLoss = new Decimal(0);
+
+  for (const trade of closedTrades) {
+    const pnl = trade.realizedPnl;
+    totalPnl = totalPnl.plus(pnl);
+    if (pnl.gt(0)) {
+      grossProfit = grossProfit.plus(pnl);
+    } else if (pnl.lt(0)) {
+      grossLoss = grossLoss.plus(pnl.abs());
+    }
+  }
+
+  const expectancy = closedTrades.length > 0 ? totalPnl.div(closedTrades.length).toDecimalPlaces(4) : new Decimal(0);
+  const profitFactor = grossLoss.gt(0) ? grossProfit.div(grossLoss).toDecimalPlaces(4) : (grossProfit.gt(0) ? new Decimal(9999) : new Decimal(0));
+
+  return {
+    closedTrades: closedTrades.length,
+    expectancy: expectancy.toFixed(4),
+    profitFactor: profitFactor.toFixed(4),
+    totalPnl: totalPnl.toFixed(4),
+  };
+}
+
 export async function getEngineFunnel(input: { accountId: string }) {
   const where = { accountId: input.accountId };
   const [universeIncluded, scannerPassed, signalsTriggered, qualityPassed, qualityRejected, riskApproved, riskRejected, plans, entries, openTrades, closedTrades] = await Promise.all([

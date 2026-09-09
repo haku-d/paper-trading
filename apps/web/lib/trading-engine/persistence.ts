@@ -87,7 +87,7 @@ export async function buildTradingEngineHardGateContext(input: {
           userId: input.userId,
           active: true,
         },
-        select: { id: true },
+        select: { id: true, mode: true },
         orderBy: { createdAt: "asc" },
       })
     : input.accountId
@@ -97,7 +97,7 @@ export async function buildTradingEngineHardGateContext(input: {
             userId: input.userId,
             active: true,
           },
-          select: { id: true },
+          select: { id: true, mode: true },
         })
       : null;
 
@@ -155,6 +155,7 @@ export async function buildTradingEngineHardGateContext(input: {
       hasActivePlanOrEntry: Boolean(activeEntry),
       hasDuplicateSignal: Boolean(duplicateSignal?.qualityPassed),
       isInCooldown: Boolean(cooldownSignal),
+      isSandboxAccount: account?.mode === "SANDBOX",
     },
   };
 }
@@ -264,9 +265,9 @@ export async function persistTradingEngineAnalysis(input: {
   decisionEvidence?: RulesBasedDecisionEvidence;
   analysis: AnalyzeStockResponse;
   tradingProfile?: TradingProfileSnapshot;
-}): Promise<void> {
+}): Promise<TradingEngineAnalysisRecord | null> {
   const latestBarTime = getLatestBarTime(input.bars);
-  if (!latestBarTime) return;
+  if (!latestBarTime) return null;
 
   const quality = extractQualitySummary(input.analysis);
   const quoteUpdatedAtMs = Date.parse(input.quote.updatedAt);
@@ -329,4 +330,6 @@ export async function persistTradingEngineAnalysis(input: {
       serializeTradeActivityEvent(persistedAnalysis),
     );
   }
+
+  return persistedAnalysis;
 }

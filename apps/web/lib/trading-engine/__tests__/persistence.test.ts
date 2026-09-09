@@ -118,7 +118,7 @@ describe("trading engine persistence", () => {
   });
 
   it("builds duplicate, position, and active-entry hard-gate context", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
     prismaMock.position.findUnique.mockResolvedValue({ quantity: 10 });
     prismaMock.order.findFirst.mockResolvedValue({ id: "ord-1" });
     prismaMock.tradingEngineAnalysis.findUnique.mockResolvedValue({ id: "analysis-1", qualityPassed: true });
@@ -137,6 +137,7 @@ describe("trading engine persistence", () => {
         hasActivePlanOrEntry: true,
         hasDuplicateSignal: true,
         isInCooldown: false,
+        isSandboxAccount: true,
       },
     });
     expect(prismaMock.account.findFirst).toHaveBeenCalledWith(expect.objectContaining({
@@ -155,7 +156,7 @@ describe("trading engine persistence", () => {
   });
 
   it("uses a resolved account id instead of hard-coding the sandbox account", async () => {
-    prismaMock.account.findFirst.mockResolvedValue({ id: "live-acct-1" });
+    prismaMock.account.findFirst.mockResolvedValue({ id: "live-acct-1", mode: "LIVE" });
     prismaMock.position.findUnique.mockResolvedValue(null);
     prismaMock.order.findFirst.mockResolvedValue(null);
     prismaMock.tradingEngineAnalysis.findUnique.mockResolvedValue(null);
@@ -175,8 +176,9 @@ describe("trading engine persistence", () => {
         userId: "user-1",
         active: true,
       },
-      select: { id: true },
+      select: { id: true, mode: true },
     });
+    expect(result.hardGateContext.isSandboxAccount).toBe(false);
   });
 
   it("builds cooldown hard-gate context from recent approved analyses", async () => {

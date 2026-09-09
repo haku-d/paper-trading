@@ -45,11 +45,22 @@ vi.mock("@/lib/market-data/market-data-service", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/autonomous-fill-reconciler", () => ({
+  reconcileAutonomousPaperFills: vi.fn().mockResolvedValue(0),
+}));
+
+vi.mock("@/lib/trading-engine/trade-lifecycle", () => ({
+  findTradeOrderLegRole: vi.fn().mockResolvedValue(null),
+  prepareOcoExitFill: vi.fn().mockResolvedValue({ autonomousExit: false, allowed: true }),
+}));
+
 // ─── Imports (after vi.mock) ──────────────────────────────────────────────────
 
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { SimulatedFillEngine } from "@/lib/trading/fill-engine";
+import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { findTradeOrderLegRole, prepareOcoExitFill } from "@/lib/trading-engine/trade-lifecycle";
 
 // ─── Typed mock helpers ───────────────────────────────────────────────────────
 
@@ -68,6 +79,9 @@ const mdsMock = marketDataService as unknown as {
   getQuote: ReturnType<typeof vi.fn>;
   getQuotes: ReturnType<typeof vi.fn>;
 };
+const reconcileFillsMock = vi.mocked(reconcileAutonomousPaperFills);
+const findLegRoleMock = vi.mocked(findTradeOrderLegRole);
+const prepareOcoExitFillMock = vi.mocked(prepareOcoExitFill);
 
 // ─── Fixture factories ────────────────────────────────────────────────────────
 
@@ -440,6 +454,21 @@ describe("SimulatedFillEngine", () => {
       expect(new Decimal(fillArg.price).toFixed(4)).toBe("99.9500");
     });
 
+    it("fills an autonomous order completely instead of leaving an unmanaged partial position", async () => {
+      const account = makeAccount({ slippageBps: 0 });
+      const order = makeOrder({ orderType: "MARKET", side: "BUY", qty: new Decimal("10") });
+      prismaMock.order.findFirst.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue({ ...makeQuote("AAPL", 100), volume: 100 });
+      findLegRoleMock.mockResolvedValueOnce("ENTRY");
+      const txMock = setupTransactionMock(null);
+
+      await engine.processNewOrder("order-1");
+
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.qty).toFixed(8)).toBe("10.00000000");
+    });
+
     it("adds participation slippage for large market orders", async () => {
       const account = makeAccount({ slippageBps: 0 });
       const order = makeOrder({ orderType: "MARKET", side: "BUY", qty: new Decimal("20000") });
@@ -452,6 +481,28 @@ describe("SimulatedFillEngine", () => {
 
       const fillArg = txMock.fill.create.mock.calls[0][0].data;
       expect(new Decimal(fillArg.price).toFixed(4)).toBe("100.2000");
+    });
+
+    it("does not reject an order whose fill committed when lifecycle reconciliation fails", async () => {
+      const account = makeAccount();
+      const order = makeOrder({ orderType: "MARKET" });
+      prismaMock.order.findFirst.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("AAPL", 150));
+      setupTransactionMock(null);
+      reconcileFillsMock.mockRejectedValueOnce(new Error("reconciliation failed"));
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await engine.processNewOrder("order-1");
+
+      expect(prismaMock.order.update).not.toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ status: "REJECTED" }),
+      }));
+      expect(errSpy).toHaveBeenCalledWith(
+        "[FillEngine] Fill order-1 committed but lifecycle reconciliation failed:",
+        expect.any(Error),
+      );
+      errSpy.mockRestore();
     });
 
     it("rejects order when getQuote throws", async () => {
@@ -524,6 +575,20 @@ describe("SimulatedFillEngine", () => {
   // ── _executeFill — BUY side ────────────────────────────────────────────────
 
   describe("_executeFill — BUY (via executeFill)", () => {
+    it("does not create fill side effects when an OCO exit is no longer eligible", async () => {
+      const account = makeAccount();
+      const order = makeOrder({ side: "SELL", qty: new Decimal("10") });
+      const txMock = setupTransactionMock(makePosition());
+      prepareOcoExitFillMock.mockResolvedValueOnce({ autonomousExit: true, allowed: false });
+
+      await engine.executeFill({ ...order, account }, new Decimal("150"), new Decimal("10"));
+
+      expect(txMock.fill.create).not.toHaveBeenCalled();
+      expect(txMock.position.update).not.toHaveBeenCalled();
+      expect(txMock.account.update).not.toHaveBeenCalled();
+      expect(reconcileFillsMock).not.toHaveBeenCalled();
+    });
+
     it("creates a new position when none exists", async () => {
       const account = makeAccount({ cashBalance: new Decimal("10000") });
       const order = makeOrder({ side: "BUY", qty: new Decimal("10") });
@@ -544,6 +609,7 @@ describe("SimulatedFillEngine", () => {
         }),
       );
       expect(txMock.position.update).not.toHaveBeenCalled();
+      expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: "acct-1", orderId: "order-1" });
     });
 
     it("updates existing position with blended average cost", async () => {

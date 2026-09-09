@@ -4,6 +4,11 @@ import { snapTradeService } from "@/lib/services/snaptrade";
 let _interval: ReturnType<typeof setInterval> | null = null;
 const INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
+function isLiveAccountSyncDisabled(): boolean {
+  const value = process.env.TRADING_WORKER_DISABLE_LIVE_ACCOUNT_SYNC;
+  return value === "1" || value?.toLowerCase() === "true";
+}
+
 async function syncAllLiveAccounts(): Promise<void> {
   const liveAccounts = await prisma.account.findMany({
     where: { mode: "LIVE", active: true },
@@ -23,6 +28,7 @@ async function syncAllLiveAccounts(): Promise<void> {
 }
 
 export function startLiveAccountSyncer(): void {
+  if (isLiveAccountSyncDisabled()) return;
   if (_interval) return;
   console.log("[LiveAccountSyncer] Starting — syncing every 5 min");
   syncAllLiveAccounts().catch(console.error);

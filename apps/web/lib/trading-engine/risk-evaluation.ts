@@ -127,13 +127,28 @@ export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): Risk
     addReason(reasons, RISK_REJECTION_REASON_CODES.quantityRoundsToZero);
   }
 
-  const cashLimitedQty = entryPrice.gt(0) ? cashAvailable.div(entryPrice).floor() : decimal(0);
-  if (cashLimitedQty.lt(approvedQty)) {
-    approvedQty = cashLimitedQty;
-  }
+  const remainingGrossExposure = maxGrossExposureAmount.minus(grossExposureAmount);
+  const remainingSymbolExposure = maxSymbolExposureAmount.minus(symbolExposureAmount);
+  const remainingSectorExposure = maxSectorExposureAmount.minus(sectorExposureAmount);
+  const maxLiquidityQty = decimal(liquidity.averageDailyVolumeShares)
+    .mul(profile.risk.maxLiquidityParticipationPct)
+    .div(100)
+    .floor();
+  const quantityCaps = [
+    entryPrice.gt(0) ? cashAvailable.div(entryPrice).floor() : decimal(0),
+    entryPrice.gt(0) ? Decimal.max(remainingGrossExposure, 0).div(entryPrice).floor() : decimal(0),
+    entryPrice.gt(0) ? Decimal.max(remainingSymbolExposure, 0).div(entryPrice).floor() : decimal(0),
+    entryPrice.gt(0) ? Decimal.max(remainingSectorExposure, 0).div(entryPrice).floor() : decimal(0),
+    maxLiquidityQty,
+  ];
+  approvedQty = quantityCaps.reduce((smallest, cap) => Decimal.min(smallest, cap), approvedQty);
 
   if (approvedQty.lte(0)) {
-    addReason(reasons, RISK_REJECTION_REASON_CODES.cashUnavailable);
+    if (cashAvailable.lt(entryPrice)) addReason(reasons, RISK_REJECTION_REASON_CODES.cashUnavailable);
+    if (remainingGrossExposure.lt(entryPrice)) addReason(reasons, RISK_REJECTION_REASON_CODES.grossExposureLimitExceeded);
+    if (remainingSymbolExposure.lt(entryPrice)) addReason(reasons, RISK_REJECTION_REASON_CODES.symbolExposureLimitExceeded);
+    if (remainingSectorExposure.lt(entryPrice)) addReason(reasons, RISK_REJECTION_REASON_CODES.sectorExposureLimitExceeded);
+    if (maxLiquidityQty.lte(0)) addReason(reasons, RISK_REJECTION_REASON_CODES.liquidityParticipationExceeded);
   }
 
   const riskAmount = approvedQty.mul(riskPerShare);
@@ -147,25 +162,6 @@ export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): Risk
     addReason(reasons, RISK_REJECTION_REASON_CODES.openRiskLimitExceeded);
   }
 
-  if (grossExposureAmount.plus(buyingPowerRequired).gt(maxGrossExposureAmount)) {
-    addReason(reasons, RISK_REJECTION_REASON_CODES.grossExposureLimitExceeded);
-  }
-
-  if (symbolExposureAmount.plus(buyingPowerRequired).gt(maxSymbolExposureAmount)) {
-    addReason(reasons, RISK_REJECTION_REASON_CODES.symbolExposureLimitExceeded);
-  }
-
-  if (sectorExposureAmount.plus(buyingPowerRequired).gt(maxSectorExposureAmount)) {
-    addReason(reasons, RISK_REJECTION_REASON_CODES.sectorExposureLimitExceeded);
-  }
-
-  const maxLiquidityQty = decimal(liquidity.averageDailyVolumeShares)
-    .mul(profile.risk.maxLiquidityParticipationPct)
-    .div(100)
-    .floor();
-  if (approvedQty.gt(maxLiquidityQty)) {
-    addReason(reasons, RISK_REJECTION_REASON_CODES.liquidityParticipationExceeded);
-  }
 
   if (proposedTrade.latestPrice) {
     const latestPrice = decimal(proposedTrade.latestPrice);

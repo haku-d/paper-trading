@@ -1,3 +1,4 @@
+import { resolveExecutionPlaneWorkerConfig } from "./worker/execution-plane";
 import { startEquitySnapshotter, stopEquitySnapshotter } from "./lib/trading/equity-snapshotter";
 import { startLiveAccountSyncer, stopLiveAccountSyncer } from "./lib/trading/live-account-syncer";
 import { startOrderMonitor, stopOrderMonitor } from "./lib/trading/order-monitor";
@@ -13,9 +14,11 @@ export function registerNodeInstrumentation() {
     return;
   }
 
-  startOrderMonitor();
-  startEquitySnapshotter();
-  startLiveAccountSyncer();
+  const config = resolveExecutionPlaneWorkerConfig();
+
+  if (config.orderDispatch) startOrderMonitor();
+  if (config.equitySnapshots) startEquitySnapshotter();
+  if (config.liveAccountSync) startLiveAccountSyncer();
 }
 
 export function cleanupNodeInstrumentation() {

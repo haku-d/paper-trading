@@ -168,7 +168,7 @@ describe("evaluateRiskDecision", () => {
     ]));
   });
 
-  it("rejects gross, symbol, and sector exposure breaches", () => {
+  it("caps quantity at gross, symbol, and sector exposure limits", () => {
     const decision = evaluate({
       portfolio: {
         ...baseInput.portfolio,
@@ -178,15 +178,15 @@ describe("evaluateRiskDecision", () => {
       },
     });
 
-    expect(decision.outcome).toBe("REJECT");
-    expect(decision.reasonCodes).toEqual(expect.arrayContaining([
-      RISK_REJECTION_REASON_CODES.grossExposureLimitExceeded,
-      RISK_REJECTION_REASON_CODES.symbolExposureLimitExceeded,
-      RISK_REJECTION_REASON_CODES.sectorExposureLimitExceeded,
-    ]));
+    expect(decision).toMatchObject({
+      outcome: "APPROVE",
+      approvedQty: "832",
+      riskAmount: "249.6000",
+      buyingPowerRequired: "10483.2000",
+    });
   });
 
-  it("rejects liquidity participation, gap, and slippage breaches", () => {
+  it("caps liquidity participation while still rejecting gap and slippage breaches", () => {
     const decision = evaluate({
       proposedTrade: {
         ...baseInput.proposedTrade,
@@ -198,10 +198,10 @@ describe("evaluateRiskDecision", () => {
 
     expect(decision.outcome).toBe("REJECT");
     expect(decision.reasonCodes).toEqual(expect.arrayContaining([
-      RISK_REJECTION_REASON_CODES.liquidityParticipationExceeded,
       RISK_REJECTION_REASON_CODES.gapLimitExceeded,
       RISK_REJECTION_REASON_CODES.slippageLimitExceeded,
     ]));
+    expect(decision.reasonCodes).not.toContain(RISK_REJECTION_REASON_CODES.liquidityParticipationExceeded);
   });
 
   it("rejects when available cash cannot buy one share", () => {

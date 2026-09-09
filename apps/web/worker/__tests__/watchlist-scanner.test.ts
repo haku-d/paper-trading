@@ -21,6 +21,10 @@ const getMarketSymbolsMock = vi.mocked(getMostActiveMarketSymbols);
 const getWatchlistSymbolsMock = vi.mocked(getCurrentUserWatchlistSymbols);
 const runAnalysisMock = vi.mocked(runShadowAnalysisForSymbol);
 
+function fixedClock(iso: string) {
+  return { now: () => new Date(iso) };
+}
+
 function makeAnalysisResult(symbol: string) {
   return {
     analysis: {
@@ -55,12 +59,62 @@ describe("watchlist scanner", () => {
     getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
     runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
 
-    startWatchlistScanner({ userId: "user-1", intervalMs: 60_000, symbolLimit: 25 });
+    startWatchlistScanner({
+      userId: "user-1",
+      intervalMs: 60_000,
+      symbolLimit: 25,
+      clock: fixedClock("2026-01-15T15:00:00.000Z"),
+    });
     await vi.waitFor(() => {
       expect(runAnalysisMock).toHaveBeenCalledWith({ userId: "user-1", symbol: "SHOP.TO" });
     });
 
     expect(getMarketSymbolsMock).toHaveBeenCalledWith(25);
+  });
+
+  it("does not start when the market is closed", () => {
+    vi.useFakeTimers();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    startWatchlistScanner({
+      userId: "user-1",
+      intervalMs: 60_000,
+      clock: fixedClock("2026-01-15T21:00:00.000Z"),
+    });
+    vi.advanceTimersByTime(60_000);
+
+    expect(runAnalysisMock).not.toHaveBeenCalled();
+    expect(getMarketSymbolsMock).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith("[WatchlistScanner] Market is closed; scanner not started", {
+      sessionDate: "2026-01-15",
+      status: "CLOSED",
+      reason: null,
+    });
+  });
+
+  it("stops scheduled scans after the market closes", async () => {
+    vi.useFakeTimers();
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+    const clock = { now: vi.fn() };
+    clock.now.mockReturnValueOnce(new Date("2026-01-15T15:00:00.000Z"));
+    clock.now.mockReturnValueOnce(new Date("2026-01-15T15:00:00.000Z"));
+    clock.now.mockReturnValueOnce(new Date("2026-01-15T21:00:00.000Z"));
+    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
+
+    startWatchlistScanner({ userId: "user-1", intervalMs: 60_000, clock });
+    await vi.waitFor(() => {
+      expect(runAnalysisMock).toHaveBeenCalledTimes(1);
+    });
+
+    vi.advanceTimersByTime(60_000);
+
+    expect(logSpy).toHaveBeenCalledWith("[WatchlistScanner] Market is closed; stopping scanner", {
+      sessionDate: "2026-01-15",
+      status: "CLOSED",
+      reason: null,
+    });
   });
 
   it("analyzes most-active market symbols instead of the user's watchlist when available", async () => {
@@ -134,5 +188,19 @@ describe("watchlist scanner", () => {
       error: "upstream",
     }));
     expect(errorSpy).toHaveBeenCalledWith("[WatchlistScanner] Failed to analyze BAD.TO:", expect.any(Error));
+  });
+
+  it("passes autonomousPaperEngine flag to runShadowAnalysisForSymbol", async () => {
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", autonomousPaperEngine: true });
+
+    expect(runAnalysisMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      symbol: "SHOP.TO",
+      autonomousPaperEngine: true,
+    });
   });
 });

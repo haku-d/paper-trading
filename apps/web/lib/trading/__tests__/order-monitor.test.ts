@@ -13,8 +13,13 @@ vi.mock("@/lib/trading/fill-engine", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/autonomous-fill-reconciler", () => ({
+  reconcileAutonomousPaperFills: vi.fn().mockResolvedValue(0),
+}));
+
 import { orderDispatcher } from "@/lib/trading/order-dispatcher";
 import { fillEngine } from "@/lib/trading/fill-engine";
+import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
 
 type OrderMonitorModule = typeof import("@/lib/trading/order-monitor");
 
@@ -27,6 +32,7 @@ describe("order-monitor", () => {
     processPendingOrders: ReturnType<typeof vi.fn>;
     expireDayOrders: ReturnType<typeof vi.fn>;
   };
+  const reconcileFillsMock = vi.mocked(reconcileAutonomousPaperFills);
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -50,6 +56,7 @@ describe("order-monitor", () => {
     expect(logSpy).toHaveBeenCalledWith(
       "[OrderMonitor] Starting — polling every 5 s",
     );
+    expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: undefined });
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: undefined });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith(undefined);
@@ -60,6 +67,7 @@ describe("order-monitor", () => {
     monitor.startOrderMonitor({ accountId: "acct-selected" });
     await vi.advanceTimersByTimeAsync(5_000);
 
+    expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith("acct-selected");

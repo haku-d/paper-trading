@@ -20,6 +20,7 @@ import {
   calculateProtectionResize,
   createOrLinkTradeEpisodeForPlan,
   findUnprotectedOpenTrades,
+  prepareOcoExitFill,
   preventOversellQuantity,
   updateTradeExcursionMetrics,
 } from "@/lib/trading-engine/trade-lifecycle";
@@ -177,7 +178,7 @@ describe("trade lifecycle", () => {
       update: {},
     });
     expect(prismaMock.tradeEpisode.updateMany).toHaveBeenCalledWith({
-      where: { id: "trade-1" },
+      where: { id: "trade-1", openedAt: null },
       data: { openedAt: now },
     });
   });
@@ -213,6 +214,41 @@ describe("trade lifecycle", () => {
 
     expect(attributed).toBe(true);
     expect(prismaMock.tradeEpisode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("locks the trade and cancels sibling exits before an exit fill is allowed", async () => {
+    prismaMock.tradeOrderLeg.findFirst.mockResolvedValue(stopLeg);
+    prismaMock.tradeEpisode.findUnique.mockResolvedValue({ ...trade, orderLegs: [entryLeg, stopLeg, targetLeg] });
+    prismaMock.order.findMany.mockResolvedValue([{ id: "stop-order" }]);
+
+    const result = await prepareOcoExitFill({ orderId: "stop-order", client: prismaMock as never, now });
+
+    expect(result).toEqual({ autonomousExit: true, allowed: true });
+    expect(prismaMock.$queryRawUnsafe).toHaveBeenCalledWith(
+      'SELECT "id" FROM "trade_episodes" WHERE "id" = $1 FOR UPDATE',
+      "trade-1",
+    );
+    expect(prismaMock.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "target-order",
+        accountId: "acct-1",
+        status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+      },
+      data: {
+        status: "CANCELED",
+        canceledAt: now,
+        statusMessage: "OCO sibling exit started filling",
+      },
+    });
+  });
+
+  it("blocks an exit fill when its trade is already closed", async () => {
+    prismaMock.tradeOrderLeg.findFirst.mockResolvedValue(targetLeg);
+    prismaMock.tradeEpisode.findUnique.mockResolvedValue({ ...trade, status: "CLOSED", orderLegs: [entryLeg, stopLeg, targetLeg] });
+
+    await expect(prepareOcoExitFill({ orderId: "target-order", client: prismaMock as never, now }))
+      .resolves.toEqual({ autonomousExit: true, allowed: false });
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
   });
 
   it("enforces OCO by canceling sibling exits and closing the trade exactly once", async () => {

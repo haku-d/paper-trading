@@ -4,13 +4,21 @@ import {
   type AnalysisRange,
   type EntryPlannerInput,
 } from "@/lib/validations/analysis";
-import { generateRulesBasedStockAnalysisWithEvidence } from "./rules-analysis";
+import {
+  deriveDefaultEntryPlanner,
+  generateRulesBasedStockAnalysisWithEvidence,
+} from "./rules-analysis";
 import {
   buildTradingEngineHardGateContext,
   getLatestBarTime,
   persistTradingEngineAnalysis,
 } from "./persistence";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
+import { getXtseSession } from "./xtse-calendar";
+import {
+  executeAutonomousPaperEntryFromAnalysis,
+  type AutonomousPaperLifecycleResult,
+} from "./autonomous-paper-engine";
 
 export const MAX_BARS_FOR_RULES_ENGINE = 120;
 export const DECISION_BARS_INTERVAL: AnalysisInterval = "5m";
@@ -19,6 +27,8 @@ export const DAILY_BARS_LOOKBACK_RANGE_FOR_MANDATE = "3mo";
 export const MARKET_TIME_ZONE = "America/Toronto";
 export const MAX_NEWS_FOR_RULES_ENGINE = 8;
 
+const DECISION_BAR_INTERVAL_MS = 5 * 60 * 1000;
+
 export type ShadowAnalysisInput = {
   userId: string;
   accountId?: string | null;
@@ -26,6 +36,8 @@ export type ShadowAnalysisInput = {
   range?: AnalysisRange;
   interval?: AnalysisInterval;
   planner?: EntryPlannerInput;
+  autonomousPaperEngine?: boolean;
+  now?: Date;
 };
 
 const activeSessionStates = new Set(["PRE", "PREPRE", "REGULAR"]);
@@ -54,13 +66,26 @@ function isCurrentSessionDailyBar(barTimeSeconds: number, now: Date): boolean {
   return barMarketDate === currentMarketDate || barUtcDate === currentUtcDate;
 }
 
+export function getCompletedDecisionBars<T extends { time: number }>(
+  bars: T[],
+  marketState: string | undefined,
+  now = new Date(),
+): T[] {
+  const sortedBars = [...bars].sort((a, b) => a.time - b.time);
+  const sessionOpen = getXtseSession(now).isOpen;
+  if (!sessionOpen && marketState !== "REGULAR") return sortedBars;
+
+  return sortedBars.filter((bar) => bar.time * 1000 + DECISION_BAR_INTERVAL_MS <= now.getTime());
+}
+
 export function getCompletedDailyBarsForMandate<T extends { time: number }>(
   bars: T[],
   marketState: string | undefined,
   now = new Date(),
 ): T[] {
   const sortedBars = [...bars].sort((a, b) => a.time - b.time);
-  const shouldExcludeCurrentSession = marketState ? activeSessionStates.has(marketState) : true;
+  const shouldExcludeCurrentSession = getXtseSession(now).isOpen
+    || (marketState ? activeSessionStates.has(marketState) : true);
   const completedBars = shouldExcludeCurrentSession
     ? sortedBars.filter((bar) => !isCurrentSessionDailyBar(bar.time, now))
     : sortedBars;
@@ -83,10 +108,15 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
     marketDataService.getNews(input.symbol, MAX_NEWS_FOR_RULES_ENGINE),
   ]);
 
+  const evaluatedAt = input.now ?? new Date();
   const mandateBars = mandateBarsResult.bars.slice(-MAX_BARS_FOR_RULES_ENGINE);
-  const bars = (decisionBarsResult?.bars ?? mandateBarsResult.bars).slice(-MAX_BARS_FOR_RULES_ENGINE);
+  const bars = getCompletedDecisionBars(
+    decisionBarsResult?.bars ?? mandateBarsResult.bars,
+    quote.marketState,
+    evaluatedAt,
+  ).slice(-MAX_BARS_FOR_RULES_ENGINE);
   const latestDecisionBarAt = getLatestBarTime(bars);
-  const dailyBars = getCompletedDailyBarsForMandate(dailyBarsResult.bars, quote.marketState);
+  const dailyBars = getCompletedDailyBarsForMandate(dailyBarsResult.bars, quote.marketState, evaluatedAt);
   const cappedNews = news.slice(0, MAX_NEWS_FOR_RULES_ENGINE);
 
   const { accountId, hardGateContext } = await buildTradingEngineHardGateContext({
@@ -103,6 +133,8 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
       })).snapshot
     : undefined;
 
+  const derivedPlanner = input.planner ?? deriveDefaultEntryPlanner(bars, quote);
+
   const { analysis, decisionEvidence } = generateRulesBasedStockAnalysisWithEvidence({
     symbol: input.symbol,
     quote,
@@ -110,18 +142,20 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
     dailyBars,
     news: cappedNews,
     interval: DECISION_BARS_INTERVAL,
-    planner: input.planner,
+    mandateInterval,
+    planner: derivedPlanner,
     hardGateContext,
     tradingProfile,
+    now: evaluatedAt,
   });
 
-  await persistTradingEngineAnalysis({
+  const persistedAnalysis = await persistTradingEngineAnalysis({
     userId: input.userId,
     accountId,
     symbol: input.symbol,
     range,
     interval: DECISION_BARS_INTERVAL,
-    planner: input.planner,
+    planner: derivedPlanner,
     quote,
     bars,
     dailyBars,
@@ -131,8 +165,57 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
     tradingProfile,
   });
 
+  const asOf = evaluatedAt;
+  const session = getXtseSession(asOf);
+
+  let autonomousEntry: AutonomousPaperLifecycleResult | null = null;
+  if (
+    input.autonomousPaperEngine &&
+    accountId &&
+    tradingProfile &&
+    persistedAnalysis?.id &&
+    analysis.recommendation === "bullish" &&
+    decisionEvidence.quality?.passed
+  ) {
+    if (!session.isOpen) {
+      console.log(
+        `[ShadowAnalysis] Market clock closed for ${input.symbol} (${session.status}); skipping autonomous paper entry`,
+      );
+    } else {
+      try {
+        autonomousEntry = await executeAutonomousPaperEntryFromAnalysis({
+          userId: input.userId,
+          accountId,
+          symbol: input.symbol,
+          analysisId: persistedAnalysis.id,
+          decisionEvidence,
+          quote,
+          bars,
+          dailyBars,
+          planner: derivedPlanner,
+          tradingProfile,
+          asOf,
+          enabled: true,
+        });
+
+        if (autonomousEntry?.outcome === "ENTRY_CREATED") {
+          console.log(
+            `[ShadowAnalysis] Autonomous paper entry created for ${input.symbol}: trade ${autonomousEntry.tradeId}, order ${autonomousEntry.entryOrderId}`,
+          );
+        } else if (autonomousEntry) {
+          console.log(
+            `[ShadowAnalysis] Autonomous paper entry ${autonomousEntry.outcome} for ${input.symbol}`,
+          );
+        }
+      } catch (error) {
+        console.error(`[ShadowAnalysis] Failed to execute autonomous paper entry for ${input.symbol}:`, error);
+      }
+    }
+  }
+
   return {
     analysis,
+    autonomousEntry,
     dataContext: {
       symbol: input.symbol,
       mandateData: {

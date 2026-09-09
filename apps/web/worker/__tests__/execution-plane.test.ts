@@ -129,7 +129,7 @@ describe("execution-plane worker", () => {
     );
     expect(warnSpy).not.toHaveBeenCalled();
     expect(startOrderMonitorMock).toHaveBeenCalledTimes(1);
-    expect(startWatchlistScannerMock).toHaveBeenCalledWith({ userId: "user-1" });
+    expect(startWatchlistScannerMock).toHaveBeenCalledWith({ userId: "user-1", autonomousPaperEngine: true });
   });
 
   it("stops services in reverse order", () => {

@@ -214,7 +214,7 @@ describe("risk reservations", () => {
     });
   });
 
-  it("releases active reservations exactly once and decrements daily risk", async () => {
+  it("releases active or consumed reservations exactly once and decrements daily risk", async () => {
     const released = await releaseRiskReservation({
       reservationId: "reservation-1",
       accountId: "acct-1",
@@ -227,7 +227,7 @@ describe("risk reservations", () => {
 
     expect(released).toBe(true);
     expect(prismaMock.riskReservation.updateMany).toHaveBeenCalledWith({
-      where: { id: "reservation-1", accountId: "acct-1", status: "ACTIVE" },
+      where: { id: "reservation-1", accountId: "acct-1", status: { in: ["ACTIVE", "CONSUMED"] } },
       data: { status: "RELEASED", releasedAt: now, releaseReason: "entry-canceled" },
     });
     expect(prismaMock.dailyRiskState.updateMany).toHaveBeenCalledWith({

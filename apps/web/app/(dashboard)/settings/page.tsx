@@ -806,6 +806,7 @@ function ProfileNumberField({
   suffix,
   helper,
   min = 0,
+  max,
   step = 1,
   disabled,
   onChange,
@@ -816,6 +817,7 @@ function ProfileNumberField({
   suffix?: string;
   helper?: string;
   min?: number;
+  max?: number;
   step?: number;
   disabled?: boolean;
   onChange: (value: number) => void;
@@ -830,6 +832,7 @@ function ProfileNumberField({
           id={id}
           type="number"
           min={min}
+          max={max}
           step={step}
           value={value}
           disabled={disabled}
@@ -1047,15 +1050,39 @@ function TradingProfileTab() {
             <ProfileNumberField id="profile-quote-age" label="Quote freshness" value={draftProfile.dataQuality.maxQuoteAgeMs / 1000} suffix="seconds" min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, maxQuoteAgeMs: value * 1000 } }))} />
             <ProfileNumberField id="profile-bar-stale" label="Bar stale multiplier" value={draftProfile.dataQuality.barStaleMultiplier} suffix="× interval" min={1} step={0.5} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, barStaleMultiplier: value } }))} />
             <ProfileNumberField id="profile-divergence" label="Quote/close divergence" value={draftProfile.dataQuality.maxQuoteLatestCloseDivergencePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, maxQuoteLatestCloseDivergencePct: value } }))} />
+            <div className="space-y-2 rounded-lg border bg-card p-3">
+              <div className="flex items-start gap-3">
+                <input
+                  id="profile-allow-missing-spread-sandbox"
+                  type="checkbox"
+                  checked={draftProfile.dataQuality.allowMissingSpreadInSandbox}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, dataQuality: { ...profile.dataQuality, allowMissingSpreadInSandbox: event.target.checked } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="profile-allow-missing-spread-sandbox" className="text-xs font-medium">Allow missing spread in sandbox</Label>
+                  <p className="text-xs text-muted-foreground">Never bypasses spread validation for live accounts.</p>
+                </div>
+              </div>
+            </div>
           </SettingsGroup>
 
           <SettingsGroup title="Scanner thresholds" description="Signals must satisfy these profile-sourced scanner rules.">
             <ProfileNumberField id="profile-momentum-rvol" label="Momentum RVOL" value={draftProfile.scanners.momentum.minRvol} min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minRvol: value } } }))} />
             <ProfileNumberField id="profile-daily-change" label="Daily change" value={draftProfile.scanners.momentum.minDailyChangePct} suffix="%" min={-100} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minDailyChangePct: value } } }))} />
             <ProfileNumberField id="profile-quote-volume" label="Quote volume recheck" value={draftProfile.scanners.momentum.minQuoteVolumeShares} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minQuoteVolumeShares: value } } }))} />
+            <ProfileNumberField id="profile-resistance-atr-tolerance" label="Resistance tolerance" value={draftProfile.scanners.breakoutCandidate.resistanceAtrTolerance} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, resistanceAtrTolerance: value } } }))} />
             <ProfileNumberField id="profile-breakout-headroom" label="Breakout headroom" value={draftProfile.scanners.breakoutCandidate.minHeadroomPct} suffix="%" min={0} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, minHeadroomPct: value } } }))} />
             <ProfileNumberField id="profile-breakout-rvol" label="Breakout RVOL" value={draftProfile.scanners.breakoutCandidate.minRvol} min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, minRvol: value } } }))} />
             <ProfileNumberField id="profile-breakout-atr" label="Max ATR / close" value={draftProfile.scanners.breakoutCandidate.maxAtrClosePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, maxAtrClosePct: value } } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Setup thresholds" description="Controls when each supported technical setup becomes actionable.">
+            <ProfileNumberField id="profile-breakout-close-location" label="Breakout close location" value={draftProfile.setups.breakout.minCloseLocation} suffix="0–1" min={0.01} max={1} step={0.05} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, setups: { ...profile.setups, breakout: { ...profile.setups.breakout, minCloseLocation: value } } }))} />
+            <ProfileNumberField id="profile-retest-atr-tolerance" label="Breakout retest tolerance" value={draftProfile.setups.breakoutRetest.retestAtrTolerance} suffix="ATR" min={0.01} step={0.05} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, setups: { ...profile.setups, breakoutRetest: { ...profile.setups.breakoutRetest, retestAtrTolerance: value } } }))} />
+            <ProfileNumberField id="profile-pullback-ema-tolerance" label="Pullback EMA tolerance" value={draftProfile.setups.pullbackInTrend.emaAtrTolerance} suffix="ATR" min={0.01} step={0.05} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, setups: { ...profile.setups, pullbackInTrend: { ...profile.setups.pullbackInTrend, emaAtrTolerance: value } } }))} />
+            <ProfileNumberField id="profile-compression-range" label="Maximum compression" value={draftProfile.setups.rangeBreakCompression.maxCompressionPct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, setups: { ...profile.setups, rangeBreakCompression: { ...profile.setups.rangeBreakCompression, maxCompressionPct: value } } }))} />
           </SettingsGroup>
 
           <SettingsGroup title="Quality gate" description="Hard limits that a high score cannot override.">
@@ -1065,7 +1092,23 @@ function TradingProfileTab() {
             <ProfileNumberField id="profile-min-stop" label="Minimum stop distance" value={draftProfile.quality.minStopAtrMultiple} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minStopAtrMultiple: value } }))} />
             <ProfileNumberField id="profile-max-stop" label="Maximum stop distance" value={draftProfile.quality.maxStopAtrMultiple} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxStopAtrMultiple: value } }))} />
             <ProfileNumberField id="profile-entry-chase" label="Max entry chase" value={draftProfile.quality.maxEntryChaseAtr} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxEntryChaseAtr: value } }))} />
+            <ProfileNumberField id="profile-resistance-rr" label="Minimum resistance reward/risk" value={draftProfile.quality.minResistanceRewardRisk} suffix="R" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minResistanceRewardRisk: value } }))} />
             <ProfileNumberField id="profile-bar-liquidity" label="Minimum bar liquidity" value={draftProfile.quality.minBarVolumeSma} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minBarVolumeSma: value } }))} />
+            <ProfileNumberField id="profile-quality-max-atr" label="Maximum ATR / close" value={draftProfile.quality.maxAtrClosePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxAtrClosePct: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Risk controls" description="Portfolio and execution limits applied before an autonomous paper order can be created.">
+            <ProfileNumberField id="profile-risk-per-trade" label="Risk per trade" value={draftProfile.risk.riskPerTradePct} suffix="%" min={0.01} step={0.05} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, riskPerTradePct: value } }))} />
+            <ProfileNumberField id="profile-max-open-risk" label="Maximum open risk" value={draftProfile.risk.maxOpenRiskPct} suffix="%" min={0.01} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxOpenRiskPct: value } }))} />
+            <ProfileNumberField id="profile-max-daily-loss" label="Maximum daily loss" value={draftProfile.risk.maxDailyLossPct} suffix="%" min={0.01} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxDailyLossPct: value } }))} />
+            <ProfileNumberField id="profile-max-drawdown" label="Maximum drawdown" value={draftProfile.risk.maxDrawdownPct} suffix="%" min={0.01} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxDrawdownPct: value } }))} />
+            <ProfileNumberField id="profile-max-positions" label="Maximum positions" value={draftProfile.risk.maxPositions} min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxPositions: value } }))} />
+            <ProfileNumberField id="profile-symbol-exposure" label="Maximum symbol exposure" value={draftProfile.risk.maxSymbolExposurePct} suffix="%" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxSymbolExposurePct: value } }))} />
+            <ProfileNumberField id="profile-gross-exposure" label="Maximum gross exposure" value={draftProfile.risk.maxGrossExposurePct} suffix="%" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxGrossExposurePct: value } }))} />
+            <ProfileNumberField id="profile-liquidity-participation" label="Maximum liquidity participation" value={draftProfile.risk.maxLiquidityParticipationPct} suffix="%" min={0.01} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxLiquidityParticipationPct: value } }))} />
+            <ProfileNumberField id="profile-sector-exposure" label="Maximum sector exposure" value={draftProfile.risk.maxSectorExposurePct ?? 50} suffix="%" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxSectorExposurePct: value } }))} />
+            <ProfileNumberField id="profile-entry-gap" label="Maximum entry gap" value={draftProfile.risk.maxEntryGapBps ?? 75} suffix="bps" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxEntryGapBps: value } }))} />
+            <ProfileNumberField id="profile-slippage" label="Maximum slippage" value={draftProfile.risk.maxSlippageBps ?? 50} suffix="bps" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxSlippageBps: value } }))} />
           </SettingsGroup>
 
           <SettingsGroup title="Entry session" description="New entries are only considered inside this Toronto market window.">

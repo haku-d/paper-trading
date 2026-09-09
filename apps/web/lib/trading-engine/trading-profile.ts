@@ -23,6 +23,7 @@ export const TradingProfileSnapshotSchema = z.object({
     maxQuoteAgeMs: positiveNumber,
     barStaleMultiplier: positiveNumber,
     maxQuoteLatestCloseDivergencePct: positiveNumber,
+    allowMissingSpreadInSandbox: z.boolean(),
   }),
   scanners: z.object({
     momentum: z.object({
@@ -139,6 +140,7 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     maxQuoteAgeMs: 15 * 60 * 1000,
     barStaleMultiplier: 3,
     maxQuoteLatestCloseDivergencePct: 10,
+    allowMissingSpreadInSandbox: true,
   },
   scanners: {
     momentum: {
@@ -189,6 +191,41 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
   },
 });
 
-export function resolveTradingProfileSnapshot(profile?: TradingProfileSnapshot): TradingProfileSnapshot {
-  return profile ? TradingProfileSnapshotSchema.parse(profile) : DEFAULT_TRADING_PROFILE;
+function deepMerge<T extends Record<string, unknown>>(target: T, source: Record<string, unknown>): T {
+  const output = { ...target };
+  for (const key of Object.keys(source)) {
+    const sourceVal = source[key];
+    const targetVal = target[key as keyof T];
+    if (sourceVal === undefined || sourceVal === null) continue;
+    if (
+      typeof sourceVal === "object" &&
+      !Array.isArray(sourceVal) &&
+      typeof targetVal === "object" &&
+      !Array.isArray(targetVal)
+    ) {
+      (output as Record<string, unknown>)[key] = deepMerge(targetVal as Record<string, unknown>, sourceVal as Record<string, unknown>);
+    } else {
+      (output as Record<string, unknown>)[key] = sourceVal;
+    }
+  }
+  return output;
+}
+
+export function resolveTradingProfileSnapshot(profile?: unknown): TradingProfileSnapshot {
+  if (!profile || typeof profile !== "object") {
+    return DEFAULT_TRADING_PROFILE;
+  }
+
+  const directParse = TradingProfileSnapshotSchema.safeParse(profile);
+  if (directParse.success) {
+    return directParse.data;
+  }
+
+  const merged = deepMerge(DEFAULT_TRADING_PROFILE as unknown as Record<string, unknown>, profile as Record<string, unknown>);
+  const mergedParse = TradingProfileSnapshotSchema.safeParse(merged);
+  if (mergedParse.success) {
+    return mergedParse.data;
+  }
+
+  return DEFAULT_TRADING_PROFILE;
 }

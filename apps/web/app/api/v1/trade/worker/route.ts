@@ -42,8 +42,14 @@ export async function POST(request: Request) {
     : null;
 
   if (action === "start") {
+    const config = getExecutionPlaneWorkerStatus().config;
+    const autonomousPaperEngine = typeof body === "object" && body !== null && "autonomousPaperEngine" in body
+      ? Boolean((body as Record<string, unknown>).autonomousPaperEngine)
+      : config.autonomousPaperEngine;
+
     startExecutionPlaneWorker({
-      ...getExecutionPlaneWorkerStatus().config,
+      ...config,
+      autonomousPaperEngine,
       scannerUserId: session.user.id,
     });
   } else if (action === "stop") {

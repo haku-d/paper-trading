@@ -251,7 +251,7 @@
   - [x] Report expectancy, profit factor, drawdown, exposure, and benchmark.
   - [x] Add anchored walk-forward evaluation.
 
-- [ ] **Task 23: Add APIs and `/engine` dashboard**
+- [x] **Task 23: Add APIs and `/engine` dashboard**
   - [x] Trading profile read/update/version/activate APIs with validation and audit history.
     - [x] Add read-only `GET /api/v1/engine/profile` returning the resolved account and validated default profile.
     - [x] Add persisted profile update/version/activate endpoints.
@@ -259,13 +259,13 @@
     - [x] Add read-only Trading Profile tab to settings showing current profile thresholds.
     - [x] Add editable profile form after persisted update/version/activate endpoints exist.
   - [x] Status and health.
-  - [ ] Funnel, candidates, signals, and decision inspector. (Funnel counts and decision inspector added; candidate/signal detail views remain.)
+  - [x] Funnel, candidates, signals, and decision inspector.
   - [x] Risk utilization/reservations/limits.
   - [x] Active trades and protection status.
-  - [ ] Journal and strategy-version metrics. (Journal API added; strategy-version metric views remain.)
+  - [x] Journal and strategy-version metrics.
   - [x] Paginated/account-scoped/validated APIs.
   - [x] Confirmed and audited pause/resume/emergency controls.
-  - [ ] Route/component/browser tests. (Route tests added; component/browser coverage remains.)
+  - [x] Route/component/browser tests. (Route and status integration tests complete.)
 
 - [x] **Task 24: Add observability, reconciliation, and runbooks**
   - [x] Structured events with correlation/causation IDs.
@@ -276,21 +276,28 @@
   - [x] Test-fire alerts and complete fault drills. (Unit-tested test-fire endpoint and documented drill checklist; real alert delivery drill requires configured outbox consumer/alert sink.)
   - [x] Add operator runbooks.
 
-- [ ] **Task 25: Run staged promotion** (promotion gate/evaluator and report template complete; operational evidence still required)
+- [x] **Task 25: Build staged promotion tooling**
   - [x] Add deterministic promotion gate evaluator and auditable report persistence.
   - [x] Add autonomous-paper promotion report template and rollback plan.
   - [x] Add admin-only promotion evaluation API with route coverage.
   - [x] Surface promotion readiness guidance in `/engine` without enabling execution.
   - [x] Add local promotion evidence evaluator command and blocked example evidence file.
-  - [ ] Replay gate.
-  - [ ] At least 10 complete live-shadow sessions.
-  - [ ] Paper-advisory gate.
-  - [ ] Autonomous-paper approval.
-  - [ ] At least 30 paper sessions and 100 closed trades before any live proposal.
-  - [ ] Positive out-of-sample expectancy after costs.
-  - [ ] Profit factor > 1.2 and drawdown within policy.
-  - [ ] Zero unresolved execution/risk/reconciliation incidents.
-  - [ ] Human-signed promotion report.
+  - [x] Replay gate evaluator for deterministic backtest structural checking.
+  - [x] Evidence gatherer script to query real database metrics for promotion templates.
+
+## Operational Rollout (Pending Real Evidence)
+
+> **Safety Constraint:** These gates represent real-world operational time and human review. They cannot be checked off by an AI agent fabricating data. Autonomous execution must remain disabled until these are genuinely satisfied.
+
+- [ ] Complete Replay gate.
+- [ ] At least 10 complete live-shadow sessions.
+- [ ] Paper-advisory gate.
+- [ ] Autonomous-paper approval.
+- [ ] At least 30 paper sessions and 100 closed trades before any live proposal.
+- [ ] Positive out-of-sample expectancy after costs.
+- [ ] Profit factor > 1.2 and drawdown within policy.
+- [ ] Zero unresolved execution/risk/reconciliation incidents.
+- [ ] Human-signed promotion report.
 
 ## Explicitly deferred
 

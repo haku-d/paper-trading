@@ -14,13 +14,19 @@
 
 ## Local evaluation
 
-Prepare a JSON evidence file matching `PromotionEvidenceSchema`, then run:
+Prepare a JSON evidence file matching `PromotionEvidenceSchema`. You can automatically generate the metric portions of this file by querying the database:
 
 ```sh
-pnpm --dir apps/web promotion:evaluate docs/promotion/blocked-promotion-evidence.example.json --out docs/promotion/autonomous-paper-promotion-report.md
+pnpm --dir apps/web promotion:gather <accountId> <profileVersionId> <strategyVersionId> --out docs/promotion/evidence.json
 ```
 
-The included `blocked-promotion-evidence.example.json` is intentionally blocked placeholder evidence. Replace every placeholder and attach real evidence before requesting approval. The command renders the same report shape as `POST /api/v1/engine/promotions/evaluate`, exits non-zero while any gate is blocked, and does not persist evidence or enable autonomous execution.
+Then evaluate the evidence locally:
+
+```sh
+pnpm --dir apps/web promotion:evaluate docs/promotion/evidence.json --out docs/promotion/autonomous-paper-promotion-report.md
+```
+
+The included `blocked-promotion-evidence.example.json` is intentionally blocked placeholder evidence. Replace every placeholder and attach real evidence before requesting approval. The evaluate command renders the same report shape as `POST /api/v1/engine/promotions/evaluate`, exits non-zero while any gate is blocked, and does not persist evidence or enable autonomous execution.
 
 ## Required evidence
 

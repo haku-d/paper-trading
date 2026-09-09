@@ -204,13 +204,63 @@ export async function attributeFillToTrade(input: {
 
     if (leg.role === "ENTRY") {
       await tx.tradeEpisode.updateMany({
-        where: { id: leg.tradeId },
+        where: { id: leg.tradeId, openedAt: null },
         data: { openedAt: input.fill.filledAt },
       });
     }
 
     return true;
   });
+}
+
+export async function findTradeOrderLegRole(orderId: string): Promise<OrderLegRole | null> {
+  const leg = await db().tradeOrderLeg.findFirst({
+    where: { orderId },
+  });
+  return leg?.role ?? null;
+}
+
+export async function prepareOcoExitFill(input: {
+  orderId: string;
+  client: TradeLifecyclePrisma;
+  now?: Date;
+}): Promise<{ autonomousExit: boolean; allowed: boolean }> {
+  const leg = await input.client.tradeOrderLeg.findFirst({ where: { orderId: input.orderId } });
+  if (!leg || !isExitRole(leg.role)) return { autonomousExit: false, allowed: true };
+
+  await input.client.$queryRawUnsafe('SELECT "id" FROM "trade_episodes" WHERE "id" = $1 FOR UPDATE', leg.tradeId);
+  const trade = await input.client.tradeEpisode.findUnique({
+    where: { id: leg.tradeId },
+    include: { orderLegs: true },
+  });
+  if (!trade || trade.status !== "OPEN") return { autonomousExit: true, allowed: false };
+
+  const activeOrder = await input.client.order.findMany({
+    where: {
+      id: input.orderId,
+      accountId: trade.accountId,
+      status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+    },
+    take: 1,
+  });
+  if (activeOrder.length === 0) return { autonomousExit: true, allowed: false };
+
+  const now = input.now ?? new Date();
+  const siblingOrderIds = trade.orderLegs
+    .filter((candidate) => isExitRole(candidate.role) && candidate.orderId && candidate.orderId !== input.orderId)
+    .map((candidate) => candidate.orderId as string);
+  for (const siblingOrderId of siblingOrderIds) {
+    await input.client.order.updateMany({
+      where: {
+        id: siblingOrderId,
+        accountId: trade.accountId,
+        status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+      },
+      data: { status: "CANCELED", canceledAt: now, statusMessage: "OCO sibling exit started filling" },
+    });
+  }
+
+  return { autonomousExit: true, allowed: true };
 }
 
 export function calculateProtectionResize(input: {

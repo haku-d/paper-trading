@@ -9,6 +9,16 @@ const mocks = vi.hoisted(() => ({
   riskDecisionRecordUpsert: vi.fn(),
   tradePlanRecordUpsert: vi.fn(),
   orderUpsert: vi.fn(),
+  accountFindUnique: vi.fn(),
+  positionFindMany: vi.fn(),
+  riskReservationAggregate: vi.fn(),
+  dailyRiskStateFindFirst: vi.fn(),
+  strategyVersionUpsert: vi.fn(),
+  riskPolicyVersionUpsert: vi.fn(),
+  setupSignalRecordUpsert: vi.fn(),
+  scoreCardRecordUpsert: vi.fn(),
+  qualityDecisionRecordUpsert: vi.fn(),
+  marketSessionUpsert: vi.fn(),
   getEngineExecutionPermissions: vi.fn(),
   reserveRiskForApprovedDecision: vi.fn(),
   releaseRiskReservation: vi.fn(),
@@ -27,6 +37,16 @@ vi.mock("@/lib/db", () => ({
     riskDecisionRecord: { upsert: mocks.riskDecisionRecordUpsert },
     tradePlanRecord: { upsert: mocks.tradePlanRecordUpsert },
     order: { upsert: mocks.orderUpsert },
+    account: { findUnique: mocks.accountFindUnique },
+    position: { findMany: mocks.positionFindMany },
+    riskReservation: { aggregate: mocks.riskReservationAggregate },
+    dailyRiskState: { findFirst: mocks.dailyRiskStateFindFirst },
+    strategyVersion: { upsert: mocks.strategyVersionUpsert },
+    riskPolicyVersion: { upsert: mocks.riskPolicyVersionUpsert },
+    setupSignalRecord: { upsert: mocks.setupSignalRecordUpsert },
+    scoreCardRecord: { upsert: mocks.scoreCardRecordUpsert },
+    qualityDecisionRecord: { upsert: mocks.qualityDecisionRecordUpsert },
+    marketSession: { upsert: mocks.marketSessionUpsert },
   },
 }));
 
@@ -58,6 +78,7 @@ import {
   attachProtectionForEntryFill,
   closeAutonomousPaperTrade,
   createAutonomousPaperEntry,
+  executeAutonomousPaperEntryFromAnalysis,
 } from "@/lib/trading-engine/autonomous-paper-engine";
 
 const asOf = new Date("2026-09-08T14:00:00.000Z");
@@ -146,6 +167,21 @@ function seedHappyPathMocks() {
   mocks.tradePlanRecordUpsert.mockResolvedValue({ id: "plan-record-1" });
   mocks.orderUpsert.mockResolvedValue({ id: "entry-order-1" });
   mocks.createOrLinkTradeEpisodeForPlan.mockResolvedValue({ id: "trade-1" });
+  mocks.accountFindUnique.mockResolvedValue({
+    id: "account-1",
+    currency: "CAD",
+    cashBalance: new Decimal("100000.0000"),
+    initialBalance: new Decimal("100000.0000"),
+  });
+  mocks.positionFindMany.mockResolvedValue([]);
+  mocks.riskReservationAggregate.mockResolvedValue({ _sum: { riskAmount: null } });
+  mocks.dailyRiskStateFindFirst.mockResolvedValue(null);
+  mocks.strategyVersionUpsert.mockResolvedValue({ id: "rules-mvp-1" });
+  mocks.riskPolicyVersionUpsert.mockResolvedValue({ id: "risk-policy.v1" });
+  mocks.setupSignalRecordUpsert.mockResolvedValue({ id: "signal-record-1" });
+  mocks.scoreCardRecordUpsert.mockResolvedValue({ id: "score-card-record-1" });
+  mocks.qualityDecisionRecordUpsert.mockResolvedValue({ id: "quality-record-1" });
+  mocks.marketSessionUpsert.mockResolvedValue({ id: "market-session-1" });
 }
 
 describe("autonomous paper engine checkpoint", () => {
@@ -264,10 +300,8 @@ describe("autonomous paper engine checkpoint", () => {
     }));
   });
 
-  it("attaches correctly sized stop and target protection after an entry fill", async () => {
-    mocks.orderUpsert
-      .mockResolvedValueOnce({ id: "stop-order-1" })
-      .mockResolvedValueOnce({ id: "target-order-1" });
+  it("attaches stop-only protection after an entry fill to match live broker constraints", async () => {
+    mocks.orderUpsert.mockResolvedValueOnce({ id: "stop-order-1" });
 
     const result = await attachProtectionForEntryFill({
       accountId: "account-1",
@@ -300,21 +334,17 @@ describe("autonomous paper engine checkpoint", () => {
 
     expect(result).toEqual({
       protectiveStopOrderId: "stop-order-1",
-      targetOrderId: "target-order-1",
+      targetOrderId: null,
       unprotectedQty: "40.00000000",
     });
+    expect(mocks.orderUpsert).toHaveBeenCalledTimes(1);
     expect(mocks.orderUpsert.mock.calls[0][0]).toMatchObject({
-      where: { clientOrderId: "plan-1:protective-stop:qty:40.00000000" },
+      where: { clientOrderId: "plan-1:protective-stop" },
       create: { side: "SELL", orderType: "STOP", qty: "40.00000000", reservedQty: new Decimal("40") },
-    });
-    expect(mocks.orderUpsert.mock.calls[1][0]).toMatchObject({
-      where: { clientOrderId: "plan-1:target:qty:40.00000000" },
-      create: { side: "SELL", orderType: "LIMIT", qty: "40.00000000", reservedQty: new Decimal("40") },
     });
     expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
       planId: "plan-record-1",
       protectiveStopOrderId: "stop-order-1",
-      targetOrderId: "target-order-1",
     });
     expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
@@ -324,14 +354,46 @@ describe("autonomous paper engine checkpoint", () => {
       tradeId: "trade-1",
       symbol: "SHOP.TO",
     }));
-    expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
-      userId: "user-1",
-      eventType: "ORDER_SUBMITTED",
-      orderId: "target-order-1",
+    expect(mocks.journalOrderEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("resizes stop protection cumulatively using a stable client ID", async () => {
+    mocks.orderUpsert.mockResolvedValueOnce({ id: "stop-order-1" });
+
+    await attachProtectionForEntryFill({
+      accountId: "account-1",
       planId: "plan-record-1",
       tradeId: "trade-1",
       symbol: "SHOP.TO",
-    }));
+      entryFilledQty: "10",
+      currentProtectiveQty: "5",
+      currentTargetQty: "5",
+      protectiveStop: {
+        role: "PROTECTIVE_STOP",
+        side: "SELL",
+        orderType: "STOP",
+        timeInForce: "DAY",
+        quantity: "10",
+        stopPrice: "12.3100",
+        idempotencyKey: "plan-1:protective-stop",
+      },
+      target: {
+        role: "TARGET",
+        side: "SELL",
+        orderType: "LIMIT",
+        timeInForce: "DAY",
+        quantity: "10",
+        limitPrice: "13.2000",
+        idempotencyKey: "plan-1:target",
+      },
+    });
+
+    expect(mocks.orderUpsert.mock.calls[0][0]).toMatchObject({
+      where: { clientOrderId: "plan-1:protective-stop" },
+      create: { qty: "10.00000000", reservedQty: new Decimal("10") },
+      update: { qty: "10.00000000", reservedQty: new Decimal("10") },
+    });
+    expect(mocks.orderUpsert).toHaveBeenCalledTimes(1);
   });
 
   it("closes a trade through OCO and releases risk exactly once across duplicate exit events", async () => {
@@ -462,5 +524,71 @@ describe("autonomous paper engine checkpoint", () => {
     expect(closed.riskReleased).toBe(true);
     expect(mocks.applyOcoExitFill).toHaveBeenCalledTimes(1);
     expect(mocks.releaseRiskReservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("executes autonomous paper entry from analysis when setup is triggered", async () => {
+    const result = await executeAutonomousPaperEntryFromAnalysis({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      analysisId: "analysis-1",
+      decisionEvidence: {
+        mandate: { passed: true, reasons: [], evidence: {} },
+        dataQuality: { passed: true, reasons: [], evidence: {} },
+        scannerHits: [{ scanner: "momentum", passed: true, reasons: [], evidence: {} }],
+        setupSignals: [
+          {
+            setup: "breakout",
+            state: "triggered",
+            reasons: ["Breakout above range"],
+            evidence: { atr14: 0.3, close: 12.6 },
+          },
+        ],
+        quality: {
+          passed: true,
+          rejectedReasons: [],
+          scoreCard: { total: 85, max: 100, factors: [] },
+        },
+      },
+      quote: {
+        symbol: "SHOP.TO",
+        shortName: "Shopify",
+        longName: "Shopify Inc.",
+        price: 12.59,
+        previousClose: 12.0,
+        change: 0.59,
+        changePercent: 4.9,
+        open: 12.0,
+        high: 12.7,
+        low: 11.9,
+        volume: 2_000_000,
+        currency: "CAD",
+        exchange: "TSX",
+        exchangeName: "Toronto Stock Exchange",
+        marketState: "REGULAR",
+        updatedAt: asOf.toISOString(),
+      },
+      bars: [
+        {
+          time: Math.floor(asOf.getTime() / 1000),
+          open: 12.5,
+          high: 12.7,
+          low: 12.4,
+          close: 12.6,
+          volume: 300_000,
+        },
+      ],
+      tradingProfile: DEFAULT_TRADING_PROFILE,
+      asOf,
+      enabled: true,
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        outcome: "ENTRY_CREATED",
+        tradeId: "trade-1",
+        entryOrderId: "entry-order-1",
+      }),
+    );
   });
 });

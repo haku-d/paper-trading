@@ -11,11 +11,19 @@ import { isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
 let _interval: ReturnType<typeof setInterval> | null = null;
 const INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 
-async function recordSnapshots(): Promise<void> {
+export type EquitySnapshotterOptions = {
+  accountId?: string;
+};
+
+export async function recordSnapshots(options: EquitySnapshotterOptions = {}): Promise<void> {
   if (!isXtseMarketOpen()) return;
 
+  const { accountId } = options;
   const accounts = await prisma.account.findMany({
-    where: { mode: "SANDBOX", active: true },
+    where: {
+      ...(accountId ? { id: accountId } : {}),
+      active: true,
+    },
   });
 
   for (const account of accounts) {
@@ -53,11 +61,11 @@ async function recordSnapshots(): Promise<void> {
   }
 }
 
-export function startEquitySnapshotter(): void {
+export function startEquitySnapshotter(options: EquitySnapshotterOptions = {}): void {
   if (_interval) return;
   console.log("[EquitySnapshotter] Starting — recording every 15 min during market hours");
   _interval = setInterval(async () => {
-    try { await recordSnapshots(); }
+    try { await recordSnapshots(options); }
     catch (err) { console.error("[EquitySnapshotter] Error:", err); }
   }, INTERVAL_MS);
   if (_interval.unref) _interval.unref();

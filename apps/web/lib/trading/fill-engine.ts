@@ -21,6 +21,8 @@ import type { Account, Order, OrderSide, OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { Quote } from "@/lib/market-data/types";
 import { isXtseDayOrderExpiryTime } from "@/lib/trading-engine/xtse-calendar";
+import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { findTradeOrderLegRole, prepareOcoExitFill } from "@/lib/trading-engine/trade-lifecycle";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { releaseOrderReservation } from "./reservations";
 
@@ -153,7 +155,8 @@ export class SimulatedFillEngine {
         return;
       }
 
-      const qty = volumeConstrainedQty(requestedQty, quote);
+      const autonomousRole = await findTradeOrderLegRole(order.id);
+      const qty = autonomousRole ? requestedQty : volumeConstrainedQty(requestedQty, quote);
       if (qty.lte(0)) {
         await this._rejectOrder(order.id, "No simulated liquidity available for fill");
         return;
@@ -192,7 +195,9 @@ export class SimulatedFillEngine {
     const existingFilledQty = new Decimal(order.filledQty ?? 0);
     const orderQty = order.qty ? new Decimal(order.qty) : existingFilledQty.add(qty);
     const remainingBeforeFill = Decimal.max(new Decimal(0), orderQty.sub(existingFilledQty));
-    const fillQty = Decimal.min(qty, remainingBeforeFill).toDecimalPlaces(8);
+    const autonomousRole = await findTradeOrderLegRole(order.id);
+    const requestedFillQty = autonomousRole ? remainingBeforeFill : qty;
+    const fillQty = Decimal.min(requestedFillQty, remainingBeforeFill).toDecimalPlaces(8);
     if (fillQty.lte(0)) return;
 
     const totalFilledQty = existingFilledQty.add(fillQty).toDecimalPlaces(8);
@@ -201,7 +206,14 @@ export class SimulatedFillEngine {
     const commissionAmount = commission.toDecimalPlaces(4);
     const now = new Date();
 
-    await prisma.$transaction(async (tx) => {
+    const fillCommitted = await prisma.$transaction(async (tx) => {
+      const ocoPreparation = await prepareOcoExitFill({
+        orderId: order.id,
+        client: tx as never,
+        now,
+      });
+      if (!ocoPreparation.allowed) return false;
+
       // ── 0. Atomically claim the order before creating side effects ─────────
       const claimableStatuses: OrderStatus[] = order.status === "PENDING_NEW"
         ? ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"]
@@ -214,7 +226,7 @@ export class SimulatedFillEngine {
         },
         data: { status: "SUSPENDED" },
       });
-      if (claimed.count === 0) return;
+      if (claimed.count === 0) return false;
 
       if (fullyFilled) {
         await releaseOrderReservation(order, tx);
@@ -381,7 +393,16 @@ export class SimulatedFillEngine {
           snapshotAt: now,
         },
       });
+      return true;
     });
+
+    if (fillCommitted) {
+      try {
+        await reconcileAutonomousPaperFills({ accountId: account.id, orderId: order.id });
+      } catch (error) {
+        console.error(`[FillEngine] Fill ${order.id} committed but lifecycle reconciliation failed:`, error);
+      }
+    }
   }
 
   // ── Pending order monitor ──────────────────────────
@@ -424,7 +445,8 @@ export class SimulatedFillEngine {
       const requestedQty = this._resolveQty(order, fillPrice);
       if (!requestedQty) continue;
 
-      const qty = volumeConstrainedQty(requestedQty, quote);
+      const autonomousRole = await findTradeOrderLegRole(order.id);
+      const qty = autonomousRole ? requestedQty : volumeConstrainedQty(requestedQty, quote);
       if (qty.lte(0)) continue;
       const realisticFillPrice = this._applyPendingOrderRealism(order, order.account, quote, fillPrice, qty);
 

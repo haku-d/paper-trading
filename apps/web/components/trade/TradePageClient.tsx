@@ -72,21 +72,31 @@ type EngineEvent = {
 };
 
 type OrdersResponse = { orders: Array<{ status: string }> };
-type ActivitySummary = {
-  decisions: number;
-  passed: number;
-  rejected: number;
-};
-
 type ActivityResponse = {
   events: EngineEvent[];
-  summary?: ActivitySummary;
 };
 
 const OPEN_ORDER_STATUSES = ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED", "PENDING_CANCEL", "PENDING_REPLACE"];
 
+const SCAN_CYCLE_GAP_MS = 45_000;
+
 function sortEventsByGeneratedAtDesc(events: EngineEvent[]) {
   return [...events].sort((a, b) => Date.parse(b.generatedAt) - Date.parse(a.generatedAt));
+}
+
+function getLatestScanEvents(events: EngineEvent[]): EngineEvent[] {
+  const sorted = sortEventsByGeneratedAtDesc(events);
+  if (sorted.length < 2) return sorted;
+
+  const latestScan = [sorted[0]];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const previousTime = Date.parse(sorted[index - 1].generatedAt);
+    const currentTime = Date.parse(sorted[index].generatedAt);
+    if (previousTime - currentTime > SCAN_CYCLE_GAP_MS) break;
+    latestScan.push(sorted[index]);
+  }
+
+  return latestScan;
 }
 
 const fetcher = async <T,>(url: string): Promise<T> => {
@@ -153,6 +163,7 @@ function EventLineGroup({ title, lines, fallback }: { title: string; lines: stri
     </div>
   );
 }
+
 
 function ScannerDecisionList({
   events,
@@ -268,7 +279,6 @@ export function TradePageClient() {
   const [updatingWorker, setUpdatingWorker] = React.useState<"start" | "stop" | null>(null);
   const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
   const [events, setEvents] = React.useState<EngineEvent[]>([]);
-  const [activitySummary, setActivitySummary] = React.useState<ActivitySummary | undefined>();
   const [activityLoading, setActivityLoading] = React.useState(true);
   const streamErrorShown = React.useRef(false);
   const worker = workerData?.worker;
@@ -276,21 +286,19 @@ export function TradePageClient() {
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
   const openOrders = ordersData?.orders.filter((order) => OPEN_ORDER_STATUSES.includes(order.status)).length ?? 0;
   const filledOrders = ordersData?.orders.filter((order) => order.status === "FILLED").length ?? 0;
-  const summary = activitySummary;
-  const totalDecisions = summary?.decisions ?? events.length;
-  const passedDecisions = summary?.passed ?? events.filter((event) => event.qualityPassed).length;
-  const rejectedDecisions = summary?.rejected ?? events.length - passedDecisions;
+  const totalDecisions = events.length;
+  const passedDecisions = events.filter((event) => event.qualityPassed).length;
+  const rejectedDecisions = events.length - passedDecisions;
   const pnlUp = (portfolio?.dailyPnl ?? 0) >= 0;
   const workerAction = worker?.running ? "stop" : "start";
-  const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start";
+  const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start autonomous";
 
   React.useEffect(() => {
     const source = new EventSource("/api/v1/trade/activity/stream");
 
     source.addEventListener("snapshot", (message) => {
       const payload = JSON.parse(message.data) as ActivityResponse;
-      setEvents(sortEventsByGeneratedAtDesc(payload.events ?? []).slice(0, 25));
-      setActivitySummary(payload.summary);
+      setEvents(getLatestScanEvents(payload.events ?? []));
       setActivityLoading(false);
       streamErrorShown.current = false;
     });
@@ -299,27 +307,14 @@ export function TradePageClient() {
       const event = JSON.parse(message.data) as EngineEvent;
 
       setEvents((currentEvents) => {
-        const existingEvent = currentEvents.find((item) => item.id === event.id);
-        setActivitySummary((currentSummary) => {
-          if (!currentSummary || existingEvent) return currentSummary;
-          return {
-            decisions: currentSummary.decisions + 1,
-            passed: currentSummary.passed + (event.qualityPassed ? 1 : 0),
-            rejected: currentSummary.rejected + (event.qualityPassed ? 0 : 1),
-          };
-        });
-
-        return sortEventsByGeneratedAtDesc([
+        return getLatestScanEvents([
           event,
           ...currentEvents.filter((item) => item.id !== event.id),
-        ]).slice(0, 25);
+        ]);
       });
       setActivityLoading(false);
     });
 
-    source.addEventListener("summary", (message) => {
-      setActivitySummary(JSON.parse(message.data) as ActivitySummary);
-    });
 
     source.onerror = () => {
       setActivityLoading(false);
@@ -346,7 +341,14 @@ export function TradePageClient() {
   async function updateWorker(action: "start" | "stop") {
     setUpdatingWorker(action);
     try {
-      const res = await fetch("/api/v1/trade/worker", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const res = await fetch("/api/v1/trade/worker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          ...(action === "start" ? { autonomousPaperEngine: true } : {}),
+        }),
+      });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error ?? `Failed to ${action} worker`);
       await mutateWorker(json, { revalidate: false });
@@ -365,6 +367,11 @@ export function TradePageClient() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">Trade</h1>
             <Badge variant={worker?.running ? "success" : "secondary"}>{worker?.running ? "Worker online" : "Worker offline"}</Badge>
+            {worker?.running ? (
+              <Badge variant={worker.config.autonomousPaperEngine ? "success" : "warning"}>
+                {worker.config.autonomousPaperEngine ? "Autonomous enabled" : "Scanner only"}
+              </Badge>
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Real-time operator console for worker status, scanner decisions, orders, positions, and account P&amp;L.</p>
         </div>
@@ -395,10 +402,10 @@ export function TradePageClient() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base font-semibold"><ScanLine className="size-4" />Scanner</CardTitle>
-                  <CardDescription>Click a stock row to view its latest analysis detail.</CardDescription>
+                  <CardDescription>Results from the latest scan. Click a stock row to view its analysis detail.</CardDescription>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant="outline">{totalDecisions} decisions</Badge>
+                  <Badge variant="outline">{totalDecisions} scanned</Badge>
                   <Badge variant="success">{passedDecisions} passed</Badge>
                   <Badge variant="destructive">{rejectedDecisions} rejected</Badge>
                 </div>

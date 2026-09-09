@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       const unsubscribe = subscribeToTradeActivity(requestAuth.userId, sendNewDecision);
       const heartbeatId = setInterval(() => send("heartbeat", { at: new Date().toISOString() }), HEARTBEAT_MS);
       const reconcileId = setInterval(() => {
-        getTradeActivityFeed(where, 25)
+        getTradeActivityFeed(where, 100)
           .then((feed) => {
             send("summary", feed.summary);
             for (const event of feed.events) sendNewDecision(event);
@@ -95,7 +95,7 @@ export async function GET(request: Request) {
       request.signal.addEventListener("abort", cleanup);
 
       try {
-        const snapshot = await getTradeActivityFeed(where, 25);
+        const snapshot = await getTradeActivityFeed(where, 100);
         for (const event of snapshot.events) {
           eventVersions.set(event.id, getEventVersion(event));
         }

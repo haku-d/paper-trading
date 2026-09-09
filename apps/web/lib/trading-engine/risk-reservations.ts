@@ -266,7 +266,7 @@ export async function releaseRiskReservation(input: {
       where: {
         id: input.reservationId,
         accountId: input.accountId,
-        status: "ACTIVE",
+        status: { in: ["ACTIVE", "CONSUMED"] },
       },
       data: {
         status: "RELEASED",

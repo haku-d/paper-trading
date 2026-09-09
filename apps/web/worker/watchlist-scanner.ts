@@ -1,6 +1,7 @@
 import { getMostActiveMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
+import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
 
 const DEFAULT_SCAN_INTERVAL_MS = 60_000;
 const DEFAULT_SYMBOL_LIMIT = 50;
@@ -13,6 +14,8 @@ export type WatchlistScannerOptions = {
   userId: string;
   intervalMs?: number;
   symbolLimit?: number;
+  autonomousPaperEngine?: boolean;
+  clock?: Clock;
 };
 
 async function getScannerSymbols(options: WatchlistScannerOptions): Promise<string[]> {
@@ -53,7 +56,11 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
     const startedAtMs = Date.now();
 
     try {
-      const result = await runShadowAnalysisForSymbol({ userId: options.userId, symbol });
+      const result = await runShadowAnalysisForSymbol({
+        userId: options.userId,
+        symbol,
+        autonomousPaperEngine: options.autonomousPaperEngine,
+      });
       console.debug("[WatchlistScanner] Symbol scan completed", {
         symbol,
         scannedAt: scannedAt.toISOString(),
@@ -82,6 +89,17 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
 function scheduleScannerTick(options: WatchlistScannerOptions): void {
   if (tickInFlight) return;
 
+  const session = getXtseSession(options.clock ?? systemClock);
+  if (!session.isOpen) {
+    console.log("[WatchlistScanner] Market is closed; stopping scanner", {
+      sessionDate: session.sessionDate,
+      status: session.status,
+      reason: session.reason,
+    });
+    stopWatchlistScanner();
+    return;
+  }
+
   tickInFlight = true;
   runWatchlistScannerTick(options)
     .catch((error) => {
@@ -95,13 +113,28 @@ function scheduleScannerTick(options: WatchlistScannerOptions): void {
 export function startWatchlistScanner(options: WatchlistScannerOptions): void {
   if (interval) return;
 
+  const session = getXtseSession(options.clock ?? systemClock);
+  if (!session.isOpen) {
+    console.log("[WatchlistScanner] Market is closed; scanner not started", {
+      sessionDate: session.sessionDate,
+      status: session.status,
+      reason: session.reason,
+    });
+    return;
+  }
+
   runningUserId = options.userId;
   const intervalMs = options.intervalMs ?? DEFAULT_SCAN_INTERVAL_MS;
   const symbolLimit = options.symbolLimit ?? DEFAULT_SYMBOL_LIMIT;
 
   console.log(`[WatchlistScanner] Starting for user ${options.userId}; polling most-active market symbols every ${intervalMs} ms`);
 
-  const tickOptions = { userId: options.userId, symbolLimit };
+  const tickOptions: WatchlistScannerOptions = {
+    userId: options.userId,
+    symbolLimit,
+    autonomousPaperEngine: options.autonomousPaperEngine,
+    clock: options.clock,
+  };
   scheduleScannerTick(tickOptions);
 
   interval = setInterval(() => {

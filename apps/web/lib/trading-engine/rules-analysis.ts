@@ -5,7 +5,7 @@ import {
   resolveTradingProfileSnapshot,
   type TradingProfileSnapshot,
 } from "./trading-profile";
-import { isXtseEntryWindowOpen } from "./xtse-calendar";
+import { getXtseSession, isXtseEntryWindowOpen } from "./xtse-calendar";
 
 export type ScannerName = "momentum" | "breakout_candidate";
 export type SetupName =
@@ -36,6 +36,7 @@ export interface RulesBasedAnalysisInput {
   dailyBars?: Bar[];
   news: NewsItem[];
   interval?: AnalysisInterval;
+  mandateInterval?: AnalysisInterval;
   planner?: EntryPlannerInput;
   now?: Date;
   hardGateContext?: HardGateContext;
@@ -47,6 +48,7 @@ export interface HardGateContext {
   hasOpenPosition?: boolean;
   hasActivePlanOrEntry?: boolean;
   isInCooldown?: boolean;
+  isSandboxAccount?: boolean;
 }
 
 export const QUALITY_REJECTION_REASONS = {
@@ -59,17 +61,17 @@ export const QUALITY_REJECTION_REASONS = {
   noTriggeredSetup: "No setup is fully triggered",
   noScannerPassed: "No scanner passed",
   scoreUnavailable: "Score is unavailable until a setup triggers",
-  scoreBelowThreshold: "Score is below the 70/100 passing threshold",
+  scoreBelowThreshold: "Score is below the configured passing threshold",
   spreadUnavailable: "Current spread is unavailable for hard-gate validation",
-  spreadTooWide: "Current spread is above 75 bps",
+  spreadTooWide: "Current spread is above the configured maximum",
   entryWindowClosed: "Entry window is closed",
   plannerContextMissing: "No planner context was provided for reward/risk hard-gate validation",
   atr14UnavailableForStopDistance: "ATR14 is unavailable for stop-distance hard-gate validation",
   plannerRewardRiskInvalid: "Planner reward/risk values are invalid",
-  rewardRiskBelow2R: "Planned reward to structural risk is below 2.0R",
-  stopDistanceOutsideAtrRange: "Stop distance is outside the 0.5–2.0 ATR hard-gate range",
-  entryChaseExceedsAtrLimit: "Proposed entry chases more than 1.0 ATR from the latest close",
-  resistanceHeadroomBelow2R: "Nearest resistance prevents the target from reaching 2.0R",
+  rewardRiskBelow2R: "Planned reward to structural risk is below the configured minimum",
+  stopDistanceOutsideAtrRange: "Stop distance is outside the configured ATR range",
+  entryChaseExceedsAtrLimit: "Proposed entry chase exceeds the configured ATR limit",
+  resistanceHeadroomBelow2R: "Nearest resistance prevents the target from reaching the configured reward/risk minimum",
 } as const;
 
 export interface DataQualityDecision {
@@ -170,6 +172,29 @@ function calculateAtr14(bars: Bar[]): number | null {
   });
 
   return average(trueRanges.slice(-14));
+}
+
+export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote): EntryPlannerInput | undefined {
+  const latest = bars.at(-1);
+  const currentPrice = quote.price > 0 ? quote.price : latest?.close;
+  if (!currentPrice || currentPrice <= 0 || bars.length < 15) return undefined;
+
+  const atr14 = calculateAtr14(bars);
+  const atr = atr14 ?? currentPrice * 0.02;
+  const entryPrice = currentPrice;
+  const stopLossPrice = Math.max(0.01, entryPrice - atr);
+  const risk = entryPrice - stopLossPrice;
+  const targetPrice = entryPrice + risk * 2;
+
+  return {
+    direction: "long",
+    entryPrice,
+    stopLossPrice,
+    targetPrice,
+    riskRewardRatio: 2,
+    targetProfitPercent: ((targetPrice - entryPrice) / entryPrice) * 100,
+    maxLossPercent: ((entryPrice - stopLossPrice) / entryPrice) * 100,
+  };
 }
 
 function calculateVwap(bars: Bar[]): number {
@@ -491,7 +516,7 @@ export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: Te
     && input.quote.volume >= 0;
   const quoteFresh = quoteAgeMs >= 0 && quoteAgeMs <= profile.dataQuality.maxQuoteAgeMs;
   const barFresh = barAgeMs >= 0 && barAgeMs <= maxBarAgeMs;
-  const marketOpen = input.quote.marketState === "REGULAR";
+  const marketOpen = getXtseSession(now).isOpen;
   const quoteNearLatestClose = features
     ? Math.abs(input.quote.price - features.latest.close) / features.latest.close <= percentToRatio(profile.dataQuality.maxQuoteLatestCloseDivergencePct)
     : false;
@@ -504,7 +529,7 @@ export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: Te
       passFailReason(orderedBars, "Bars are strictly time-ordered", "Bars are not strictly time-ordered"),
       passFailReason(quoteFresh, "Quote timestamp is fresh", "Quote timestamp is stale or invalid"),
       passFailReason(barFresh, "Latest bar timestamp is fresh for the interval", "Latest bar timestamp is stale or invalid for the interval"),
-      passFailReason(marketOpen, "Market state is regular", "Market is not in regular trading state"),
+      passFailReason(marketOpen, "XTSE session is open", "XTSE session is closed"),
       passFailReason(quoteNearLatestClose, "Quote price is consistent with latest close", "Quote price is contradictory to latest close"),
     ],
     evidence: {
@@ -552,7 +577,8 @@ export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): Mand
   const commonShare = isCommonShareInstrument(input.quote);
   const cadOnly = input.quote.currency === "CAD";
   const longOnly = !input.planner || input.planner.direction === "long";
-  const intradayOnly = isIntradayAnalysisInterval(input.interval);
+  const mandateInterval = input.mandateInterval ?? input.interval;
+  const intradayOnly = isIntradayAnalysisInterval(mandateInterval);
   const priceInRange = input.quote.price >= profile.mandate.minPriceCad && input.quote.price <= profile.mandate.maxPriceCad;
   const hasDailyHistory = last20DailyBars.length >= profile.mandate.requiredDailyBars;
   const advPass = adv20 !== null && adv20 >= profile.mandate.minAdv20Shares;
@@ -580,7 +606,7 @@ export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): Mand
       dailyBars: dailyBars.length,
       adv20: round(adv20 ?? 0, 0),
       medianDollarVolume: round(medianDollarVolume ?? 0, 0),
-      interval: input.interval ?? "5m",
+      interval: mandateInterval ?? "5m",
       profileVersionId: profile.profileVersionId,
       minPriceCad: profile.mandate.minPriceCad,
       maxPriceCad: profile.mandate.maxPriceCad,
@@ -680,12 +706,20 @@ function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE): boolea
   );
 }
 
-function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE): string[] {
+function inputAllowsMissingSandboxSpread(profile: TradingProfileSnapshot, quote: Quote, hardGateContext?: HardGateContext): boolean {
+  return Boolean(hardGateContext?.isSandboxAccount)
+    && profile.dataQuality.allowMissingSpreadInSandbox
+    && quote.bidPrice == null
+    && quote.askPrice == null;
+}
+
+function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE, hardGateContext?: HardGateContext): string[] {
   const reasons: string[] = [];
   const spreadBps = getSpreadBps(quote);
 
-  if (spreadBps === null) reasons.push(QUALITY_REJECTION_REASONS.spreadUnavailable);
-  else if (spreadBps > profile.quality.maxCurrentSpreadBps) reasons.push(QUALITY_REJECTION_REASONS.spreadTooWide);
+  const maySkipMissingSpread = inputAllowsMissingSandboxSpread(profile, quote, hardGateContext);
+  if (spreadBps === null && !maySkipMissingSpread) reasons.push(QUALITY_REJECTION_REASONS.spreadUnavailable);
+  else if (spreadBps !== null && spreadBps > profile.quality.maxCurrentSpreadBps) reasons.push(QUALITY_REJECTION_REASONS.spreadTooWide);
 
   if (!isEntryWindowOpen(now, profile)) reasons.push(QUALITY_REJECTION_REASONS.entryWindowClosed);
   if (!planner) return [...reasons, QUALITY_REJECTION_REASONS.plannerContextMissing];
@@ -727,7 +761,7 @@ export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: Te
   if (!scannerHits.some((hit) => hit.passed)) rejectedReasons.push(QUALITY_REJECTION_REASONS.noScannerPassed);
   if (!scoreCard) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreUnavailable);
   if (scoreCard && scoreCard.total < profile.quality.minScore) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreBelowThreshold);
-  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date(), profile));
+  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date(), profile, input.hardGateContext));
 
   return {
     passed: rejectedReasons.length === 0,

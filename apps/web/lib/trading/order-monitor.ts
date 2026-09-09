@@ -8,6 +8,7 @@
 // Designed for the Next.js instrumentation hook (Node.js runtime only).
 // ─────────────────────────────────────────────────────
 
+import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
 import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
 
@@ -27,6 +28,7 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
 
   _interval = setInterval(async () => {
     try {
+      await reconcileAutonomousPaperFills({ accountId });
       await orderDispatcher.processPendingNewOrders({ accountId });
       await fillEngine.processPendingOrders(accountId);
       await fillEngine.expireDayOrders(accountId);

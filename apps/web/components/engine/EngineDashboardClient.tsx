@@ -2,11 +2,12 @@
 
 import useSWR, { mutate } from "swr";
 import { useState } from "react";
-import { AlertTriangle, FileCheck2, PauseCircle, PlayCircle, RefreshCw } from "lucide-react";
+import { AlertTriangle, FileCheck2, Info, PauseCircle, PlayCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -38,6 +39,12 @@ type EngineStatus = {
   };
   funnel: Record<string, number>;
   killSwitches: Array<{ id: string; scope: string; reasonCode: string; reason: string; activatedAt: string }>;
+  metrics?: {
+    closedTrades: number;
+    expectancy: string;
+    profitFactor: string;
+    totalPnl: string;
+  };
 };
 
 type TradeList = {
@@ -53,15 +60,18 @@ type TradeList = {
   }>;
 };
 
+type DecisionItem = {
+  id: string;
+  outcome: string;
+  symbol: string;
+  decidedAt: string;
+  reasonCodes: string[];
+  scoreCardId: string | null;
+  inputSnapshot?: unknown;
+};
+
 type DecisionList = {
-  data: Array<{
-    id: string;
-    outcome: string;
-    symbol: string;
-    decidedAt: string;
-    reasonCodes: string[];
-    scoreCardId: string | null;
-  }>;
+  data: Array<DecisionItem>;
 };
 
 type JournalList = {
@@ -100,6 +110,7 @@ function MetricCard({ label, value, description }: { label: string; value: strin
 
 export function EngineDashboardClient() {
   const [isMutating, setIsMutating] = useState(false);
+  const [selectedDecision, setSelectedDecision] = useState<DecisionItem | null>(null);
   const { data: status, error: statusError, isLoading: statusLoading } = useSWR<EngineStatus>("/api/v1/engine/status", fetcher, { refreshInterval: 15_000 });
   const { data: trades, isLoading: tradesLoading } = useSWR<TradeList>("/api/v1/engine/trades?status=OPEN&pageSize=10", fetcher, { refreshInterval: 20_000 });
   const { data: decisions, isLoading: decisionsLoading } = useSWR<DecisionList>("/api/v1/engine/decisions?pageSize=10", fetcher, { refreshInterval: 20_000 });
@@ -210,6 +221,15 @@ export function EngineDashboardClient() {
         <MetricCard label="Approvals / rejections" value={`${status.risk.entriesApproved} / ${status.risk.entriesRejected}`} description={status.risk.locked ? status.risk.lockReason ?? "Daily risk locked" : "Daily risk state unlocked"} />
       </section>
 
+      {status.metrics && (
+        <section className="grid gap-4 md:grid-cols-4" aria-label="Strategy Performance">
+          <MetricCard label="Total Realized P&L" value={`$${status.metrics.totalPnl}`} description="All closed trades" />
+          <MetricCard label="Expectancy" value={`$${status.metrics.expectancy}`} description="Average P&L per trade" />
+          <MetricCard label="Profit Factor" value={status.metrics.profitFactor} description="Gross profit / Gross loss" />
+          <MetricCard label="Closed Trades" value={status.metrics.closedTrades} description="Lifetime trades completed" />
+        </section>
+      )}
+
       <section className="grid gap-4 lg:grid-cols-[1fr_1fr]">
         <Card>
           <CardHeader>
@@ -291,13 +311,18 @@ export function EngineDashboardClient() {
                 </TableHeader>
                 <TableBody>
                   {(decisions?.data ?? []).length === 0 ? (
-                    <TableRow><TableCell colSpan={4} className="text-muted-foreground">No decisions yet.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={5} className="text-muted-foreground">No decisions yet.</TableCell></TableRow>
                   ) : decisions?.data.map((decision) => (
                     <TableRow key={decision.id}>
                       <TableCell>{formatTime(decision.decidedAt)}</TableCell>
                       <TableCell className="font-medium">{decision.symbol}</TableCell>
                       <TableCell>{decision.outcome}</TableCell>
-                      <TableCell className="max-w-56 truncate">{decision.reasonCodes?.length ? decision.reasonCodes.join(", ") : "—"}</TableCell>
+                      <TableCell className="max-w-40 truncate">{decision.reasonCodes?.length ? decision.reasonCodes.join(", ") : "—"}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="sm" onClick={() => setSelectedDecision(decision)}>
+                          <Info className="size-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -334,6 +359,47 @@ export function EngineDashboardClient() {
           </CardContent>
         </Card>
       </section>
+
+      <Dialog open={Boolean(selectedDecision)} onOpenChange={(open) => !open && setSelectedDecision(null)}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Decision Details: {selectedDecision?.symbol}</DialogTitle>
+            <DialogDescription>
+              Outcome: <span className="font-semibold">{selectedDecision?.outcome}</span> at {formatTime(selectedDecision?.decidedAt)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 text-sm">
+            <div>
+              <h4 className="font-medium text-foreground">Reason Codes</h4>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {selectedDecision?.reasonCodes?.length ? (
+                  selectedDecision.reasonCodes.map((code) => (
+                    <Badge key={code} variant="secondary">
+                      {code}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">None</span>
+                )}
+              </div>
+            </div>
+            {Boolean(selectedDecision?.scoreCardId) && (
+              <div>
+                <h4 className="font-medium text-foreground">Score Card ID</h4>
+                <p className="font-mono text-xs text-muted-foreground">{selectedDecision?.scoreCardId}</p>
+              </div>
+            )}
+            {Boolean(selectedDecision?.inputSnapshot) && (
+              <div>
+                <h4 className="font-medium text-foreground">Candidate & Signal Snapshot</h4>
+                <pre className="mt-1 max-h-60 overflow-x-auto rounded bg-muted p-2 font-mono text-xs">
+                  {JSON.stringify(selectedDecision?.inputSnapshot, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

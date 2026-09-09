@@ -165,6 +165,23 @@ describe("rules-based trading analysis", () => {
     expect(result.analysis.technicalSetup).toContainEqual(expect.stringMatching(/ADV20 is below 500K/));
   });
 
+  it("evaluates mandateInterval when decision interval differs from mandate interval", () => {
+    const result = generateRulesBasedStockAnalysisWithEvidence({
+      symbol: "SHOP.TO",
+      quote,
+      bars: makeMomentumBars(),
+      dailyBars: makeDailyBars(),
+      news: [],
+      interval: "5m",
+      mandateInterval: "1d",
+      now,
+    });
+
+    expect(result.decisionEvidence.mandate?.passed).toBe(false);
+    expect(result.decisionEvidence.mandate?.reasons).toContain("Daily interval is not allowed for intraday mandate decisions");
+    expect(result.decisionEvidence.mandate?.evidence.interval).toBe("1d");
+  });
+
   it("calculates prior-session levels without using the current session", () => {
     const features = calculateTechnicalFeatures(makeTwoSessionBars(), quote);
 
@@ -504,8 +521,41 @@ describe("rules-based trading analysis", () => {
     });
 
     expect(analysis.recommendation).toBe("watch");
-    expect(analysis.riskManagement[0]).toContain("Current spread is above 75 bps");
+    expect(analysis.riskManagement[0]).toContain("Current spread is above the configured maximum");
     expect(analysis.warnings).toContain("Quality gate did not approve this setup for trading.");
+  });
+
+  it("allows an unavailable spread only for an opted-in sandbox account", () => {
+    const input = {
+      symbol: "SHOP.TO",
+      quote: { ...quote, bidPrice: undefined, askPrice: undefined },
+      bars: makeMomentumBars(),
+      dailyBars: makeDailyBars(),
+      news: [],
+      interval: "5m" as const,
+      planner: {
+        direction: "long" as const,
+        entryPrice: 12.6,
+        targetProfitPercent: 4.8,
+        maxLossPercent: 2.4,
+        targetPrice: 13.2,
+        stopLossPrice: 12.3,
+        riskRewardRatio: 2,
+      },
+      now,
+    };
+
+    const sandbox = generateRulesBasedStockAnalysisWithEvidence({
+      ...input,
+      hardGateContext: { isSandboxAccount: true },
+    });
+    const live = generateRulesBasedStockAnalysisWithEvidence({
+      ...input,
+      hardGateContext: { isSandboxAccount: false },
+    });
+
+    expect(sandbox.decisionEvidence.quality?.rejectedReasons).not.toContain(QUALITY_REJECTION_REASONS.spreadUnavailable);
+    expect(live.decisionEvidence.quality?.rejectedReasons).toContain(QUALITY_REJECTION_REASONS.spreadUnavailable);
   });
 
   it("rejects quality when the planner chases more than one ATR", () => {
@@ -529,7 +579,7 @@ describe("rules-based trading analysis", () => {
     });
 
     expect(analysis.recommendation).toBe("watch");
-    expect(analysis.riskManagement[0]).toContain("Proposed entry chases more than 1.0 ATR from the latest close");
+    expect(analysis.riskManagement[0]).toContain("Proposed entry chase exceeds the configured ATR limit");
   });
 
   it("labels planner prices as rejected context when the quality gate fails", () => {

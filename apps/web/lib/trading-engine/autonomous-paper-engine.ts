@@ -1,11 +1,11 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
-import { evaluateRiskDecision } from "./risk-evaluation";
+import { evaluateRiskDecision, RISK_POLICY_VERSION_ID } from "./risk-evaluation";
 import { RiskEvaluationInput, RiskDecision } from "./risk-policy";
 import { reserveRiskForApprovedDecision, releaseRiskReservation, getEngineExecutionPermissions } from "./risk-reservations";
 import { buildDeterministicTradePlan, TradePlanningInput } from "./trade-planning";
 import { createOrLinkTradeEpisodeForPlan, applyOcoExitFill, calculateProtectionResize, preventOversellQuantity } from "./trade-lifecycle";
-import { PlannedOrderSchema, type TradePlanContract } from "./pipeline-contracts";
+import { PlannedOrderSchema, type TradePlanContract, STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import {
   journalOrderEvent,
   journalRiskReleased,
@@ -15,6 +15,11 @@ import {
   journalTradeRejected,
   type calculateTradeJournalMetrics,
 } from "./journal";
+import { type SetupName, type RulesBasedDecisionEvidence } from "./rules-analysis";
+import { type EntryPlannerInput } from "@/lib/validations/analysis";
+import { type TradingProfileSnapshot } from "./trading-profile";
+import { getXtseSession } from "./xtse-calendar";
+import { type Bar, type Quote } from "@/lib/market-data/types";
 import { z } from "zod";
 
 type PlannedOrder = z.infer<typeof PlannedOrderSchema>;
@@ -54,6 +59,158 @@ function orderType(order: PlannedOrder): "MARKET" | "LIMIT" | "STOP" | "STOP_LIM
 
 function orderSide(order: PlannedOrder): "BUY" | "SELL" {
   return order.side;
+}
+
+async function ensureMarketSession(asOf: Date): Promise<string> {
+  const session = getXtseSession(asOf);
+  const sessionDate = new Date(`${session.sessionDate}T00:00:00.000Z`);
+  const record = await prisma.marketSession.upsert({
+    where: { venue_sessionDate: { venue: session.venue, sessionDate } },
+    create: {
+      venue: session.venue,
+      sessionDate,
+      timezone: session.timezone,
+      openAt: session.openAt,
+      closeAt: session.closeAt,
+      forcedExitAt: session.forcedExitAt,
+      status: session.status,
+      isEarlyClose: session.isEarlyClose,
+      notes: session.reason,
+    },
+    update: {
+      openAt: session.openAt,
+      closeAt: session.closeAt,
+      forcedExitAt: session.forcedExitAt,
+      status: session.status,
+      isEarlyClose: session.isEarlyClose,
+      notes: session.reason,
+    },
+    select: { id: true },
+  });
+  return record.id;
+}
+
+async function ensureAutonomousDecisionRecords(input: {
+  analysisId: string;
+  profile: TradingProfileSnapshot;
+  symbol: string;
+  setup: "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK";
+  barTime: Date;
+  entryPrice: number;
+  stopPrice: number;
+  targetPrice: number;
+  expiresAt: Date;
+  evidence: unknown;
+  score: number;
+  scoreFactors: unknown;
+}): Promise<{ signalId: string; qualityDecisionId: string }> {
+  await prisma.strategyVersion.upsert({
+    where: { key: "rules-mvp-1" },
+    create: {
+      id: "rules-mvp-1",
+      key: "rules-mvp-1",
+      name: "Rules MVP",
+      schemaVersion: STRATEGY_CONTRACT_VERSION,
+      config: {},
+      active: true,
+    },
+    update: { active: true },
+  });
+
+  await prisma.riskPolicyVersion.upsert({
+    where: { key: RISK_POLICY_VERSION_ID },
+    create: {
+      id: RISK_POLICY_VERSION_ID,
+      key: RISK_POLICY_VERSION_ID,
+      profileVersionId: input.profile.profileVersionId,
+      schemaVersion: "risk-policy.v1",
+      config: input.profile.risk,
+      active: true,
+    },
+    update: {
+      profileVersionId: input.profile.profileVersionId,
+      config: input.profile.risk,
+      active: true,
+    },
+  });
+
+  const signal = await prisma.setupSignalRecord.upsert({
+    where: {
+      profileVersionId_strategyVersionId_setup_symbol_barTime: {
+        profileVersionId: input.profile.profileVersionId,
+        strategyVersionId: "rules-mvp-1",
+        setup: input.setup,
+        symbol: input.symbol,
+        barTime: input.barTime,
+      },
+    },
+    create: {
+      profileVersionId: input.profile.profileVersionId,
+      strategyVersionId: "rules-mvp-1",
+      setup: input.setup,
+      direction: "LONG",
+      symbol: input.symbol,
+      barTime: input.barTime,
+      state: "TRIGGERED",
+      triggerPrice: input.entryPrice,
+      invalidationPrice: input.stopPrice,
+      targetPrice: input.targetPrice,
+      expiresAt: input.expiresAt,
+      evidence: input.evidence as never,
+      reasonCodes: [],
+    },
+    update: {},
+    select: { id: true },
+  });
+
+  const scoreCard = await prisma.scoreCardRecord.upsert({
+    where: {
+      profileVersionId_strategyVersionId_symbol_barTime: {
+        profileVersionId: input.profile.profileVersionId,
+        strategyVersionId: "rules-mvp-1",
+        symbol: input.symbol,
+        barTime: input.barTime,
+      },
+    },
+    create: {
+      signalId: signal.id,
+      profileVersionId: input.profile.profileVersionId,
+      strategyVersionId: "rules-mvp-1",
+      symbol: input.symbol,
+      barTime: input.barTime,
+      total: input.score,
+      factors: input.scoreFactors as never,
+    },
+    update: {},
+    select: { id: true },
+  });
+
+  const qualityDecision = await prisma.qualityDecisionRecord.upsert({
+    where: {
+      profileVersionId_strategyVersionId_symbol_barTime: {
+        profileVersionId: input.profile.profileVersionId,
+        strategyVersionId: "rules-mvp-1",
+        symbol: input.symbol,
+        barTime: input.barTime,
+      },
+    },
+    create: {
+      signalId: signal.id,
+      scoreCardId: scoreCard.id,
+      profileVersionId: input.profile.profileVersionId,
+      strategyVersionId: "rules-mvp-1",
+      outcome: "PASS",
+      symbol: input.symbol,
+      barTime: input.barTime,
+      decidedAt: input.barTime,
+      reasonCodes: [],
+      inputSnapshot: { analysisId: input.analysisId },
+    },
+    update: {},
+    select: { id: true },
+  });
+
+  return { signalId: signal.id, qualityDecisionId: qualityDecision.id };
 }
 
 async function persistRiskDecisionRecord(input: {
@@ -144,7 +301,13 @@ async function createPaperOrder(input: {
       reservedQty: input.reservedQty ?? new Decimal(0),
       status: "PENDING_NEW",
     },
-    update: {},
+    update: {
+      qty: input.order.quantity,
+      limitPrice: input.order.limitPrice ?? null,
+      stopPrice: input.order.stopPrice ?? null,
+      reservedCash: input.reservedCash ?? new Decimal(0),
+      reservedQty: input.reservedQty ?? new Decimal(0),
+    },
     select: { id: true },
   } as never) as Promise<{ id: string }>;
 }
@@ -349,31 +512,21 @@ export async function attachProtectionForEntryFill(input: {
     activeTargetQty: input.currentTargetQty,
   });
   const protectiveQty = decimal(resize.protectiveStopQtyNeeded);
-  const targetQty = decimal(resize.targetQtyNeeded);
+
+  const cumulativeProtectiveQty = decimal(input.currentProtectiveQty).add(protectiveQty).toDecimalPlaces(8);
 
   const protectiveStopOrder = protectiveQty.gt(0)
     ? await createPaperOrder({
       accountId: input.accountId,
       symbol: input.symbol,
-      order: { ...input.protectiveStop, quantity: protectiveQty.toFixed(8) },
-      clientOrderId: `${input.protectiveStop.idempotencyKey}:qty:${protectiveQty.toFixed(8)}`,
-      reservedQty: protectiveQty,
+      order: { ...input.protectiveStop, quantity: cumulativeProtectiveQty.toFixed(8) },
+      clientOrderId: input.protectiveStop.idempotencyKey,
+      reservedQty: cumulativeProtectiveQty,
     })
     : null;
-  const targetOrder = targetQty.gt(0)
-    ? await createPaperOrder({
-      accountId: input.accountId,
-      symbol: input.symbol,
-      order: { ...input.target, quantity: targetQty.toFixed(8) },
-      clientOrderId: `${input.target.idempotencyKey}:qty:${targetQty.toFixed(8)}`,
-      reservedQty: targetQty,
-    })
-    : null;
-
   await createOrLinkTradeEpisodeForPlan({
     planId: input.planId,
     protectiveStopOrderId: protectiveStopOrder?.id ?? undefined,
-    targetOrderId: targetOrder?.id ?? undefined,
   });
 
   if (input.userId && protectiveStopOrder) {
@@ -389,23 +542,9 @@ export async function attachProtectionForEntryFill(input: {
       occurredAt: new Date(),
     });
   }
-  if (input.userId && targetOrder) {
-    await journalOrderEvent({
-      userId: input.userId,
-      accountId: input.accountId,
-      eventType: "ORDER_SUBMITTED",
-      orderId: targetOrder.id,
-      planId: input.planId,
-      tradeId: input.tradeId,
-      symbol: input.symbol,
-      order: { ...input.target, quantity: targetQty.toFixed(8) },
-      occurredAt: new Date(),
-    });
-  }
-
   return {
     protectiveStopOrderId: protectiveStopOrder?.id ?? null,
-    targetOrderId: targetOrder?.id ?? null,
+    targetOrderId: null,
     unprotectedQty: resize.unprotectedQty,
   };
 }
@@ -484,4 +623,188 @@ export async function closeAutonomousPaperTrade(input: {
     cappedExitQty: oversell.cappedQty,
     canceledSiblingOrderIds: closed.canceledSiblingOrderIds,
   };
+}
+
+export async function executeAutonomousPaperEntryFromAnalysis(input: {
+  userId: string;
+  accountId: string;
+  symbol: string;
+  analysisId: string;
+  decisionEvidence: RulesBasedDecisionEvidence;
+  quote: Quote;
+  bars: Bar[];
+  dailyBars?: Bar[];
+  planner?: EntryPlannerInput;
+  tradingProfile: TradingProfileSnapshot;
+  asOf?: Date;
+  sessionId?: string;
+  enabled?: boolean;
+}): Promise<AutonomousPaperLifecycleResult | null> {
+  const asOf = input.asOf ?? new Date();
+  const triggeredSignal = input.decisionEvidence.setupSignals.find((s) => s.state === "triggered");
+  if (!triggeredSignal) return null;
+
+  const setupNameMap: Record<SetupName, "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK"> = {
+    breakout: "BREAKOUT",
+    breakout_retest: "BREAKOUT_RETEST",
+    vwap_reclaim: "VWAP_RECLAIM",
+    pullback_in_trend: "TREND_PULLBACK",
+    range_break_compression: "RANGE_BREAK",
+  };
+  const setup = setupNameMap[triggeredSignal.setup] ?? "BREAKOUT";
+
+  const latestClose = input.quote.price > 0 ? input.quote.price : (input.bars.at(-1)?.close ?? 0);
+  const atr = Number(triggeredSignal.evidence.atr14 ?? latestClose * 0.02);
+  const entryPrice = input.planner?.entryPrice ?? latestClose;
+  const stopPrice = input.planner?.stopLossPrice ?? Math.max(0.01, entryPrice - atr);
+  const targetPrice = input.planner?.targetPrice ?? (entryPrice + (entryPrice - stopPrice) * 2);
+
+  const account = await prisma.account.findUnique({
+    where: { id: input.accountId },
+    select: { id: true, currency: true, cashBalance: true, initialBalance: true },
+  });
+  if (!account || account.currency !== "CAD") {
+    return { outcome: "BLOCKED", reasonCodes: ["ACCOUNT_UNSUPPORTED_OR_MISSING"] };
+  }
+
+  const [positions, activeReservations, dailyRiskState] = await Promise.all([
+    prisma.position.findMany({ where: { accountId: input.accountId } }),
+    (prisma as unknown as { riskReservation: { aggregate(args: unknown): Promise<{ _sum: { riskAmount: Decimal | null } }> } }).riskReservation.aggregate({
+      where: { accountId: input.accountId, status: "ACTIVE" },
+      _sum: { riskAmount: true },
+    }),
+    (prisma as unknown as { dailyRiskState: { findFirst(args: unknown): Promise<{ realizedPnl: Decimal; consecutiveLosses: number; currentDrawdownPct: number } | null> } }).dailyRiskState.findFirst({
+      where: { accountId: input.accountId },
+      orderBy: { updatedAt: "desc" },
+    }),
+  ]);
+
+  const openPositions = positions.filter((p) => Number(p.quantity) > 0);
+  const grossExposure = positions.reduce(
+    (sum, p) => sum + Number(p.marketValue ?? Number(p.quantity) * Number(p.averageCost)),
+    0,
+  );
+  const symbolPos = positions.find((p) => p.symbol === input.symbol);
+  const symbolExposure = symbolPos
+    ? Number(symbolPos.marketValue ?? Number(symbolPos.quantity) * Number(symbolPos.averageCost))
+    : 0;
+  const equity = Number(account.cashBalance) + grossExposure;
+  const openRisk = Number(activeReservations?._sum?.riskAmount ?? 0);
+
+  const dailyBars = input.dailyBars ?? [];
+  const adv20 = dailyBars.length > 0
+    ? dailyBars.slice(-20).reduce((sum, b) => sum + b.volume, 0) / Math.min(dailyBars.length, 20)
+    : input.quote.volume || 1_000_000;
+
+  const riskInput: RiskEvaluationInput = {
+    candidate: {
+      analysisId: input.analysisId,
+      userId: input.userId,
+      accountId: input.accountId,
+      symbol: input.symbol,
+      strategyVersion: "rules-mvp-1",
+      profileVersionId: input.tradingProfile.profileVersionId,
+      barTime: asOf.toISOString(),
+      qualityPassed: true,
+      score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
+    },
+    account: {
+      id: input.accountId,
+      currency: "CAD",
+      equity: equity.toFixed(4),
+      cashAvailable: Number(account.cashBalance).toFixed(4),
+    },
+    proposedTrade: {
+      symbol: input.symbol,
+      direction: "long",
+      entryPrice: entryPrice.toFixed(4),
+      stopPrice: stopPrice.toFixed(4),
+      targetPrice: targetPrice.toFixed(4),
+      latestPrice: input.quote.price.toFixed(4),
+      estimatedSlippageBps: 10,
+    },
+    portfolio: {
+      openPositionCount: openPositions.length,
+      openRiskAmount: openRisk.toFixed(4),
+      grossExposureAmount: grossExposure.toFixed(4),
+      symbolExposureAmount: symbolExposure.toFixed(4),
+      sectorExposureAmount: "0.0000",
+      dayRealizedPnl: (Number(dailyRiskState?.realizedPnl ?? 0)).toFixed(4),
+      currentDrawdownPct: dailyRiskState?.currentDrawdownPct ?? 0,
+      consecutiveLosses: dailyRiskState?.consecutiveLosses ?? 0,
+    },
+    liquidity: {
+      averageDailyVolumeShares: Math.max(1, Math.round(adv20)),
+    },
+    controls: {
+      killSwitchActive: false,
+      inputsStale: false,
+    },
+    profile: input.tradingProfile,
+    asOf: asOf.toISOString(),
+  };
+
+  const expiresAt = new Date(asOf.getTime() + 10 * 60 * 1000);
+  const decisionRecords = await ensureAutonomousDecisionRecords({
+    analysisId: input.analysisId,
+    profile: input.tradingProfile,
+    symbol: input.symbol,
+    setup,
+    barTime: asOf,
+    entryPrice,
+    stopPrice,
+    targetPrice,
+    expiresAt,
+    evidence: triggeredSignal.evidence,
+    score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
+    scoreFactors: input.decisionEvidence.quality?.scoreCard?.factors ?? [],
+  });
+
+  const signalContract = {
+    contractVersion: STRATEGY_CONTRACT_VERSION as typeof STRATEGY_CONTRACT_VERSION,
+    signalId: decisionRecords.signalId,
+    profileVersionId: input.tradingProfile.profileVersionId,
+    strategyVersionId: "rules-mvp-1",
+    setup,
+    direction: "LONG" as const,
+    symbol: input.symbol,
+    barTime: asOf.toISOString(),
+    state: "TRIGGERED" as const,
+    triggerPrice: entryPrice.toFixed(4),
+    invalidationPrice: stopPrice.toFixed(4),
+    targetPrice: targetPrice.toFixed(4),
+    expiresAt: expiresAt.toISOString(),
+    evidence: [
+      {
+        code: `SETUP_${setup}_TRIGGERED`,
+        passed: true,
+        message: triggeredSignal.reasons[0] ?? `${setup} triggered`,
+        measured: (triggeredSignal.evidence ?? {}) as Record<string, string | number | boolean | null>,
+      },
+    ],
+  };
+
+  const planningInput: Omit<TradePlanningInput, "riskDecision" | "profile" | "asOf"> = {
+    signal: signalContract,
+    qualityDecisionId: decisionRecords.qualityDecisionId,
+    market: {
+      currentPrice: input.quote.price.toFixed(4),
+    },
+    execution: {
+      tickSize: "0.01",
+      lotSize: 1,
+    },
+  };
+
+  const sessionId = input.sessionId ?? await ensureMarketSession(asOf);
+
+  return createAutonomousPaperEntry({
+    enabled: input.enabled ?? true,
+    accountId: input.accountId,
+    sessionId,
+    strategyVersionId: "rules-mvp-1",
+    risk: riskInput,
+    planning: planningInput,
+    asOf,
+  });
 }

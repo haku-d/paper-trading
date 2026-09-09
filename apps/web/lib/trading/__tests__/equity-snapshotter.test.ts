@@ -64,7 +64,7 @@ describe("equity-snapshotter", () => {
     await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
 
     expect(prismaMock.account.findMany).toHaveBeenCalledWith({
-      where: { mode: "SANDBOX", active: true },
+      where: { active: true },
     });
     expect(mdsMock.getQuotes).not.toHaveBeenCalled();
     expect(prismaMock.equitySnapshot.create).toHaveBeenCalledWith(
@@ -79,6 +79,54 @@ describe("equity-snapshotter", () => {
     );
   });
 
+  it("restricts snapshotting to the selected account when accountId is specified", async () => {
+    vi.setSystemTime(new Date("2024-01-08T15:00:00.000Z")); // Monday 10:00 Toronto
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "acct-selected", cashBalance: "5000" },
+    ]);
+    prismaMock.position.findMany.mockResolvedValue([]);
+
+    snapshotter.startEquitySnapshotter({ accountId: "acct-selected" });
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+
+    expect(prismaMock.account.findMany).toHaveBeenCalledWith({
+      where: { id: "acct-selected", active: true },
+    });
+    expect(prismaMock.equitySnapshot.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          accountId: "acct-selected",
+          cash: 5000,
+          marketValue: 0,
+          equity: 5000,
+        }),
+      }),
+    );
+  });
+
+  it("records snapshots directly via recordSnapshots with accountId", async () => {
+    vi.setSystemTime(new Date("2024-01-08T15:00:00.000Z")); // Monday 10:00 Toronto
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "acct-custom", cashBalance: "2500" },
+    ]);
+    prismaMock.position.findMany.mockResolvedValue([]);
+
+    await snapshotter.recordSnapshots({ accountId: "acct-custom" });
+
+    expect(prismaMock.account.findMany).toHaveBeenCalledWith({
+      where: { id: "acct-custom", active: true },
+    });
+    expect(prismaMock.equitySnapshot.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          accountId: "acct-custom",
+          cash: 2500,
+          marketValue: 0,
+          equity: 2500,
+        }),
+      }),
+    );
+  });
   it("uses quotes and fallback prices to compute market value", async () => {
     vi.setSystemTime(new Date("2024-01-08T16:00:00.000Z")); // Monday 11:00 Toronto
     prismaMock.account.findMany.mockResolvedValue([
