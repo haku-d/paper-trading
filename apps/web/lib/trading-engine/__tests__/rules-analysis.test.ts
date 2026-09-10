@@ -823,6 +823,14 @@ describe("rules-based trading analysis", () => {
         input: { ...passingInput, planner: { ...planner, targetPrice: 12.75, riskRewardRatio: 0.5 } },
       },
       {
+        reason: QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum,
+        input: { ...passingInput, planner: { ...planner, targetPrice: 12.61, riskRewardRatio: 0.033 } },
+      },
+      {
+        reason: QUALITY_REJECTION_REASONS.stopCentsBelowMinimum,
+        input: { ...passingInput, planner: { ...planner, stopLossPrice: 12.59, targetPrice: 12.7, riskRewardRatio: 2 } },
+      },
+      {
         reason: QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange,
         input: { ...passingInput, planner: { ...planner, stopLossPrice: 12.59, targetPrice: 12.62, riskRewardRatio: 2 } },
       },

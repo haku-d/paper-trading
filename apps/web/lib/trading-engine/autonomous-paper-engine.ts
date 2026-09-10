@@ -284,6 +284,16 @@ async function createPaperOrder(input: {
   reservedCash?: Decimal;
   reservedQty?: Decimal;
 }): Promise<{ id: string }> {
+  console.log("[AutonomousPaperEngine] Order submitted", {
+    symbol: input.symbol,
+    side: orderSide(input.order),
+    orderType: orderType(input.order),
+    timeInForce: input.order.timeInForce,
+    qty: input.order.quantity,
+    limitPrice: input.order.limitPrice ?? null,
+    stopPrice: input.order.stopPrice ?? null,
+    clientOrderId: input.clientOrderId,
+  });
   return db().order.upsert({
     where: { clientOrderId: input.clientOrderId },
     create: {
@@ -340,6 +350,10 @@ export async function createAutonomousPaperEntry(input: {
       stage: "EXECUTION",
       occurredAt: input.asOf,
     });
+    console.log("[AutonomousPaperEngine] Entry blocked (permissions)", {
+      symbol: input.risk.candidate.symbol,
+      reasonCodes: permissions.reasonCodes,
+    });
     return { outcome: "BLOCKED", reasonCodes: permissions.reasonCodes };
   }
 
@@ -380,6 +394,10 @@ export async function createAutonomousPaperEntry(input: {
       riskDecision,
       occurredAt: input.asOf,
     });
+    console.log("[AutonomousPaperEngine] Entry rejected (risk)", {
+      symbol: input.risk.candidate.symbol,
+      reasonCodes: riskDecision.reasonCodes,
+    });
     return { outcome: "RISK_REJECTED", decision: riskDecision };
   }
 
@@ -408,6 +426,10 @@ export async function createAutonomousPaperEntry(input: {
       riskDecision,
       occurredAt: input.asOf,
     });
+    console.log("[AutonomousPaperEngine] Entry blocked (reservation)", {
+      symbol: input.risk.candidate.symbol,
+      reasonCodes: reservation.reasonCodes,
+    });
     return { outcome: "BLOCKED", reasonCodes: reservation.reasonCodes };
   }
 
@@ -433,6 +455,10 @@ export async function createAutonomousPaperEntry(input: {
       planning: planningResult,
       occurredAt: input.asOf,
     });
+    console.log("[AutonomousPaperEngine] Entry rejected (planning)", {
+      symbol: input.risk.candidate.symbol,
+      reasonCodes: planningResult.reasonCodes,
+    });
     return { outcome: "PLANNING_REJECTED", reasonCodes: planningResult.reasonCodes };
   }
 
@@ -454,7 +480,13 @@ export async function createAutonomousPaperEntry(input: {
     now: input.asOf,
   });
 
-  if (!trade) return { outcome: "PLANNING_REJECTED", reasonCodes: ["TRADE_EPISODE_LINK_FAILED"] };
+  if (!trade) {
+      console.log("[AutonomousPaperEngine] Entry rejected (trade episode link)", {
+        symbol: planningResult.plan.symbol,
+        reasonCodes: ["TRADE_EPISODE_LINK_FAILED"],
+      });
+      return { outcome: "PLANNING_REJECTED", reasonCodes: ["TRADE_EPISODE_LINK_FAILED"] };
+    }
 
   await journalTradePlanned({
     userId: input.risk.candidate.userId,
@@ -481,6 +513,19 @@ export async function createAutonomousPaperEntry(input: {
     symbol: planningResult.plan.symbol,
     order: planningResult.plan.entry,
     occurredAt: input.asOf,
+  });
+
+  console.log("[AutonomousPaperEngine] Entry plan created", {
+    symbol: planningResult.plan.symbol,
+    side: planningResult.plan.entry.side,
+    orderType: planningResult.plan.entry.orderType,
+    quantity: planningResult.plan.entry.quantity,
+    limitPrice: planningResult.plan.entry.limitPrice,
+    protectiveStopPrice: planningResult.plan.protectiveStop.stopPrice,
+    targetPrice: planningResult.plan.target.limitPrice,
+    planId: planRecord.id,
+    tradeId: trade.id,
+    entryOrderId: entryOrder.id,
   });
 
   return {
@@ -512,8 +557,10 @@ export async function attachProtectionForEntryFill(input: {
     activeTargetQty: input.currentTargetQty,
   });
   const protectiveQty = decimal(resize.protectiveStopQtyNeeded);
+  const targetQty = decimal(resize.targetQtyNeeded);
 
   const cumulativeProtectiveQty = decimal(input.currentProtectiveQty).add(protectiveQty).toDecimalPlaces(8);
+  const cumulativeTargetQty = decimal(input.currentTargetQty).add(targetQty).toDecimalPlaces(8);
 
   const protectiveStopOrder = protectiveQty.gt(0)
     ? await createPaperOrder({
@@ -524,11 +571,24 @@ export async function attachProtectionForEntryFill(input: {
       reservedQty: cumulativeProtectiveQty,
     })
     : null;
+
+  const targetOrder = targetQty.gt(0)
+    ? await createPaperOrder({
+      accountId: input.accountId,
+      symbol: input.symbol,
+      order: { ...input.target, quantity: cumulativeTargetQty.toFixed(8) },
+      clientOrderId: input.target.idempotencyKey,
+      reservedQty: cumulativeTargetQty,
+    })
+    : null;
+
   await createOrLinkTradeEpisodeForPlan({
     planId: input.planId,
     protectiveStopOrderId: protectiveStopOrder?.id ?? undefined,
+    targetOrderId: targetOrder?.id ?? undefined,
   });
 
+  const now = new Date();
   if (input.userId && protectiveStopOrder) {
     await journalOrderEvent({
       userId: input.userId,
@@ -539,12 +599,27 @@ export async function attachProtectionForEntryFill(input: {
       tradeId: input.tradeId,
       symbol: input.symbol,
       order: { ...input.protectiveStop, quantity: protectiveQty.toFixed(8) },
-      occurredAt: new Date(),
+      occurredAt: now,
     });
   }
+
+  if (input.userId && targetOrder) {
+    await journalOrderEvent({
+      userId: input.userId,
+      accountId: input.accountId,
+      eventType: "ORDER_SUBMITTED",
+      orderId: targetOrder.id,
+      planId: input.planId,
+      tradeId: input.tradeId,
+      symbol: input.symbol,
+      order: { ...input.target, quantity: targetQty.toFixed(8) },
+      occurredAt: now,
+    });
+  }
+
   return {
     protectiveStopOrderId: protectiveStopOrder?.id ?? null,
-    targetOrderId: null,
+    targetOrderId: targetOrder?.id ?? null,
     unprotectedQty: resize.unprotectedQty,
   };
 }

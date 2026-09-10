@@ -209,6 +209,44 @@ describe("buildDeterministicTradePlan", () => {
     expect(stopWiden.reasonCodes).toContain(PLANNING_REJECTION_REASON_CODES.stopWouldWiden);
   });
 
+  it("rejects brackets where stop or reward are below the configured cent minimum", () => {
+    const tightStop = plan({
+      signal: { triggerPrice: "6.9200", invalidationPrice: "6.9100", targetPrice: "6.9400" },
+      market: { currentPrice: "6.9200" },
+    });
+    const tightReward = plan({
+      signal: { triggerPrice: "6.9200", invalidationPrice: "6.8700", targetPrice: "6.9300" },
+      market: { currentPrice: "6.9200" },
+    });
+
+    expect(tightStop.outcome).toBe("REJECTED");
+    if (tightStop.outcome !== "REJECTED") return;
+    expect(tightStop.reasonCodes).toContain(PLANNING_REJECTION_REASON_CODES.stopCentsBelowMinimum);
+
+    expect(tightReward.outcome).toBe("REJECTED");
+    if (tightReward.outcome !== "REJECTED") return;
+    expect(tightReward.reasonCodes).toContain(PLANNING_REJECTION_REASON_CODES.rewardCentsBelowMinimum);
+  });
+
+  it("rejects the 1-tick-risk / 2-tick-reward minimum-tick bracket pattern (BTE.TO case)", () => {
+    // Reproduces the real BTE.TO paper-engine bracket at 19:10:
+    // entry 6.92, stop 6.91 (-1 tick), target 6.94 (+2 ticks). R:R = 2.0 passes the ratio gate,
+    // but both legs fall below the configured 5-cent minimum.
+    const bte = plan({
+      signal: { triggerPrice: "6.9200", invalidationPrice: "6.9100", targetPrice: "6.9400" },
+      market: { currentPrice: "6.9200" },
+    });
+
+    expect(bte.outcome).toBe("REJECTED");
+    if (bte.outcome !== "REJECTED") return;
+    expect(bte.reasonCodes).toEqual(
+      expect.arrayContaining([
+        PLANNING_REJECTION_REASON_CODES.stopCentsBelowMinimum,
+        PLANNING_REJECTION_REASON_CODES.rewardCentsBelowMinimum,
+      ]),
+    );
+  });
+
   it("fails closed for malformed planning input", () => {
     const result = buildDeterministicTradePlan({ ...baseInput, signal: { ...baseInput.signal, state: "ARMED" } });
 

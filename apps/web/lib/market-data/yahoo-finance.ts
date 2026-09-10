@@ -110,6 +110,9 @@ interface YahooScreenerQuote {
   quoteType?: string;
   regularMarketVolume?: { raw?: number } | number;
   regularMarketPrice?: { raw?: number } | number;
+  regularMarketChange?: { raw?: number } | number;
+  regularMarketChangePercent?: { raw?: number } | number;
+  averageDailyVolume3Month?: { raw?: number } | number;
   currency?: string;
 }
 
@@ -375,6 +378,9 @@ export async function getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol
       quoteType: quote.quoteType ?? "EQUITY",
       volume: rawYahooNumber(quote.regularMarketVolume),
       regularMarketPrice: rawYahooNumber(quote.regularMarketPrice),
+      regularMarketChange: rawYahooNumber(quote.regularMarketChange),
+      regularMarketChangePercent: rawYahooNumber(quote.regularMarketChangePercent),
+      averageDailyVolume3Month: rawYahooNumber(quote.averageDailyVolume3Month),
       currency: quote.currency ?? "",
     }));
 }

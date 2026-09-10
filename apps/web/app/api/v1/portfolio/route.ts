@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
-import { Decimal } from "@prisma/client/runtime/library";
 import { canAccessAccountMode } from "@/lib/auth/account-access";
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
@@ -54,8 +53,12 @@ export async function GET(request: Request) {
       const currentPrice =
         quoteMap.get(p.symbol) ?? Number(p.currentPrice ?? p.averageCost);
       const qty = Number(p.quantity);
+      const avgCost = Number(p.averageCost);
       marketValue += currentPrice * qty;
-      unrealizedPnl += Number(p.unrealizedPnl ?? new Decimal(0));
+      // Compute unrealized P&L from quote + cost basis. The stored column is only
+      // populated for live (SnapTrade) accounts; for sandbox/paper accounts it is
+      // always null, so summing it produces 0 even when positions exist.
+      unrealizedPnl += (currentPrice - avgCost) * qty;
     }
   }
 
@@ -63,17 +66,19 @@ export async function GET(request: Request) {
   const equity = cash + marketValue;
   const initialBalance = Number(account.initialBalance);
 
-  // Daily P&L: compare equity to last EquitySnapshot from today, or initialBalance
+  // Daily P&L: compare current equity to the FIRST EquitySnapshot from today (start-of-day
+  // baseline). Picking the LATEST snapshot makes dailyPnl identically zero because the latest
+  // snapshot was just recorded against the same equity we're computing here.
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const lastSnapshot = await prisma.equitySnapshot.findFirst({
+  const firstSnapshot = await prisma.equitySnapshot.findFirst({
     where: { accountId: account.id, snapshotAt: { gte: todayStart } },
-    orderBy: { snapshotAt: "desc" },
+    orderBy: { snapshotAt: "asc" },
   });
 
-  const baseEquity = lastSnapshot
-    ? Number(lastSnapshot.equity)
+  const baseEquity = firstSnapshot
+    ? Number(firstSnapshot.equity)
     : initialBalance;
   const dailyPnl = equity - baseEquity;
   const dailyPnlPct = baseEquity !== 0 ? (dailyPnl / baseEquity) * 100 : 0;

@@ -123,4 +123,16 @@ describe("order-monitor", () => {
   it("is safe to stop when monitor is not running", () => {
     expect(() => monitor.stopOrderMonitor()).not.toThrow();
   });
+
+  it("logs a heartbeat every 12 polls", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    monitor.startOrderMonitor();
+    await vi.advanceTimersByTimeAsync(5_000 * 12);
+
+    expect(logSpy).toHaveBeenCalledWith(
+      "[OrderMonitor] Heartbeat",
+      expect.objectContaining({ pollCount: 12 }),
+    );
+  });
 });

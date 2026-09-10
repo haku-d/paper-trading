@@ -13,8 +13,10 @@ import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
 
 let _interval: ReturnType<typeof setInterval> | null = null;
+let _pollCount = 0;
 
 const POLL_INTERVAL_MS = 5_000; // 5 seconds
+const HEARTBEAT_EVERY_N_POLLS = 12; // log every ~60s by default
 
 export type OrderMonitorOptions = {
   accountId?: string;
@@ -27,11 +29,15 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
   console.log("[OrderMonitor] Starting — polling every 5 s");
 
   _interval = setInterval(async () => {
+    _pollCount += 1;
     try {
       await reconcileAutonomousPaperFills({ accountId });
       await orderDispatcher.processPendingNewOrders({ accountId });
       await fillEngine.processPendingOrders(accountId);
       await fillEngine.expireDayOrders(accountId);
+      if (_pollCount % HEARTBEAT_EVERY_N_POLLS === 0) {
+        console.log("[OrderMonitor] Heartbeat", { pollCount: _pollCount, accountId: accountId ?? null });
+      }
     } catch (err) {
       console.error("[OrderMonitor] Poll error:", err);
     }
@@ -45,6 +51,7 @@ export function stopOrderMonitor(): void {
   if (_interval) {
     clearInterval(_interval);
     _interval = null;
+    _pollCount = 0;
     console.log("[OrderMonitor] Stopped");
   }
 }

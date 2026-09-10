@@ -1050,8 +1050,8 @@ describe("SimulatedFillEngine", () => {
       expect(new Decimal(fillArg.price).toFixed(4)).toBe("119.5000");
     });
 
-    it("fills LIMIT BUY when currentPrice <= limitPrice", async () => {
-      const account = makeAccount();
+    it("fills LIMIT BUY when currentPrice <= limitPrice without exceeding the limit after slippage", async () => {
+      const account = makeAccount({ slippageBps: 10 });
       const order = makeOrder({
         orderType: "LIMIT",
         side: "BUY",
@@ -1061,13 +1061,15 @@ describe("SimulatedFillEngine", () => {
       });
       prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
       mdsMock.getQuotes.mockResolvedValue([
-        { symbol: "AAPL", price: 145 }, // price < limit → fill at limit
+        { symbol: "AAPL", price: 145 }, // price < limit → fill, but never above limit
       ]);
-      setupTransactionMock(null);
+      const txMock = setupTransactionMock(null);
 
       await engine.processPendingOrders();
 
       expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.price).toFixed(4)).toBe("150.0000");
     });
 
     it("does NOT fill LIMIT BUY when currentPrice > limitPrice", async () => {
@@ -1089,8 +1091,8 @@ describe("SimulatedFillEngine", () => {
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
 
-    it("fills LIMIT SELL when currentPrice >= limitPrice", async () => {
-      const account = makeAccount();
+    it("fills LIMIT SELL when currentPrice >= limitPrice without falling below the limit after slippage", async () => {
+      const account = makeAccount({ slippageBps: 10 });
       const order = makeOrder({
         orderType: "LIMIT",
         side: "SELL",
@@ -1105,11 +1107,13 @@ describe("SimulatedFillEngine", () => {
       });
       prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
       mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 155 }]);
-      setupTransactionMock(existing);
+      const txMock = setupTransactionMock(existing);
 
       await engine.processPendingOrders();
 
       expect(prismaMock.$transaction).toHaveBeenCalledOnce();
+      const fillArg = txMock.fill.create.mock.calls[0][0].data;
+      expect(new Decimal(fillArg.price).toFixed(4)).toBe("150.0000");
     });
 
     it("fills STOP BUY when currentPrice >= stopPrice", async () => {

@@ -69,6 +69,8 @@ export const QUALITY_REJECTION_REASONS = {
   atr14UnavailableForStopDistance: "ATR14 is unavailable for stop-distance hard-gate validation",
   plannerRewardRiskInvalid: "Planner reward/risk values are invalid",
   rewardRiskBelow2R: "Planned reward to structural risk is below the configured minimum",
+  rewardCentsBelowMinimum: "Planned reward in cents is below the configured minimum",
+  stopCentsBelowMinimum: "Planned stop distance in cents is below the configured minimum",
   stopDistanceOutsideAtrRange: "Stop distance is outside the configured ATR range",
   entryChaseExceedsAtrLimit: "Proposed entry chase exceeds the configured ATR limit",
   resistanceHeadroomBelow2R: "Nearest resistance prevents the target from reaching the configured reward/risk minimum",
@@ -739,6 +741,10 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
 
   if (risk <= 0 || reward <= 0) reasons.push(QUALITY_REJECTION_REASONS.plannerRewardRiskInvalid);
   if (risk > 0 && reward / risk < profile.quality.minRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.rewardRiskBelow2R);
+  // Absolute cents minimums reject minimum-tick brackets that satisfy the ratio gate but are too
+  // tight to be tradeable (e.g. 1-tick risk on a $7 stock at tickSize=0.01).
+  if (risk > 0 && reward * 100 < profile.quality.minRewardCents) reasons.push(QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum);
+  if (risk > 0 && risk * 100 < profile.quality.minStopCents) reasons.push(QUALITY_REJECTION_REASONS.stopCentsBelowMinimum);
   if (stopAtrMultiple < profile.quality.minStopAtrMultiple || stopAtrMultiple > profile.quality.maxStopAtrMultiple) reasons.push(QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange);
   if (chaseAtrMultiple > profile.quality.maxEntryChaseAtr) reasons.push(QUALITY_REJECTION_REASONS.entryChaseExceedsAtrLimit);
   if (Number.isFinite(resistanceHeadroom) && resistanceHeadroom < risk * profile.quality.minResistanceRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.resistanceHeadroomBelow2R);

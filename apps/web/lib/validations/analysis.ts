@@ -91,6 +91,18 @@ export const AnalyzeStockRequestSchema = z
   })
   .strict();
 
+export const AnalyzeStocksBatchRequestSchema = z
+  .object({
+    symbols: z.array(SymbolSchema).min(1, "At least one symbol is required").max(100, "At most 100 symbols can be analyzed at once"),
+    range: AnalysisRangeSchema.default("1mo"),
+    interval: AnalysisIntervalSchema.default("5m"),
+  })
+  .strict()
+  .transform((input) => ({
+    ...input,
+    symbols: Array.from(new Set(input.symbols)),
+  }));
+
 export const AnalysisRecommendationSchema = z.enum([
   "bullish",
   "bearish",
@@ -242,5 +254,6 @@ export type EntryPlannerInput = z.infer<typeof EntryPlannerSchema>;
 export type AnalysisRecommendation = z.infer<typeof AnalysisRecommendationSchema>;
 export type AnalysisConfidence = z.infer<typeof AnalysisConfidenceSchema>;
 export type AnalyzeStockRequest = z.infer<typeof AnalyzeStockRequestSchema>;
+export type AnalyzeStocksBatchRequest = z.infer<typeof AnalyzeStocksBatchRequestSchema>;
 export type AnalyzeStockResponse = z.infer<typeof AnalyzeStockResponseSchema>;
 export type AnalyzeStockSuccess = z.infer<typeof AnalyzeStockSuccessSchema>;

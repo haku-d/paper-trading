@@ -99,7 +99,9 @@ describe("GET /api/v1/portfolio", () => {
     expect(body.portfolio.equity).toBe(5440);
     expect(body.portfolio.cash).toBe(5000);
     expect(body.portfolio.marketValue).toBe(440);
-    expect(body.portfolio.unrealizedPnl).toBe(20);
+    // unrealized P&L is computed from (quote - avgCost) * qty, not the stored column.
+    // AAPL: (120 - 100) * 2 = 40. MSFT: (200 - 200) * 1 = 0 (fell back to averageCost).
+    expect(body.portfolio.unrealizedPnl).toBe(40);
     expect(body.portfolio.dailyPnl).toBe(140);
     expect(body.portfolio.dailyPnlPct).toBeCloseTo(2.6415, 3);
     expect(body.portfolio.buyingPower).toBe(20000);
@@ -119,7 +121,7 @@ describe("GET /api/v1/portfolio", () => {
         quantity: 2,
         averageCost: 40,
         currentPrice: 50,
-        unrealizedPnl: 5,
+        unrealizedPnl: null,
       },
     ]);
     mdsMock.getQuotes.mockRejectedValue(new Error("quote service down"));
@@ -131,6 +133,68 @@ describe("GET /api/v1/portfolio", () => {
     expect(res.status).toBe(200);
     expect(body.portfolio.marketValue).toBe(100);
     expect(body.portfolio.equity).toBe(1100);
+    // No quote, falls back to stored currentPrice=50 → (50 - 40) * 2 = 20.
+    expect(body.portfolio.unrealizedPnl).toBe(20);
     expect(body.portfolio.dailyPnl).toBe(100);
+  });
+
+  it("computes unrealized P&L from cost basis even when stored column is null", async () => {
+    // Reproduces the sandbox/paper-account bug: stored unrealizedPnl is null, but the position
+    // is open and we still need to mark it to the current quote.
+    authMock.mockResolvedValue({ userId: "user-1" });
+    prismaMock.account.findFirst.mockResolvedValue({
+      id: "acct-1",
+      mode: "SANDBOX",
+      cashBalance: 1000,
+      initialBalance: 1000,
+    });
+    prismaMock.position.findMany.mockResolvedValue([
+      {
+        symbol: "BTE.TO",
+        quantity: 33,
+        averageCost: 6.92,
+        currentPrice: null,
+        unrealizedPnl: null,
+      },
+    ]);
+    mdsMock.getQuotes.mockResolvedValue([{ symbol: "BTE.TO", price: 6.85 }]);
+    prismaMock.equitySnapshot.findFirst.mockResolvedValue(null);
+
+    const res = await GET(new Request("http://localhost/api/v1/portfolio"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // (6.85 - 6.92) * 33 = -2.31
+    expect(body.portfolio.unrealizedPnl).toBeCloseTo(-2.31, 2);
+    expect(body.portfolio.marketValue).toBeCloseTo(226.05, 2);
+  });
+
+  it("uses the FIRST today's snapshot as the daily P&L baseline", async () => {
+    // Old bug: route picked the LATEST snapshot, so dailyPnl was always ~0 because the
+    // latest snapshot was recorded against the same equity we're computing here.
+    authMock.mockResolvedValue({ userId: "user-1" });
+    prismaMock.account.findFirst.mockResolvedValue({
+      id: "acct-1",
+      mode: "SANDBOX",
+      cashBalance: 931.3376,
+      initialBalance: 1000,
+    });
+    prismaMock.position.findMany.mockResolvedValue([]);
+    mdsMock.getQuotes.mockResolvedValue([]);
+    // The mock returns the same value for any orderBy, but the route must request
+    // orderBy "asc" so the first snapshot of the day is selected.
+    prismaMock.equitySnapshot.findFirst.mockResolvedValue({ equity: 989.17 });
+
+    const res = await GET(new Request("http://localhost/api/v1/portfolio"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // dailyPnl = 931.3376 - 989.17 = -57.8324
+    expect(body.portfolio.dailyPnl).toBeCloseTo(-57.8324, 3);
+    expect(prismaMock.equitySnapshot.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: { snapshotAt: "asc" },
+      }),
+    );
   });
 });

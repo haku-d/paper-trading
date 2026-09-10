@@ -47,6 +47,8 @@ export const PLANNING_REJECTION_REASON_CODES = {
   riskDecisionExpired: "PLAN_RISK_DECISION_EXPIRED",
   invalidEntryStopTarget: "PLAN_INVALID_ENTRY_STOP_TARGET",
   rewardRiskBelowMinimum: "PLAN_REWARD_RISK_BELOW_MINIMUM",
+  rewardCentsBelowMinimum: "PLAN_REWARD_CENTS_BELOW_MINIMUM",
+  stopCentsBelowMinimum: "PLAN_STOP_CENTS_BELOW_MINIMUM",
   gapThroughLimitEntry: "PLAN_GAP_THROUGH_LIMIT_ENTRY",
   quantityWouldIncrease: "PLAN_QUANTITY_WOULD_INCREASE",
   stopWouldWiden: "PLAN_STOP_WOULD_WIDEN",

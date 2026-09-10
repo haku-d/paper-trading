@@ -1,0 +1,17 @@
+{
+  "profileVersionId": "ea9a2ea9-e117-4c40-b8be-43a17e92f917",
+  "strategyVersionId": "rules-mvp-1",
+  "replayGatePassed": false,
+  "liveShadowSessions": 2,
+  "paperAdvisoryGatePassed": false,
+  "autonomousPaperApproved": false,
+  "paperSessions": 2,
+  "closedPaperTrades": 27,
+  "outOfSampleExpectancy": "0.0000",
+  "profitFactor": "0.0000",
+  "maxDrawdownPct": 0,
+  "maxDrawdownPolicyPct": 5,
+  "unresolvedIncidentCount": 0,
+  "humanSignedBy": "Admin",
+  "humanSignedAt": "2026-09-09T22:48:23.659Z"
+}

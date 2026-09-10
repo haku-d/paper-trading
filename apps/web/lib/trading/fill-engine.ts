@@ -135,6 +135,15 @@ export class SimulatedFillEngine {
         where: { id: orderId },
         data: { status: "OPEN" },
       });
+      console.log("[FillEngine] Order accepted and opened", {
+        orderId: order.id,
+        symbol: order.symbol,
+        side: order.side,
+        orderType: order.orderType,
+        qty: order.qty ? order.qty.toString() : null,
+        limitPrice: order.limitPrice ? order.limitPrice.toString() : null,
+        stopPrice: order.stopPrice ? order.stopPrice.toString() : null,
+      });
     }
   }
 
@@ -397,6 +406,16 @@ export class SimulatedFillEngine {
     });
 
     if (fillCommitted) {
+      console.log("[FillEngine] Order filled", {
+        orderId: order.id,
+        symbol: order.symbol,
+        side: order.side,
+        orderType: order.orderType,
+        qty: fillQty.toFixed(8),
+        price: fillPrice.toFixed(4),
+        fullyFilled,
+        commission: commissionAmount.toFixed(4),
+      });
       try {
         await reconcileAutonomousPaperFills({ accountId: account.id, orderId: order.id });
       } catch (error) {
@@ -508,6 +527,17 @@ export class SimulatedFillEngine {
         console.log(
           `[FillEngine] Expired ${result.count} DAY orders at market close`,
         );
+        for (const order of expirableOrders) {
+          console.log("[FillEngine] Order expired (DONE_FOR_DAY)", {
+            orderId: order.id,
+            symbol: order.symbol,
+            side: order.side,
+            orderType: order.orderType,
+            qty: order.qty ? order.qty.toString() : null,
+            limitPrice: order.limitPrice ? order.limitPrice.toString() : null,
+            stopPrice: order.stopPrice ? order.stopPrice.toString() : null,
+          });
+        }
       }
     }
   }
@@ -552,7 +582,14 @@ export class SimulatedFillEngine {
     if (order.orderType === "STOP") {
       return applySlippage(getExecutableQuotePrice(quote, order.side), order.side, slippageBps).toDecimalPlaces(4);
     }
-    return applySlippage(triggeredPrice, order.side, slippageBps).toDecimalPlaces(4);
+
+    const slippedPrice = applySlippage(triggeredPrice, order.side, slippageBps);
+    if ((order.orderType === "LIMIT" || order.orderType === "STOP_LIMIT") && order.limitPrice) {
+      const limit = new Decimal(order.limitPrice);
+      return (isBuySide(order.side) ? Decimal.min(slippedPrice, limit) : Decimal.max(slippedPrice, limit)).toDecimalPlaces(4);
+    }
+
+    return slippedPrice.toDecimalPlaces(4);
   }
 
   private _unsupportedOrderReason(order: Order): string | null {
@@ -576,6 +613,7 @@ export class SimulatedFillEngine {
   }
 
   private async _rejectOrder(orderId: string, reason: string): Promise<void> {
+    console.log("[FillEngine] Order rejected", { orderId, reason });
     await prisma.order.update({
       where: { id: orderId },
       data: { status: "REJECTED", statusMessage: reason },

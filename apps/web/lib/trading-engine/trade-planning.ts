@@ -161,8 +161,19 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
 
   if (entryLimit.gt(0) && protectiveStop.lt(entryLimit) && target.gt(entryLimit)) {
     const rewardRisk = target.minus(entryLimit).div(entryLimit.minus(protectiveStop));
+    const reward = target.minus(entryLimit);
+    const risk = entryLimit.minus(protectiveStop);
     if (rewardRisk.lt(profile.quality.minRewardRisk)) {
       addReason(reasons, PLANNING_REJECTION_REASON_CODES.rewardRiskBelowMinimum);
+    }
+    // Absolute minimum in cents guards against minimum-tick brackets (e.g. 1-tick risk / 2-tick
+    // reward on tickSize=0.01) where the ratio gate above is satisfied but the bracket is too
+    // tight to be tradeable.
+    if (reward.mul(100).lt(decimal(profile.quality.minRewardCents))) {
+      addReason(reasons, PLANNING_REJECTION_REASON_CODES.rewardCentsBelowMinimum);
+    }
+    if (risk.mul(100).lt(decimal(profile.quality.minStopCents))) {
+      addReason(reasons, PLANNING_REJECTION_REASON_CODES.stopCentsBelowMinimum);
     }
   }
 

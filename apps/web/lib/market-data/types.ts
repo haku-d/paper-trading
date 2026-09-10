@@ -77,6 +77,9 @@ export interface MostActiveSymbol {
   quoteType: string;
   volume: number;
   regularMarketPrice: number;
+  regularMarketChange: number;
+  regularMarketChangePercent: number;
+  averageDailyVolume3Month: number;
   currency: string;
 }
 

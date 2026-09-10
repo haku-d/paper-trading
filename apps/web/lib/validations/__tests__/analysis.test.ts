@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AnalyzeStockRequestSchema,
   AnalyzeStockResponseSchema,
+  AnalyzeStocksBatchRequestSchema,
   EntryPlannerSchema,
 } from "@/lib/validations/analysis";
 
@@ -54,6 +55,25 @@ describe("analysis validation schemas", () => {
 
     expect(result.success).toBe(true);
     expect(result.success && result.data.symbol).toBe("MSFT");
+  });
+
+  it("normalizes and deduplicates batch analysis symbols", () => {
+    const result = AnalyzeStocksBatchRequestSchema.parse({
+      symbols: ["shop.to", " SHOP.TO ", "cnq.to"],
+    });
+
+    expect(result).toMatchObject({
+      symbols: ["SHOP.TO", "CNQ.TO"],
+      range: "1mo",
+      interval: "5m",
+    });
+  });
+
+  it("rejects empty and oversized batch analysis requests", () => {
+    expect(AnalyzeStocksBatchRequestSchema.safeParse({ symbols: [] }).success).toBe(false);
+    expect(AnalyzeStocksBatchRequestSchema.safeParse({
+      symbols: Array.from({ length: 101 }, (_, index) => `T${index}.TO`),
+    }).success).toBe(false);
   });
 
   it("accepts supported chart bar intervals", () => {
