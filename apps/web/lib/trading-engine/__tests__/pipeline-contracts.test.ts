@@ -114,6 +114,7 @@ const tradePlan = {
     idempotencyKey: "plan-1:target",
   },
   timeExitAt: "2026-09-06T19:50:00.000Z",
+  observationDeadline: "2026-09-06T14:15:00.000Z",
   idempotencyKey: "plan:signal-1:risk-1",
   createdAt: asOf,
 };

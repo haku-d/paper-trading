@@ -17,9 +17,14 @@ vi.mock("@/lib/trading-engine/autonomous-fill-reconciler", () => ({
   reconcileAutonomousPaperFills: vi.fn().mockResolvedValue(0),
 }));
 
+vi.mock("@/lib/trading-engine/observation-window", () => ({
+  runObservationWindowSweep: vi.fn().mockResolvedValue({ sweptCount: 0, tradeIds: [] }),
+}));
+
 import { orderDispatcher } from "@/lib/trading/order-dispatcher";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { runObservationWindowSweep } from "@/lib/trading-engine/observation-window";
 
 type OrderMonitorModule = typeof import("@/lib/trading/order-monitor");
 
@@ -33,6 +38,7 @@ describe("order-monitor", () => {
     expireDayOrders: ReturnType<typeof vi.fn>;
   };
   const reconcileFillsMock = vi.mocked(reconcileAutonomousPaperFills);
+  const observationWindowMock = vi.mocked(runObservationWindowSweep);
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -57,6 +63,7 @@ describe("order-monitor", () => {
       "[OrderMonitor] Starting — polling every 5 s",
     );
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: undefined });
+    expect(observationWindowMock).toHaveBeenCalledWith({ accountId: undefined });
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: undefined });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith(undefined);
@@ -68,6 +75,7 @@ describe("order-monitor", () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
+    expect(observationWindowMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith("acct-selected");

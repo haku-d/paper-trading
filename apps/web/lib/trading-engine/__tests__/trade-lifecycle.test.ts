@@ -19,6 +19,7 @@ import {
   attributeFillToTrade,
   calculateProtectionResize,
   createOrLinkTradeEpisodeForPlan,
+  exitTradeEpisode,
   findUnprotectedOpenTrades,
   prepareOcoExitFill,
   preventOversellQuantity,
@@ -134,6 +135,7 @@ describe("trade lifecycle", () => {
         symbol: "SHOP.TO",
         status: "OPEN",
         plannedRiskAmount: new Decimal("25.0000"),
+        observationDeadline: null,
       },
       update: {},
     });
@@ -342,5 +344,39 @@ describe("trade lifecycle", () => {
 
     expect(result).toEqual([{ tradeId: "trade-1", symbol: "SHOP.TO", unprotectedQty: "15.00000000" }]);
     expect(prismaMock.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining("HAVING"), new Decimal("0.0001"));
+  });
+
+  it("force-closes an open trade past the observation window and cancels its stop", async () => {
+    prismaMock.tradeEpisode.findUnique.mockResolvedValue({
+      ...trade,
+      orderLegs: [entryLeg, stopLeg],
+      plan: { id: "plan-1" },
+    });
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await exitTradeEpisode({
+      tradeId: "trade-1",
+      exitReason: "window_expired",
+      now,
+    });
+
+    expect(result).toEqual({ closed: true, canceledOrderIds: ["stop-order"] });
+    expect(prismaMock.tradeEpisode.updateMany).toHaveBeenCalledWith({
+      where: { id: "trade-1", status: "OPEN" },
+      data: { status: "CLOSED", closedAt: now, exitReason: "window_expired" },
+    });
+    expect(prismaMock.tradePlanRecord.updateMany).toHaveBeenCalledWith({
+      where: { id: "plan-1", status: { in: ["PLANNED", "ACTIVE"] } },
+      data: { status: "COMPLETED", completedAt: now },
+    });
+  });
+
+  it("is idempotent: a second call on the same episode is a no-op", async () => {
+    prismaMock.tradeEpisode.findUnique.mockResolvedValue({ ...trade, status: "CLOSED", orderLegs: [entryLeg, stopLeg] });
+
+    await expect(exitTradeEpisode({ tradeId: "trade-1", exitReason: "window_expired", now }))
+      .resolves.toEqual({ closed: false, canceledOrderIds: [] });
+    expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.tradeEpisode.updateMany).not.toHaveBeenCalled();
   });
 });

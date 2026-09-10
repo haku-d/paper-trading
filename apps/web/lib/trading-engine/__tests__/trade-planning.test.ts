@@ -78,7 +78,7 @@ describe("buildDeterministicTradePlan", () => {
     if (result.outcome !== "PLANNED") return;
 
     expect(result.plan).toMatchObject({
-      contractVersion: "plan-boundary.v1",
+      contractVersion: "plan-boundary.v2",
       planId: "plan:signal-1:quality-1:risk-policy.v1:833:12.6000:12.3100:13.2000",
       signalId: "signal-1",
       qualityDecisionId: "quality-1",
@@ -87,6 +87,7 @@ describe("buildDeterministicTradePlan", () => {
       symbol: "SHOP.TO",
       direction: "LONG",
       timeExitAt: "2026-09-08T19:50:00.000Z",
+      observationDeadline: "2026-09-08T14:15:00.000Z",
       createdAt: asOf,
     });
     expect(result.plan.entry).toEqual({

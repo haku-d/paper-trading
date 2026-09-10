@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   scoreCardRecordUpsert: vi.fn(),
   qualityDecisionRecordUpsert: vi.fn(),
   marketSessionUpsert: vi.fn(),
+  tradeOrderLegFindFirst: vi.fn(),
   getEngineExecutionPermissions: vi.fn(),
   reserveRiskForApprovedDecision: vi.fn(),
   releaseRiskReservation: vi.fn(),
@@ -30,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   journalOrderEvent: vi.fn(),
   journalTradeCompleted: vi.fn(),
   journalRiskReleased: vi.fn(),
+  journalProtectionInterrupted: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -47,6 +49,7 @@ vi.mock("@/lib/db", () => ({
     scoreCardRecord: { upsert: mocks.scoreCardRecordUpsert },
     qualityDecisionRecord: { upsert: mocks.qualityDecisionRecordUpsert },
     marketSession: { upsert: mocks.marketSessionUpsert },
+    tradeOrderLeg: { findFirst: mocks.tradeOrderLegFindFirst },
   },
 }));
 
@@ -63,6 +66,7 @@ vi.mock("@/lib/trading-engine/journal", () => ({
   journalOrderEvent: mocks.journalOrderEvent,
   journalTradeCompleted: mocks.journalTradeCompleted,
   journalRiskReleased: mocks.journalRiskReleased,
+  journalProtectionInterrupted: mocks.journalProtectionInterrupted,
 }));
 
 vi.mock("@/lib/trading-engine/trade-lifecycle", async (importOriginal) => {
@@ -182,6 +186,8 @@ function seedHappyPathMocks() {
   mocks.scoreCardRecordUpsert.mockResolvedValue({ id: "score-card-record-1" });
   mocks.qualityDecisionRecordUpsert.mockResolvedValue({ id: "quality-record-1" });
   mocks.marketSessionUpsert.mockResolvedValue({ id: "market-session-1" });
+  mocks.tradeOrderLegFindFirst.mockResolvedValue(null);
+  mocks.journalProtectionInterrupted.mockResolvedValue({ id: "journal-protection-interrupted-1" });
 }
 
 describe("autonomous paper engine checkpoint", () => {
@@ -243,6 +249,7 @@ describe("autonomous paper engine checkpoint", () => {
     expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
       planId: "plan-record-1",
       entryOrderId: "entry-order-1",
+      observationDeadline: new Date("2026-09-08T14:15:00.000Z"),
       now: asOf,
     });
     expect(mocks.journalSignalTriggered).toHaveBeenCalledWith(expect.objectContaining({
@@ -300,10 +307,8 @@ describe("autonomous paper engine checkpoint", () => {
     }));
   });
 
-  it("attaches stop and target protection after an entry fill", async () => {
-    mocks.orderUpsert
-      .mockResolvedValueOnce({ id: "stop-order-1" })
-      .mockResolvedValueOnce({ id: "target-order-1" });
+  it("attaches only the protective stop after an entry fill and records the observation deadline", async () => {
+    mocks.orderUpsert.mockResolvedValueOnce({ id: "stop-order-1" });
 
     const result = await attachProtectionForEntryFill({
       accountId: "account-1",
@@ -332,26 +337,24 @@ describe("autonomous paper engine checkpoint", () => {
         limitPrice: "13.2000",
         idempotencyKey: "plan-1:target",
       },
+      observationDeadline: new Date("2026-09-08T14:15:00.000Z"),
     });
 
     expect(result).toEqual({
       protectiveStopOrderId: "stop-order-1",
-      targetOrderId: "target-order-1",
+      targetOrderId: null,
       unprotectedQty: "40.00000000",
     });
-    expect(mocks.orderUpsert).toHaveBeenCalledTimes(2);
+    expect(mocks.orderUpsert).toHaveBeenCalledTimes(1);
     expect(mocks.orderUpsert.mock.calls[0][0]).toMatchObject({
       where: { clientOrderId: "plan-1:protective-stop" },
       create: { side: "SELL", orderType: "STOP", qty: "40.00000000", reservedQty: new Decimal("40") },
     });
-    expect(mocks.orderUpsert.mock.calls[1][0]).toMatchObject({
-      where: { clientOrderId: "plan-1:target" },
-      create: { side: "SELL", orderType: "LIMIT", qty: "40.00000000", limitPrice: "13.2000", reservedQty: new Decimal("40") },
-    });
     expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
       planId: "plan-record-1",
       protectiveStopOrderId: "stop-order-1",
-      targetOrderId: "target-order-1",
+      targetOrderId: undefined,
+      observationDeadline: new Date("2026-09-08T14:15:00.000Z"),
     });
     expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
@@ -361,21 +364,11 @@ describe("autonomous paper engine checkpoint", () => {
       tradeId: "trade-1",
       symbol: "SHOP.TO",
     }));
-    expect(mocks.journalOrderEvent).toHaveBeenCalledWith(expect.objectContaining({
-      userId: "user-1",
-      eventType: "ORDER_SUBMITTED",
-      orderId: "target-order-1",
-      planId: "plan-record-1",
-      tradeId: "trade-1",
-      symbol: "SHOP.TO",
-    }));
-    expect(mocks.journalOrderEvent).toHaveBeenCalledTimes(2);
+    expect(mocks.journalOrderEvent).toHaveBeenCalledTimes(1);
   });
 
-  it("resizes stop and target protection cumulatively using stable client IDs", async () => {
-    mocks.orderUpsert
-      .mockResolvedValueOnce({ id: "stop-order-1" })
-      .mockResolvedValueOnce({ id: "target-order-1" });
+  it("resizes the protective stop cumulatively using a stable client ID", async () => {
+    mocks.orderUpsert.mockResolvedValueOnce({ id: "stop-order-1" });
 
     await attachProtectionForEntryFill({
       accountId: "account-1",
@@ -410,12 +403,57 @@ describe("autonomous paper engine checkpoint", () => {
       create: { qty: "10.00000000", reservedQty: new Decimal("10") },
       update: { qty: "10.00000000", reservedQty: new Decimal("10") },
     });
-    expect(mocks.orderUpsert.mock.calls[1][0]).toMatchObject({
-      where: { clientOrderId: "plan-1:target" },
-      create: { qty: "10.00000000", reservedQty: new Decimal("10") },
-      update: { qty: "10.00000000", reservedQty: new Decimal("10") },
+    expect(mocks.orderUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs STOP_PROTECTION_INTERRUPTED when a previously-canceled protective stop is detected", async () => {
+    mocks.orderUpsert.mockResolvedValueOnce({ id: "stop-order-replacement" });
+    mocks.tradeOrderLegFindFirst.mockResolvedValueOnce({
+      id: "leg-stop",
+      order: { id: "stop-order-stale", status: "CANCELED" },
+      intendedQty: new Decimal("40"),
     });
-    expect(mocks.orderUpsert).toHaveBeenCalledTimes(2);
+
+    const result = await attachProtectionForEntryFill({
+      accountId: "account-1",
+      userId: "user-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      symbol: "SHOP.TO",
+      entryFilledQty: "40",
+      currentProtectiveQty: "0",
+      currentTargetQty: "0",
+      protectiveStop: {
+        role: "PROTECTIVE_STOP",
+        side: "SELL",
+        orderType: "STOP",
+        timeInForce: "DAY",
+        quantity: "40",
+        stopPrice: "12.3100",
+        idempotencyKey: "plan-1:protective-stop",
+      },
+      target: {
+        role: "TARGET",
+        side: "SELL",
+        orderType: "LIMIT",
+        timeInForce: "DAY",
+        quantity: "40",
+        limitPrice: "13.2000",
+        idempotencyKey: "plan-1:target",
+      },
+    });
+
+    expect(mocks.journalProtectionInterrupted).toHaveBeenCalledWith(expect.objectContaining({
+      userId: "user-1",
+      accountId: "account-1",
+      planId: "plan-record-1",
+      tradeId: "trade-1",
+      symbol: "SHOP.TO",
+      interruptedStopOrderId: "stop-order-stale",
+      detectedStopQty: "40",
+      entryFilledQty: "40",
+    }));
+    expect(result.protectiveStopOrderId).toBe("stop-order-replacement");
   });
 
   it("closes a trade through OCO and releases risk exactly once across duplicate exit events", async () => {

@@ -61,6 +61,11 @@ export const TradingProfileSnapshotSchema = z.object({
     entryStartMinutes: z.number().int().min(0).max(24 * 60 - 1),
     entryEndMinutes: z.number().int().min(0).max(24 * 60 - 1),
   }),
+  observation: z.object({
+    windowBars: z.number().int().positive(),
+    barIntervalMinutes: z.number().int().positive(),
+    maxWindowMinutes: z.number().int().positive().optional(),
+  }),
   risk: z.object({
     riskPerTradePct: positiveNumber,
     maxOpenRiskPct: positiveNumber,
@@ -122,6 +127,14 @@ export const TradingProfileSnapshotSchema = z.object({
       message: "Sector exposure cannot exceed the gross exposure cap",
     });
   }
+
+  if (profile.observation.windowBars * profile.observation.barIntervalMinutes > (profile.observation.maxWindowMinutes ?? 240)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["observation", "windowBars"],
+      message: "Observation window (bars × minutes) must fit inside an intraday session",
+    });
+  }
 });
 
 export type TradingProfileSnapshot = z.infer<typeof TradingProfileSnapshotSchema>;
@@ -179,6 +192,11 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
   session: {
     entryStartMinutes: 9 * 60 + 40,
     entryEndMinutes: 15 * 60 + 30,
+  },
+  observation: {
+    windowBars: 3,
+    barIntervalMinutes: 5,
+    maxWindowMinutes: 240,
   },
   risk: {
     riskPerTradePct: 0.25,

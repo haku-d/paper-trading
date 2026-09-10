@@ -14,6 +14,7 @@ describe("trading profile contract", () => {
     expect(profile.mandate.minAdv20Shares).toBe(300_000);
     expect(profile.scanners.momentum.minQuoteVolumeShares).toBe(300_000);
     expect(profile.quality.minScore).toBe(70);
+    expect(profile.observation).toEqual({ windowBars: 3, barIntervalMinutes: 5, maxWindowMinutes: 240 });
     expect(profile.risk).toMatchObject({
       riskPerTradePct: 0.25,
       maxOpenRiskPct: 1,
@@ -27,6 +28,19 @@ describe("trading profile contract", () => {
       maxEntryGapBps: 75,
       maxSlippageBps: 50,
     });
+  });
+
+  it("rejects an observation window that does not fit inside an intraday session", () => {
+    const oversized = TradingProfileSnapshotSchema.safeParse({
+      ...DEFAULT_TRADING_PROFILE,
+      observation: {
+        windowBars: 50,
+        barIntervalMinutes: 5,
+        maxWindowMinutes: 240,
+      },
+    });
+
+    expect(oversized.success).toBe(false);
   });
 
   it("rejects unsafe or contradictory profile values", () => {

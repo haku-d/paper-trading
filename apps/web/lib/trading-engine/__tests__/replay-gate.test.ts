@@ -29,6 +29,7 @@ const passingResult: ReplayBacktestResult = {
     exposureSeconds: 10000,
     benchmarkReturnPct: "0.0000",
   },
+  forwardPerformance: { horizons: [] },
 };
 
 describe("evaluateReplayGate", () => {

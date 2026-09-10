@@ -55,10 +55,11 @@ type TradeEpisodeRow = {
   mae: Decimal | null;
   mfe: Decimal | null;
   openedAt: Date | null;
+  observationDeadline: Date | null;
   closedAt: Date | null;
   exitReason: string | null;
   createdAt: Date;
-  plan?: { id: string; timeExitAt: Date; status: string } | null;
+  plan?: { id: string; timeExitAt: Date; observationDeadline: Date; status: string } | null;
   orderLegs?: Array<{ role: string; orderId: string | null; intendedQty: Decimal }>;
 };
 
@@ -246,7 +247,7 @@ export async function listEngineTrades(input: { accountId: string; status?: "OPE
       orderBy: { createdAt: "desc" },
       skip,
       take: pageSize,
-      include: { plan: { select: { id: true, timeExitAt: true, status: true } }, orderLegs: true },
+      include: { plan: { select: { id: true, timeExitAt: true, observationDeadline: true, status: true } }, orderLegs: true },
     }),
   ]);
 
@@ -262,7 +263,8 @@ export async function listEngineTrades(input: { accountId: string; status?: "OPE
       openedAt: trade.openedAt?.toISOString() ?? null,
       closedAt: trade.closedAt?.toISOString() ?? null,
       exitReason: trade.exitReason,
-      plan: trade.plan ? { id: trade.plan.id, status: trade.plan.status, timeExitAt: trade.plan.timeExitAt.toISOString() } : null,
+      observationDeadline: trade.observationDeadline?.toISOString() ?? null,
+      plan: trade.plan ? { id: trade.plan.id, status: trade.plan.status, timeExitAt: trade.plan.timeExitAt.toISOString(), observationDeadline: trade.plan.observationDeadline.toISOString() } : null,
       protection: {
         entryOrderId: trade.orderLegs?.find((leg) => leg.role === "ENTRY")?.orderId ?? null,
         stopOrderId: trade.orderLegs?.find((leg) => leg.role === "PROTECTIVE_STOP")?.orderId ?? null,

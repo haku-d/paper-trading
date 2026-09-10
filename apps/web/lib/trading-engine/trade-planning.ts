@@ -238,6 +238,9 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
         idempotencyKey: `${planId}:target`,
       },
       timeExitAt: session.forcedExitAt?.toISOString(),
+      observationDeadline: new Date(
+        asOf.getTime() + profile.observation.windowBars * profile.observation.barIntervalMinutes * 60_000,
+      ).toISOString(),
       idempotencyKey: planId,
       createdAt: snapshot.asOf,
     }),

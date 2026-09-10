@@ -11,7 +11,9 @@ export type EngineJournalEventType =
   | "ORDER_CANCELED"
   | "TRADE_COMPLETED"
   | "RISK_RELEASED"
-  | "ENGINE_FAULT";
+  | "ENGINE_FAULT"
+  | "STOP_PROTECTION_INTERRUPTED"
+  | "LEDGER_DRIFT_RECONCILED";
 
 type JsonValue = unknown;
 
@@ -290,6 +292,64 @@ export async function journalOrderEvent(input: {
     symbol: input.symbol,
     reasonCodes: input.reasonCodes ?? [],
     payload: { order: input.order ?? null, fill: input.fill ?? null },
+  });
+}
+
+export async function journalProtectionInterrupted(input: {
+  userId: string;
+  accountId: string;
+  planId: string;
+  tradeId: string;
+  symbol: string;
+  interruptedStopOrderId: string;
+  detectedStopQty: string;
+  entryFilledQty: string;
+  newProtectiveStopOrderId?: string | null;
+  occurredAt: Date;
+}): Promise<EngineJournalEntryRecord> {
+  return recordEngineJournalEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    idempotencyKey: `journal:stop-protection-interrupted:${input.tradeId}`,
+    eventType: "STOP_PROTECTION_INTERRUPTED",
+    occurredAt: input.occurredAt,
+    tradeId: input.tradeId,
+    planId: input.planId,
+    symbol: input.symbol,
+    payload: {
+      interruptedStopOrderId: input.interruptedStopOrderId,
+      detectedStopQty: input.detectedStopQty,
+      entryFilledQty: input.entryFilledQty,
+      newProtectiveStopOrderId: input.newProtectiveStopOrderId ?? null,
+    },
+  });
+}
+
+export async function journalLedgerDriftReconciled(input: {
+  userId: string;
+  accountId: string;
+  tradeId: string;
+  planId: string;
+  symbol: string;
+  driftedPositionQty: string;
+  exitOrderId: string;
+  exitFillPrice?: string | null;
+  occurredAt: Date;
+}): Promise<EngineJournalEntryRecord> {
+  return recordEngineJournalEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    idempotencyKey: `journal:ledger-drift-reconciled:${input.tradeId}`,
+    eventType: "LEDGER_DRIFT_RECONCILED",
+    occurredAt: input.occurredAt,
+    tradeId: input.tradeId,
+    planId: input.planId,
+    symbol: input.symbol,
+    payload: {
+      driftedPositionQty: input.driftedPositionQty,
+      exitOrderId: input.exitOrderId,
+      exitFillPrice: input.exitFillPrice ?? null,
+    },
   });
 }
 

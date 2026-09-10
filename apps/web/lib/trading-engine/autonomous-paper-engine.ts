@@ -8,6 +8,7 @@ import { createOrLinkTradeEpisodeForPlan, applyOcoExitFill, calculateProtectionR
 import { PlannedOrderSchema, type TradePlanContract, STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import {
   journalOrderEvent,
+  journalProtectionInterrupted,
   journalRiskReleased,
   journalSignalTriggered,
   journalTradeCompleted,
@@ -268,6 +269,7 @@ async function persistTradePlanRecord(input: {
       protectiveStop: input.plan.protectiveStop,
       targetOrder: input.plan.target,
       timeExitAt: new Date(input.plan.timeExitAt),
+      observationDeadline: new Date(input.plan.observationDeadline),
       status: "PLANNED",
       idempotencyKey: input.plan.idempotencyKey,
     },
@@ -477,6 +479,7 @@ export async function createAutonomousPaperEntry(input: {
   const trade = await createOrLinkTradeEpisodeForPlan({
     planId: planRecord.id,
     entryOrderId: entryOrder.id,
+    observationDeadline: new Date(planningResult.plan.observationDeadline),
     now: input.asOf,
   });
 
@@ -550,6 +553,7 @@ export async function attachProtectionForEntryFill(input: {
   currentTargetQty: Decimal | string | number;
   protectiveStop: PlannedOrder;
   target: PlannedOrder;
+  observationDeadline?: Date | null;
 }): Promise<{ protectiveStopOrderId: string | null; targetOrderId: string | null; unprotectedQty: string }> {
   const resize = calculateProtectionResize({
     entryFilledQty: input.entryFilledQty,
@@ -557,10 +561,28 @@ export async function attachProtectionForEntryFill(input: {
     activeTargetQty: input.currentTargetQty,
   });
   const protectiveQty = decimal(resize.protectiveStopQtyNeeded);
-  const targetQty = decimal(resize.targetQtyNeeded);
 
   const cumulativeProtectiveQty = decimal(input.currentProtectiveQty).add(protectiveQty).toDecimalPlaces(8);
-  const cumulativeTargetQty = decimal(input.currentTargetQty).add(targetQty).toDecimalPlaces(8);
+
+  // Detect the upstream "stop canceled at fill time" bug: if a previous run
+  // created a protective stop that is now CANCELED, log a journal event so
+  // operators can spot the pattern. We do not attempt to repair here — the
+  // current run replaces it with a fresh order below.
+  const interruptedStop = await findCanceledProtectiveStopForTrade(input.tradeId);
+  if (interruptedStop && input.userId) {
+    await journalProtectionInterrupted({
+      userId: input.userId,
+      accountId: input.accountId,
+      planId: input.planId,
+      tradeId: input.tradeId,
+      symbol: input.symbol,
+      interruptedStopOrderId: interruptedStop.id,
+      detectedStopQty: interruptedStop.intendedQty,
+      entryFilledQty: input.entryFilledQty.toString(),
+      newProtectiveStopOrderId: null, // populated below after create
+      occurredAt: new Date(),
+    });
+  }
 
   const protectiveStopOrder = protectiveQty.gt(0)
     ? await createPaperOrder({
@@ -572,20 +594,11 @@ export async function attachProtectionForEntryFill(input: {
     })
     : null;
 
-  const targetOrder = targetQty.gt(0)
-    ? await createPaperOrder({
-      accountId: input.accountId,
-      symbol: input.symbol,
-      order: { ...input.target, quantity: cumulativeTargetQty.toFixed(8) },
-      clientOrderId: input.target.idempotencyKey,
-      reservedQty: cumulativeTargetQty,
-    })
-    : null;
-
   await createOrLinkTradeEpisodeForPlan({
     planId: input.planId,
     protectiveStopOrderId: protectiveStopOrder?.id ?? undefined,
-    targetOrderId: targetOrder?.id ?? undefined,
+    targetOrderId: undefined,
+    observationDeadline: input.observationDeadline ?? null,
   });
 
   const now = new Date();
@@ -603,25 +616,22 @@ export async function attachProtectionForEntryFill(input: {
     });
   }
 
-  if (input.userId && targetOrder) {
-    await journalOrderEvent({
-      userId: input.userId,
-      accountId: input.accountId,
-      eventType: "ORDER_SUBMITTED",
-      orderId: targetOrder.id,
-      planId: input.planId,
-      tradeId: input.tradeId,
-      symbol: input.symbol,
-      order: { ...input.target, quantity: targetQty.toFixed(8) },
-      occurredAt: now,
-    });
-  }
-
   return {
     protectiveStopOrderId: protectiveStopOrder?.id ?? null,
-    targetOrderId: targetOrder?.id ?? null,
+    targetOrderId: null,
     unprotectedQty: resize.unprotectedQty,
   };
+}
+
+async function findCanceledProtectiveStopForTrade(tradeId: string): Promise<{ id: string; intendedQty: string } | null> {
+  const leg = await prisma.tradeOrderLeg.findFirst({
+    where: { tradeId, role: "PROTECTIVE_STOP" },
+    include: {
+      order: { select: { id: true, status: true } },
+    },
+  });
+  if (!leg?.order || leg.order.status !== "CANCELED") return null;
+  return { id: leg.order.id, intendedQty: leg.intendedQty.toString() };
 }
 
 export async function closeAutonomousPaperTrade(input: {

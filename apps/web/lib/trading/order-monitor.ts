@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────
 
 import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { runObservationWindowSweep } from "@/lib/trading-engine/observation-window";
 import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
 
@@ -32,6 +33,7 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
     _pollCount += 1;
     try {
       await reconcileAutonomousPaperFills({ accountId });
+      await runObservationWindowSweep({ accountId });
       await orderDispatcher.processPendingNewOrders({ accountId });
       await fillEngine.processPendingOrders(accountId);
       await fillEngine.expireDayOrders(accountId);

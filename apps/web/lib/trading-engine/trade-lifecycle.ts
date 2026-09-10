@@ -34,6 +34,7 @@ type TradeEpisodeRecord = {
   mae: Decimal | null;
   mfe: Decimal | null;
   openedAt: Date | null;
+  observationDeadline: Date | null;
   closedAt: Date | null;
   exitReason: string | null;
 };
@@ -122,6 +123,7 @@ export async function createOrLinkTradeEpisodeForPlan(input: {
   entryOrderId?: string | null;
   protectiveStopOrderId?: string | null;
   targetOrderId?: string | null;
+  observationDeadline?: Date | null;
   now?: Date;
 }): Promise<TradeEpisodeRecord | null> {
   const now = input.now ?? new Date();
@@ -141,8 +143,9 @@ export async function createOrLinkTradeEpisodeForPlan(input: {
         symbol: plan.symbol,
         status: "OPEN",
         plannedRiskAmount: plan.riskDecision?.riskAmount ?? null,
+        observationDeadline: input.observationDeadline ?? null,
       },
-      update: {},
+      update: input.observationDeadline ? { observationDeadline: input.observationDeadline } : {},
     });
 
     await Promise.all([
@@ -322,6 +325,53 @@ export async function applyOcoExitFill(input: {
     });
 
     return { closed: updated.count === 1, canceledSiblingOrderIds: siblingOrderIds };
+  });
+}
+
+export async function exitTradeEpisode(input: {
+  tradeId: string;
+  exitReason: "stop" | "target" | "time" | "emergency" | "reconciliation" | "window_expired";
+  now?: Date;
+}): Promise<{ closed: boolean; canceledOrderIds: string[] }> {
+  const now = input.now ?? new Date();
+  return db().$transaction(async (tx) => {
+    await tx.$queryRawUnsafe('SELECT "id" FROM "trade_episodes" WHERE "id" = $1 FOR UPDATE', input.tradeId);
+    const trade = await tx.tradeEpisode.findUnique({
+      where: { id: input.tradeId },
+      include: { orderLegs: true, plan: true },
+    });
+    if (!trade || trade.status !== "OPEN") return { closed: false, canceledOrderIds: [] };
+
+    const canceledOrderIds: string[] = [];
+    for (const leg of trade.orderLegs) {
+      if (!leg.orderId) continue;
+      if (!isExitRole(leg.role)) continue;
+      const result = await tx.order.updateMany({
+        where: {
+          id: leg.orderId,
+          accountId: trade.accountId,
+          status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] },
+        },
+        data: {
+          status: "CANCELED",
+          canceledAt: now,
+          statusMessage: `Trade episode closed (${input.exitReason})`,
+        },
+      });
+      if (result.count > 0) canceledOrderIds.push(leg.orderId);
+    }
+
+    await tx.tradeEpisode.updateMany({
+      where: { id: trade.id, status: "OPEN" },
+      data: { status: "CLOSED", closedAt: now, exitReason: input.exitReason },
+    });
+
+    await tx.tradePlanRecord.updateMany({
+      where: { id: trade.planId, status: { in: ["PLANNED", "ACTIVE"] } },
+      data: { status: "COMPLETED", completedAt: now },
+    });
+
+    return { closed: true, canceledOrderIds };
   });
 }
 

@@ -1,6 +1,13 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import {
+  DEFAULT_FORWARD_HORIZONS_BARS,
+  ForwardPerformanceTableSchema,
+  sweepForwardPerformance,
+  type ForwardPerformanceBar,
+  type ForwardPerformanceTable,
+} from "./forward-performance";
 import { evaluateRiskDecision } from "./risk-evaluation";
 import { RiskEvaluationInputSchema } from "./risk-policy";
 import { buildDeterministicTradePlan, TradePlanningInputSchema } from "./trade-planning";
@@ -59,6 +66,15 @@ export const ReplayBacktestInputSchema = z.object({
   strategyVersionId: z.string().min(1),
   config: ReplayDatasetConfigSchema,
   sessions: z.array(ReplaySessionSchema).min(1),
+  /** Intraday bars per symbol, sorted ascending by `time`. Optional: when omitted, the forward-performance table returns zero-count rows for every horizon. */
+  barsBySymbol: z.record(z.array(z.object({
+    time: z.number().int(),
+    open: z.number(),
+    high: z.number(),
+    low: z.number(),
+    close: z.number(),
+    volume: z.number(),
+  }).strict())).optional(),
 }).strict();
 
 export type BacktestFillModel = z.infer<typeof BacktestFillModelSchema>;
@@ -104,6 +120,7 @@ export type ReplayBacktestResult = {
   randomSeed: string;
   trades: BacktestTradeResult[];
   metrics: BacktestMetrics;
+  forwardPerformance: ForwardPerformanceTable;
 };
 
 type BacktestPrisma = Omit<typeof prisma, "backtestRun" | "engineMetric"> & {
@@ -282,12 +299,25 @@ export function runReplayBacktest(input: ReplayBacktestInput | unknown): ReplayB
     .sort((left, right) => `${left.asOf}:${left.signalId}`.localeCompare(`${right.asOf}:${right.signalId}`));
   const trades = signals.map((signal) => replaySignal(signal, parsed.profile, parsed.config.fillModel));
 
+  const barsBySymbol = parsed.barsBySymbol ?? {};
+  const sweepSignals = signals.map((signal) => ({
+    signalId: signal.signalId,
+    symbol: signal.symbol,
+    barTime: new Date(signal.barTime).getTime(),
+  }));
+  const forwardPerformance = sweepForwardPerformance({
+    signals: sweepSignals,
+    barsBySymbol: barsBySymbol as Readonly<Record<string, ReadonlyArray<ForwardPerformanceBar>>>,
+    horizons: DEFAULT_FORWARD_HORIZONS_BARS,
+  });
+
   return {
     datasetVersion: parsed.config.datasetVersion,
     engineVersion: parsed.config.engineVersion,
     randomSeed: parsed.config.randomSeed,
     trades,
     metrics: calculateBacktestMetrics(trades),
+    forwardPerformance: ForwardPerformanceTableSchema.parse(forwardPerformance),
   };
 }
 
@@ -330,18 +360,27 @@ export async function persistBacktestRun(input: {
   } as never) as { id: string };
 
   await db().engineMetric.createMany({
-    data: Object.entries(input.result.metrics)
-      .filter(([, value]) => typeof value === "number" || typeof value === "string")
-      .map(([name, value]) => ({
-        scope: "BACKTEST",
-        scopeId: run.id,
-        backtestId: run.id,
-        name,
-        value: new Decimal(value),
-        unit: name.includes("Seconds") ? "seconds" : null,
-        tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed },
-        measuredAt: now,
-      })),
+    data: [
+      ...Object.entries(input.result.metrics)
+        .filter(([, value]) => typeof value === "number" || typeof value === "string")
+        .map(([name, value]) => ({
+          scope: "BACKTEST",
+          scopeId: run.id,
+          backtestId: run.id,
+          name,
+          value: new Decimal(value),
+          unit: name.includes("Seconds") ? "seconds" : null,
+          tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed },
+          measuredAt: now,
+        })),
+      ...input.result.forwardPerformance.horizons.flatMap((row) => [
+        { scope: "BACKTEST", scopeId: run.id, backtestId: run.id, name: `forward_return_${row.horizonBars}bars`, value: new Decimal(row.avgReturn), unit: "pct", tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed, horizonBars: row.horizonBars }, measuredAt: now },
+        { scope: "BACKTEST", scopeId: run.id, backtestId: run.id, name: `forward_winrate_${row.horizonBars}bars`, value: new Decimal(row.winRate), unit: "pct", tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed, horizonBars: row.horizonBars }, measuredAt: now },
+        { scope: "BACKTEST", scopeId: run.id, backtestId: run.id, name: `forward_mae_${row.horizonBars}bars`, value: new Decimal(row.mae), unit: "price", tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed, horizonBars: row.horizonBars }, measuredAt: now },
+        { scope: "BACKTEST", scopeId: run.id, backtestId: run.id, name: `forward_mfe_${row.horizonBars}bars`, value: new Decimal(row.mfe), unit: "price", tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed, horizonBars: row.horizonBars }, measuredAt: now },
+        { scope: "BACKTEST", scopeId: run.id, backtestId: run.id, name: `forward_tradecount_${row.horizonBars}bars`, value: new Decimal(row.tradeCount), unit: "count", tags: { datasetVersion: input.datasetVersion, randomSeed: input.randomSeed, horizonBars: row.horizonBars }, measuredAt: now },
+      ]),
+    ],
     skipDuplicates: true,
   } as never);
 

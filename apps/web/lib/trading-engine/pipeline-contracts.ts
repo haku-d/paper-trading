@@ -6,7 +6,7 @@ export const TRADING_ENGINE_CONTRACT_VERSION = "trading-engine-contracts.v1";
 export const STRATEGY_CONTRACT_VERSION = "strategy-boundary.v1";
 export const QUALITY_CONTRACT_VERSION = "quality-boundary.v1";
 export const RISK_CONTRACT_VERSION = "risk-boundary.v1";
-export const PLAN_CONTRACT_VERSION = "plan-boundary.v1";
+export const PLAN_CONTRACT_VERSION = "plan-boundary.v2";
 export const EXECUTION_CONTRACT_VERSION = "execution-boundary.v1";
 
 const positiveNumber = z.number().finite().positive();
@@ -227,6 +227,7 @@ export const TradePlanContractSchema = z.object({
   protectiveStop: PlannedOrderSchema.refine((order) => order.role === "PROTECTIVE_STOP", "Protective stop role is required"),
   target: PlannedOrderSchema.refine((order) => order.role === "TARGET", "Target order role is required"),
   timeExitAt: z.string().datetime(),
+  observationDeadline: z.string().datetime(),
   idempotencyKey: z.string().min(1),
   createdAt: z.string().datetime(),
 }).strict();

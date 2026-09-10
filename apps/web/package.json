@@ -16,6 +16,7 @@
     "worker": "tsx worker/index.ts",
     "promotion:gather": "tsx scripts/gather-promotion-evidence.ts",
     "promotion:evaluate": "tsx scripts/evaluate-promotion.ts",
+    "reconcile:position-drift": "tsx scripts/reconcile-position-drift.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },

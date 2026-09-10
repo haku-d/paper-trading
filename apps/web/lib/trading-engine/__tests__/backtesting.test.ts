@@ -232,6 +232,72 @@ describe("replay backtesting", () => {
     ]);
   });
 
+  it("attaches a forward-performance table to the replay result when intraday bars are provided", () => {
+    // bars start at the trigger bar time and step forward at 300s (5m) intervals.
+    const start = Math.floor(new Date("2026-09-08T13:55:00.000Z").getTime() / 1000);
+    const closes = [10.0, 10.05, 10.10, 10.20, 10.30, 10.40, 10.50, 10.60, 10.70, 10.80, 10.90, 11.00, 11.10];
+    const bars = closes.map((close, index) => ({
+      time: start + index * 300,
+      open: close,
+      high: close + 0.05,
+      low: close - 0.05,
+      close,
+      volume: 1000,
+    }));
+
+    const result = runReplayBacktest(backtestInput({ barsBySymbol: { "SHOP.TO": bars } }));
+
+    expect(result.forwardPerformance.horizons.map((row) => row.horizonBars)).toEqual([1, 2, 3, 4, 6, 9, 12]);
+    // +3 bar horizon: entry bar = bars[1] (10.05), +3 bar = bars[4] (10.30) → return ≈ +2.49%.
+    const threeBar = result.forwardPerformance.horizons.find((row) => row.horizonBars === 3);
+    expect(threeBar?.tradeCount).toBe(1);
+    expect(Number(threeBar?.avgReturn)).toBeCloseTo(2.488, 2);
+    expect(threeBar?.winRate).toBe("1.0000");
+    // +12 bar horizon: entry bars[1] (10.05), +12 bar = bars[13]... out of range.
+    const twelveBar = result.forwardPerformance.horizons.find((row) => row.horizonBars === 12);
+    expect(twelveBar?.tradeCount).toBe(0);
+  });
+
+  it("persists per-horizon forward-performance engineMetric rows", async () => {
+    const start = Math.floor(new Date("2026-09-08T13:55:00.000Z").getTime() / 1000);
+    const bars = Array.from({ length: 14 }, (_, i) => ({
+      time: start + i * 300,
+      open: 10,
+      high: 10.05,
+      low: 9.95,
+      close: 10 + i * 0.05,
+      volume: 1000,
+    }));
+
+    const input = backtestInput({ barsBySymbol: { "SHOP.TO": bars } });
+    const result = runReplayBacktest(input);
+
+    await expect(persistBacktestRun({
+      userId: input.userId,
+      accountId: input.accountId,
+      profileVersionId: input.profile.profileVersionId,
+      strategyVersionId: input.strategyVersionId,
+      datasetVersion: input.config.datasetVersion,
+      config: { engineVersion: input.config.engineVersion, fillModel: input.config.fillModel },
+      randomSeed: input.config.randomSeed,
+      result,
+      now: new Date("2026-09-08T20:00:00.000Z"),
+    })).resolves.toEqual({ id: "backtest-1" });
+
+    const createManyCalls = prismaMock.engineMetric.createMany.mock.calls;
+    const allData = createManyCalls.flatMap((call) => (call[0] as { data: unknown[] }).data);
+    const forwardMetricNames = new Set(
+      (allData as Array<{ name: string }>).map((d) => d.name).filter((name) => name.startsWith("forward_")),
+    );
+    // 7 horizons × 5 metrics each = 35 forward metrics.
+    expect(forwardMetricNames.size).toBe(35);
+    expect(forwardMetricNames.has("forward_return_3bars")).toBe(true);
+    expect(forwardMetricNames.has("forward_mae_3bars")).toBe(true);
+    expect(forwardMetricNames.has("forward_mfe_3bars")).toBe(true);
+    expect(forwardMetricNames.has("forward_winrate_3bars")).toBe(true);
+    expect(forwardMetricNames.has("forward_tradecount_3bars")).toBe(true);
+  });
+
   it("persists dataset/config/engine versions, random seed, and numeric metrics", async () => {
     const input = backtestInput();
     const result = runReplayBacktest(input);

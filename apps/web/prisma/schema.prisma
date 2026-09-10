@@ -324,6 +324,8 @@ enum EngineJournalEventType {
   TRADE_COMPLETED
   RISK_RELEASED
   ENGINE_FAULT
+  STOP_PROTECTION_INTERRUPTED
+  LEDGER_DRIFT_RECONCILED
 }
 
 enum BacktestRunStatus {
@@ -1148,6 +1150,7 @@ model TradePlanRecord {
   protectiveStop    Json
   targetOrder       Json
   timeExitAt        DateTime
+  observationDeadline DateTime?
   status            TradePlanStatus @default(PLANNED)
   idempotencyKey    String          @unique
   createdAt         DateTime        @default(now())
@@ -1207,6 +1210,7 @@ model TradeEpisode {
   mae              Decimal?           @db.Decimal(18, 4)
   mfe              Decimal?           @db.Decimal(18, 4)
   openedAt         DateTime?
+  observationDeadline DateTime?
   closedAt         DateTime?
   exitReason       String?
   createdAt        DateTime           @default(now())
@@ -1219,6 +1223,7 @@ model TradeEpisode {
   journalEntries   EngineJournalEntry[]
 
   @@index([accountId, status, createdAt])
+  @@index([accountId, status, observationDeadline])
   @@index([symbol, status])
   @@map("trade_episodes")
 }
