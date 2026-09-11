@@ -41,6 +41,18 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
       // Matches the pattern used by `equity-snapshotter.ts`.
       const marketOpen = isXtseMarketOpen();
       if (marketOpen) {
+        // Refresh the fill engine's commission config from the active profile so
+        // that simulate-commission rate follows the user's `risk.commissionPerShare`
+        // / `risk.commissionMin` settings. Defaults to free (0/0) on any lookup miss.
+        try {
+          const commissionConfig = await loadCommissionConfig(accountId);
+          if (commissionConfig) {
+            fillEngine.setCommissionConfig(commissionConfig);
+          }
+        } catch (err) {
+          console.error("[OrderMonitor] Failed to load commission config:", err);
+        }
+
         await reconcileAutonomousPaperFills({ accountId });
         // Resolve the gate config defensively: if the lookup fails (no active
         // profile, missing account, transient DB error), fall back to null so
@@ -109,4 +121,33 @@ async function loadGateConfig(accountId: string | undefined) {
   if (!profile?.activeVersion) return null;
   const resolved = resolveTradingProfileSnapshot(profile.activeVersion.config);
   return resolved.observation.continuationGate;
+}
+
+/**
+ * Resolve the active profile's commission config (per-share rate + per-fill
+ * minimum) once per poll. Returned to the order monitor which pushes it into
+ * `SimulatedFillEngine.setCommissionConfig` so subsequent fills price
+ * commissions correctly.
+ *
+ * Profiles without explicit commission fields fall back to the schema defaults
+ * (currently 0/0 = free), so missing fields are safe defaults rather than
+ * a parsing failure.
+ */
+async function loadCommissionConfig(accountId: string | undefined) {
+  if (!accountId) return null;
+  const account = await prisma.account.findUnique({
+    where: { id: accountId },
+    select: { userId: true },
+  });
+  if (!account) return null;
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: account.userId, accountId },
+    select: { activeVersion: { select: { config: true } } },
+  });
+  if (!profile?.activeVersion) return null;
+  const resolved = resolveTradingProfileSnapshot(profile.activeVersion.config);
+  return {
+    perShare: resolved.risk.commissionPerShare ?? 0,
+    min: resolved.risk.commissionMin ?? 0,
+  };
 }

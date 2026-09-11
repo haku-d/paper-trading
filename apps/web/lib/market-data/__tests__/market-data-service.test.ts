@@ -19,10 +19,11 @@ vi.mock("../yahoo-finance", () => ({
   getMarketClock: vi.fn(),
   getNews: vi.fn(),
   getMostActiveSymbols: vi.fn(),
+  screenSymbols: vi.fn(),
 }));
 
 import { prisma } from "@/lib/db";
-import { getQuote as yahooGetQuote } from "../yahoo-finance";
+import { getQuote as yahooGetQuote, screenSymbols as yahooScreenSymbols } from "../yahoo-finance";
 import { marketDataService } from "../market-data-service";
 
 const prismaMock = prisma as unknown as {
@@ -31,6 +32,7 @@ const prismaMock = prisma as unknown as {
   };
 };
 const yahooGetQuoteMock = vi.mocked(yahooGetQuote);
+const yahooScreenSymbolsMock = vi.mocked(yahooScreenSymbols);
 
 function cachedQuote(overrides: Record<string, unknown> = {}) {
   return {
@@ -79,6 +81,36 @@ describe("MarketDataService", () => {
       expect(quote.price).toBe(102);
       expect(quote.previousClose).toBe(100);
       expect(quote.currency).toBe("USD");
+    });
+  });
+
+  describe("screenSymbols", () => {
+    it("delegates to the yahoo-finance screenSymbols helper", async () => {
+      const candidates = [
+        {
+          symbol: "CNQ.TO",
+          shortName: "Canadian Natural",
+          exchange: "TOR",
+          quoteType: "EQUITY",
+          volume: 5_000_000,
+          regularMarketPrice: 18.5,
+          regularMarketChange: 0.5,
+          regularMarketChangePercent: 2.78,
+          averageDailyVolume3Month: 3_000_000,
+          currency: "CAD",
+        },
+      ];
+      yahooScreenSymbolsMock.mockResolvedValue(candidates);
+
+      await expect(
+        marketDataService.screenSymbols({ sortField: "dayvolume", priceMin: 5, priceMax: 25 }),
+      ).resolves.toEqual(candidates);
+
+      expect(yahooScreenSymbolsMock).toHaveBeenCalledWith({
+        sortField: "dayvolume",
+        priceMin: 5,
+        priceMax: 25,
+      });
     });
   });
 });

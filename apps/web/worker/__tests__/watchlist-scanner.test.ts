@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/trading-engine/market-active-symbols", () => ({
   getMostActiveMarketSymbols: vi.fn(),
+  screenMarketSymbols: vi.fn(),
 }));
 
 vi.mock("@/lib/trading-engine/watchlist-symbols", () => ({
@@ -12,12 +13,13 @@ vi.mock("@/lib/trading-engine/shadow-analysis", () => ({
   runShadowAnalysisForSymbol: vi.fn(),
 }));
 
-import { getMostActiveMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
+import { getMostActiveMarketSymbols, screenMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { runWatchlistScannerTick, startWatchlistScanner, stopWatchlistScanner } from "../watchlist-scanner";
 
 const getMarketSymbolsMock = vi.mocked(getMostActiveMarketSymbols);
+const screenMarketSymbolsMock = vi.mocked(screenMarketSymbols);
 const getWatchlistSymbolsMock = vi.mocked(getCurrentUserWatchlistSymbols);
 const runAnalysisMock = vi.mocked(runShadowAnalysisForSymbol);
 
@@ -56,7 +58,7 @@ describe("watchlist scanner", () => {
     vi.useFakeTimers();
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "debug").mockImplementation(() => {});
-    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
     runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
 
     startWatchlistScanner({
@@ -69,7 +71,11 @@ describe("watchlist scanner", () => {
       expect(runAnalysisMock).toHaveBeenCalledWith({ userId: "user-1", symbol: "SHOP.TO" });
     });
 
-    expect(getMarketSymbolsMock).toHaveBeenCalledWith(25);
+    expect(screenMarketSymbolsMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: undefined,
+      limit: 25,
+    });
   });
 
   it("does not start when the market is closed", () => {
@@ -84,7 +90,7 @@ describe("watchlist scanner", () => {
     vi.advanceTimersByTime(60_000);
 
     expect(runAnalysisMock).not.toHaveBeenCalled();
-    expect(getMarketSymbolsMock).not.toHaveBeenCalled();
+    expect(screenMarketSymbolsMock).not.toHaveBeenCalled();
     expect(logSpy).toHaveBeenCalledWith("[WatchlistScanner] Market is closed; scanner not started", {
       sessionDate: "2026-01-15",
       status: "CLOSED",
@@ -100,7 +106,7 @@ describe("watchlist scanner", () => {
     clock.now.mockReturnValueOnce(new Date("2026-01-15T15:00:00.000Z"));
     clock.now.mockReturnValueOnce(new Date("2026-01-15T15:00:00.000Z"));
     clock.now.mockReturnValueOnce(new Date("2026-01-15T21:00:00.000Z"));
-    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
     runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
 
     startWatchlistScanner({ userId: "user-1", intervalMs: 60_000, clock });
@@ -117,15 +123,23 @@ describe("watchlist scanner", () => {
     });
   });
 
-  it("analyzes most-active market symbols instead of the user's watchlist when available", async () => {
+  it("uses the custom screener with the trading profile's price band when an account is provided", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO", "RY.TO"]);
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO", "RY.TO"]);
     getWatchlistSymbolsMock.mockResolvedValue(["WATCH.TO"]);
     runAnalysisMock.mockImplementation(({ symbol }) => Promise.resolve(makeAnalysisResult(symbol)) as never);
 
-    const symbols = await runWatchlistScannerTick({ userId: "user-1", symbolLimit: 25 });
+    const symbols = await runWatchlistScannerTick({
+      userId: "user-1",
+      accountId: "acct-1",
+      symbolLimit: 25,
+    });
 
-    expect(getMarketSymbolsMock).toHaveBeenCalledWith(25);
+    expect(screenMarketSymbolsMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "acct-1",
+      limit: 25,
+    });
     expect(getWatchlistSymbolsMock).not.toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected scanner symbols", {
       source: "most-active",
@@ -151,9 +165,33 @@ describe("watchlist scanner", () => {
     expect(symbols).toEqual(["SHOP.TO", "RY.TO"]);
   });
 
-  it("falls back to the user watchlist when no most-active market symbols are available", async () => {
+  it("analyzes screener symbols instead of the user's watchlist when available", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getMarketSymbolsMock.mockResolvedValue([]);
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO", "RY.TO"]);
+    getWatchlistSymbolsMock.mockResolvedValue(["WATCH.TO"]);
+    runAnalysisMock.mockImplementation(({ symbol }) => Promise.resolve(makeAnalysisResult(symbol)) as never);
+
+    const symbols = await runWatchlistScannerTick({ userId: "user-1", symbolLimit: 25 });
+
+    expect(screenMarketSymbolsMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: undefined,
+      limit: 25,
+    });
+    expect(getWatchlistSymbolsMock).not.toHaveBeenCalled();
+    expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected scanner symbols", {
+      source: "most-active",
+      count: 2,
+      symbols: ["SHOP.TO", "RY.TO"],
+    });
+    expect(runAnalysisMock).toHaveBeenCalledWith({ userId: "user-1", symbol: "SHOP.TO" });
+    expect(runAnalysisMock).toHaveBeenCalledWith({ userId: "user-1", symbol: "RY.TO" });
+    expect(symbols).toEqual(["SHOP.TO", "RY.TO"]);
+  });
+
+  it("falls back to the user watchlist when the screener returns no symbols", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    screenMarketSymbolsMock.mockResolvedValue([]);
     getWatchlistSymbolsMock.mockResolvedValue(["WATCH.TO"]);
     runAnalysisMock.mockResolvedValue(makeAnalysisResult("WATCH.TO") as never);
 
@@ -169,10 +207,28 @@ describe("watchlist scanner", () => {
     expect(symbols).toEqual(["WATCH.TO"]);
   });
 
+  it("falls back to the user watchlist when the screener throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+    screenMarketSymbolsMock.mockRejectedValue(new Error("upstream down"));
+    getWatchlistSymbolsMock.mockResolvedValue(["WATCH.TO"]);
+    runAnalysisMock.mockResolvedValue(makeAnalysisResult("WATCH.TO") as never);
+
+    const symbols = await runWatchlistScannerTick({ userId: "user-1", symbolLimit: 25 });
+
+    expect(getWatchlistSymbolsMock).toHaveBeenCalledWith("user-1", 25);
+    expect(runAnalysisMock).toHaveBeenCalledWith({ userId: "user-1", symbol: "WATCH.TO" });
+    expect(errorSpy).toHaveBeenCalledWith(
+      "[WatchlistScanner] Failed to load most-active market symbols; falling back to user watchlist:",
+      expect.any(Error),
+    );
+    expect(symbols).toEqual(["WATCH.TO"]);
+  });
+
   it("continues scanning later symbols when one analysis fails", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    getMarketSymbolsMock.mockResolvedValue(["BAD.TO", "RY.TO"]);
+    screenMarketSymbolsMock.mockResolvedValue(["BAD.TO", "RY.TO"]);
     runAnalysisMock
       .mockRejectedValueOnce(new Error("upstream"))
       .mockResolvedValueOnce(makeAnalysisResult("RY.TO") as never);
@@ -192,7 +248,7 @@ describe("watchlist scanner", () => {
 
   it("passes autonomousPaperEngine flag to runShadowAnalysisForSymbol", async () => {
     vi.spyOn(console, "debug").mockImplementation(() => {});
-    getMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
     runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
 
     await runWatchlistScannerTick({ userId: "user-1", autonomousPaperEngine: true });
@@ -202,5 +258,18 @@ describe("watchlist scanner", () => {
       symbol: "SHOP.TO",
       autonomousPaperEngine: true,
     });
+  });
+
+  // Sanity: the legacy predefined-screener helper is no longer used by the
+  // scanner tick. If a future refactor accidentally wires it back in, this
+  // assertion makes the regression obvious.
+  it("does not call the predefined-screener helper directly", async () => {
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+    screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAnalysisMock.mockResolvedValue(makeAnalysisResult("SHOP.TO") as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", symbolLimit: 5 });
+
+    expect(getMarketSymbolsMock).not.toHaveBeenCalled();
   });
 });

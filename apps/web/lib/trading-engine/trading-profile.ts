@@ -91,6 +91,18 @@ export const TradingProfileSnapshotSchema = z.object({
     maxSectorExposurePct: positiveNumber.optional(),
     maxEntryGapBps: positiveNumber.optional(),
     maxSlippageBps: positiveNumber.optional(),
+    /**
+     * Per-share commission rate. Combined with `commissionMin` via
+     * `max(commissionMin, qty * commissionPerShare)` per fill.
+     * Default: 0 (free). Set in the active profile's `risk` config.
+     */
+    commissionPerShare: nonNegativeNumber.optional(),
+    /**
+     * Minimum commission per fill. The fill engine pays
+     * `max(commissionMin, qty * commissionPerShare)` per fill.
+     * Default: 0 (free).
+     */
+    commissionMin: nonNegativeNumber.optional(),
   }),
 }).superRefine((profile, ctx) => {
   if (profile.mandate.minPriceCad >= profile.mandate.maxPriceCad) {
@@ -236,6 +248,8 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     maxSectorExposurePct: 50,
     maxEntryGapBps: 75,
     maxSlippageBps: 50,
+    commissionPerShare: 0,
+    commissionMin: 0,
   },
 });
 

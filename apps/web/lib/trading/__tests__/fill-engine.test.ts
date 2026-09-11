@@ -240,6 +240,11 @@ describe("SimulatedFillEngine", () => {
 
   beforeEach(() => {
     engine = new SimulatedFillEngine();
+    // Tests are written against the legacy default ($1 minimum, $0.01/share)
+    // so existing assertions continue to validate that math. Production
+    // defaults to commission-free (0/0) and the order monitor pushes the
+    // profile-driven config into the engine each poll.
+    engine.setCommissionConfig({ perShare: "0.01", min: "1.00" });
     vi.clearAllMocks();
     prismaMock.$executeRaw.mockResolvedValue(1);
     prismaMock.order.findMany.mockResolvedValue([]);

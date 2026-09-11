@@ -287,6 +287,78 @@ export function calculateProtectionResize(input: {
   };
 }
 
+/**
+ * Persist realized P&L onto `trade_episodes.realizedPnl` now that the trade has
+ * reached its closing path. The P&L is derived from `FillAttribution` rows:
+ *   - entry fills → volume-weighted average price (cost basis)
+ *   - exit fills  → volume-weighted average price (proceeds)
+ *   - commissions from every attributed fill on either side
+ *
+ * Realized P&L = (exitVwap − entryVwap) × matchedQty − commissions,
+ * where matchedQty is the smaller of the cumulative entry and exit quantities.
+ *
+ * Idempotent: if no entry or no exit attributions exist yet (e.g. only the
+ * entry fill has been attributed and the exit is still pending), we silently
+ * skip rather than write a partial number. The trade episode's `realizedPnl`
+ * will then be zero (the default) which is the right answer for an open or
+ * still-attributing episode.
+ */
+async function storeRealizedPnlFromAttributions(
+  tx: TradeLifecyclePrisma,
+  tradeId: string,
+): Promise<void> {
+  const attributions = await tx.fillAttribution.findMany({
+    where: { tradeId },
+    include: { orderLeg: true },
+  });
+  // Defensive: tests/stubs may return undefined; treat as "no fills yet".
+  if (!attributions || attributions.length === 0) return;
+
+  const ENTRY_ROLES = new Set<string>(["ENTRY"]);
+  const EXIT_ROLES = new Set<string>([
+    "PROTECTIVE_STOP",
+    "TARGET",
+    "TIME_EXIT",
+    "EMERGENCY_EXIT",
+  ]);
+
+  let totalCommission = new Decimal(0);
+  let entryNotional = new Decimal(0);
+  let entryQty = new Decimal(0);
+  let exitNotional = new Decimal(0);
+  let exitQty = new Decimal(0);
+
+  for (const attribution of attributions) {
+    const qty = new Decimal(attribution.qty);
+    if (qty.lte(0)) continue;
+    const price = new Decimal(attribution.price);
+    const commission = new Decimal(attribution.commission);
+    totalCommission = totalCommission.plus(commission);
+
+    const role = attribution.orderLeg?.role;
+    if (role && ENTRY_ROLES.has(role)) {
+      entryNotional = entryNotional.plus(qty.times(price));
+      entryQty = entryQty.plus(qty);
+    } else if (role && EXIT_ROLES.has(role)) {
+      exitNotional = exitNotional.plus(qty.times(price));
+      exitQty = exitQty.plus(qty);
+    }
+  }
+
+  if (entryQty.lte(0) || exitQty.lte(0)) return; // missing one side of the round-trip
+
+  const entryVwap = entryNotional.div(entryQty).toDecimalPlaces(6);
+  const exitVwap = exitNotional.div(exitQty).toDecimalPlaces(6);
+  const matchedQty = Decimal.min(entryQty, exitQty);
+  const grossPnl = exitVwap.sub(entryVwap).mul(matchedQty);
+  const realizedPnl = grossPnl.sub(totalCommission).toDecimalPlaces(4);
+
+  await tx.tradeEpisode.updateMany({
+    where: { id: tradeId },
+    data: { realizedPnl },
+  });
+}
+
 export async function applyOcoExitFill(input: {
   tradeId: string;
   filledExitOrderId: string;
@@ -325,6 +397,11 @@ export async function applyOcoExitFill(input: {
       where: { id: trade.planId, status: { in: ["PLANNED", "ACTIVE"] } },
       data: { status: "COMPLETED", completedAt: now },
     });
+
+    // Compute and persist realized P&L from the trade's fill attributions now that
+    // both the entry and the closing fill have been attributed. Idempotent — safe to
+    // call again if the helper is ever invoked twice on the same trade.
+    await storeRealizedPnlFromAttributions(tx, trade.id);
 
     return { closed: updated.count === 1, canceledSiblingOrderIds: siblingOrderIds };
   });
@@ -381,6 +458,9 @@ export async function exitTradeEpisode(input: {
       where: { id: trade.planId, status: { in: ["PLANNED", "ACTIVE"] } },
       data: { status: "COMPLETED", completedAt: now },
     });
+
+    // See `applyOcoExitFill` for the rationale.
+    await storeRealizedPnlFromAttributions(tx, trade.id);
 
     return { closed: true, canceledOrderIds };
   });

@@ -12,6 +12,9 @@ import {
   getMarketClock as yahooGetMarketClock,
   getNews as yahooGetNews,
   getMostActiveSymbols as yahooGetMostActiveSymbols,
+  getDayGainersSymbols as yahooGetDayGainersSymbols,
+  screenSymbols as yahooScreenSymbols,
+  type ScreenSymbolsOptions,
 } from "./yahoo-finance";
 import type {
   Bar,
@@ -255,6 +258,20 @@ export class MarketDataService {
 
   async getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol[]> {
     return yahooGetMostActiveSymbols(limit);
+  }
+
+  async getDayGainersSymbols(limit = 50): Promise<MostActiveSymbol[]> {
+    return yahooGetDayGainersSymbols(limit);
+  }
+
+  /**
+   * Run Yahoo's custom screener with arbitrary sort + price-range filters.
+   * Used when callers (e.g. the watchlist scanner) need to constrain the
+   * universe by the trading profile's mandate price band before doing the
+   * TSX-specific post-filter.
+   */
+  async screenSymbols(options: ScreenSymbolsOptions = {}): Promise<MostActiveSymbol[]> {
+    return yahooScreenSymbols(options);
   }
 }
 

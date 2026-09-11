@@ -11,13 +11,17 @@ export type TodayTrade = {
   exitPrice: string | null;
   qty: string | null;
   /**
-   * Realized P/L for the trade. Computed from `FillAttribution` rows because
-   * `TradeEpisode.realizedPnl` is never written by the engine — `Position.realizedPnl`
-   * is the only place P/L accumulates today, but that field is keyed by symbol rather
-   * than by trade, so we derive it from the trade's own fills.
+   * Realized P/L for the trade. Preferentially sourced from
+   * `TradeEpisode.realizedPnl` — that column is written at close-time by
+   * `storeRealizedPnlFromAttributions` from the trade lifecycle, so it stays
+   * in sync with whatever commission profile was active when the trade closed
+   * (e.g. $0 for Wealthsimple-style brokers, $2 round-trip for IBKR-style).
    *
-   * `null` means the trade has had no exit fills yet (still purely holding) so there
-   * is no realized P/L to report.
+   * Falls back to the on-the-fly VWAP math over `FillAttribution` rows when
+   * the column hasn't been computed (the 0-default from the schema for
+   * legacy trades predating the close-time compute).
+   *
+   * `null` means the trade is OPEN and has had no exit fills yet.
    */
   realizedPnl: string | null;
 };
@@ -115,10 +119,17 @@ export async function listTodayEngineTrades(input: { accountId: string; now?: Da
     const { vwap: entryVwap, totalQty: entryQty } = vwapAndQty(entryAttribs);
     const { vwap: exitVwap, totalQty: exitQty } = vwapAndQty(exitAttribs);
 
-    // Realized P/L = (exitVwap − entryVwap) × matchedQty − commissions.
-    // Matched qty is the smaller of entry vs. exit total so an over-filled exit
-    // (which shouldn't happen for round-trip plans) cannot manufacture P/L.
-    let realizedPnl: string | null = null;
+    // Realized P/L computation policy:
+    //   1. Prefer `tradeEpisode.realizedPnl` (close-time authoritative value,
+    //      respects the active profile's commission config).
+    //   2. Fall back to the on-the-fly VWAP math from `FillAttribution` rows
+    //      when the column hasn't been populated (0-default for trades that
+    //      closed before the lifecycle fix landed).
+    //   3. If neither source has a value, return null (still pure-holding).
+    const columnRealizedPnl = new Decimal(trade.realizedPnl ?? 0);
+    const columnIsNonZero = !columnRealizedPnl.isZero();
+
+    let onTheFlyRealizedPnl: string | null = null;
     if (entryVwap && exitVwap && entryQty.gt(0) && exitQty.gt(0)) {
       const matchedQty = Decimal.min(entryQty, exitQty);
       const gross = new Decimal(exitVwap).sub(new Decimal(entryVwap)).mul(matchedQty);
@@ -126,8 +137,21 @@ export async function listTodayEngineTrades(input: { accountId: string; now?: Da
         (sum, attribution) => sum.plus(toDecimal(attribution.commission)),
         new Decimal(0),
       );
-      realizedPnl = gross.sub(commissions).toDecimalPlaces(4).toFixed(4);
+      onTheFlyRealizedPnl = gross.sub(commissions).toDecimalPlaces(4).toFixed(4);
     }
+
+    // For OPEN trades the lifecycle close-time compute hasn't run yet, so the
+    // column stays at its 0 default. Always use the on-the-fly value while a
+    // trade is still open so partial-exit P&L surfaces immediately.
+    // For CLOSED trades prefer the column (which reflects the active commission
+    // profile) and fall back to on-the-fly for legacy trades predating the
+    // close-time compute.
+    const realizedPnl: string | null =
+      trade.status === "OPEN"
+        ? onTheFlyRealizedPnl
+        : columnIsNonZero
+          ? columnRealizedPnl.toFixed(4)
+          : onTheFlyRealizedPnl;
 
     // Hide exit price while the trade is still pure-holding; surface it as soon
     // as any exit attribution exists, even on OPEN episodes with a partial exit.

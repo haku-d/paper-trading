@@ -356,19 +356,7 @@ function rawYahooNumber(value: { raw?: number } | number | undefined): number {
   return typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
 }
 
-export async function getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol[]> {
-  const count = Math.max(1, Math.min(limit, 100));
-  const path = `/v1/finance/screener/predefined/saved?scrIds=most_actives_ca&count=${count}&region=CA&lang=en-CA`;
-  const res = await fetchWithFallback(path);
-  const data = (await res.json()) as YahooScreenerResponse;
-
-  if (data.finance?.error) {
-    throw new Error(
-      `Yahoo Finance screener error: ${data.finance.error.description ?? data.finance.error.code ?? "unknown error"}`,
-    );
-  }
-
-  const quotes = data.finance?.result?.[0]?.quotes ?? [];
+function mapScreenerQuotes(quotes: YahooScreenerQuote[]): MostActiveSymbol[] {
   return quotes
     .filter((quote) => quote.symbol)
     .map((quote) => ({
@@ -383,6 +371,119 @@ export async function getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol
       averageDailyVolume3Month: rawYahooNumber(quote.averageDailyVolume3Month),
       currency: quote.currency ?? "",
     }));
+}
+
+export async function getMostActiveSymbols(limit = 50): Promise<MostActiveSymbol[]> {
+  const count = Math.max(1, Math.min(limit, 100));
+  const path = `/v1/finance/screener/predefined/saved?scrIds=most_actives_ca&count=${count}&region=CA&lang=en-CA`;
+  const res = await fetchWithFallback(path);
+  const data = (await res.json()) as YahooScreenerResponse;
+
+  if (data.finance?.error) {
+    throw new Error(
+      `Yahoo Finance screener error: ${data.finance.error.description ?? data.finance.error.code ?? "unknown error"}`,
+    );
+  }
+
+  return mapScreenerQuotes(data.finance?.result?.[0]?.quotes ?? []);
+}
+
+/**
+ * Fetch Canadian top day-gainers (intraday %, descending) from the Yahoo
+ * Finance predefined screener. Mirrors {@link getMostActiveSymbols} but uses
+ * `scrIds=day_gainers_ca` instead.
+ */
+export async function getDayGainersSymbols(limit = 50): Promise<MostActiveSymbol[]> {
+  const count = Math.max(1, Math.min(limit, 100));
+  const path = `/v1/finance/screener/predefined/saved?scrIds=day_gainers_ca&count=${count}&region=CA&lang=en-CA`;
+  const res = await fetchWithFallback(path);
+  const data = (await res.json()) as YahooScreenerResponse;
+
+  if (data.finance?.error) {
+    throw new Error(
+      `Yahoo Finance screener error: ${data.finance.error.description ?? data.finance.error.code ?? "unknown error"}`,
+    );
+  }
+
+  return mapScreenerQuotes(data.finance?.result?.[0]?.quotes ?? []);
+}
+
+/**
+ * Yahoo Finance custom screener (POST/GET `/v1/finance/screener`). Unlike
+ * the predefined screens, this endpoint accepts a JSON `query` payload with
+ * comparison operands (GT/LT/BETWEEN, etc.) on numeric fields like
+ * `regularMarketPrice.fmt`. Use this when you need server-side filtering
+ * (price range, market cap floor, etc.) that the predefined screens cannot
+ * express.
+ */
+export type ScreenerSortField =
+  | "dayvolume"
+  | "percentchange"
+  | "intradaymarketcap"
+  | "marketcap"
+  | "ytdreturn"
+  | "last"
+  | "changepercent"
+  | "change"
+  | "volume";
+
+export type ScreenerSortType = "DESC" | "ASC";
+
+export type ScreenSymbolsOptions = {
+  region?: string;
+  lang?: string;
+  sortField?: ScreenerSortField;
+  sortType?: ScreenerSortType;
+  count?: number;
+  /**
+   * Inclusive lower bound on `regularMarketPrice`. Translated into a
+   * `> priceMin` operand on `regularMarketPrice.fmt`.
+   */
+  priceMin?: number;
+  /**
+   * Inclusive upper bound on `regularMarketPrice`. Translated into a
+   * `< priceMax` operand on `regularMarketPrice.fmt`.
+   */
+  priceMax?: number;
+};
+
+export async function screenSymbols(options: ScreenSymbolsOptions = {}): Promise<MostActiveSymbol[]> {
+  const region = options.region ?? "CA";
+  const lang = options.lang ?? (region === "CA" ? "en-CA" : "en-US");
+  const sortField = options.sortField ?? "dayvolume";
+  const sortType: ScreenerSortType = options.sortType ?? "DESC";
+  const count = Math.max(1, Math.min(options.count ?? 50, 250));
+
+  const params = new URLSearchParams({
+    region,
+    lang,
+    count: String(count),
+    sortField,
+    sortType,
+  });
+
+  const priceOperands: Array<{ operator: "GT" | "LT"; operands: [string, number] }> = [];
+  if (typeof options.priceMin === "number" && Number.isFinite(options.priceMin)) {
+    priceOperands.push({ operator: "GT", operands: ["regularMarketPrice.fmt", options.priceMin] });
+  }
+  if (typeof options.priceMax === "number" && Number.isFinite(options.priceMax)) {
+    priceOperands.push({ operator: "LT", operands: ["regularMarketPrice.fmt", options.priceMax] });
+  }
+  if (priceOperands.length > 0) {
+    params.set("query", JSON.stringify({ operator: "AND", operands: priceOperands }));
+  }
+
+  const path = `/v1/finance/screener?${params.toString()}`;
+  const res = await fetchWithFallback(path);
+  const data = (await res.json()) as YahooScreenerResponse;
+
+  if (data.finance?.error) {
+    throw new Error(
+      `Yahoo Finance screener error: ${data.finance.error.description ?? data.finance.error.code ?? "unknown error"}`,
+    );
+  }
+
+  return mapScreenerQuotes(data.finance?.result?.[0]?.quotes ?? []);
 }
 
 // ─────────────────────────────────────────────────────

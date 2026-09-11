@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   tradeEpisodeFindMany: vi.fn(),
   tradeEpisodeUpdateMany: vi.fn(),
   tradeOrderLegFindFirst: vi.fn(),
+  tradeOrderLegUpsert: vi.fn(),
+  fillFindMany: vi.fn(),
+  fillFindUnique: vi.fn(),
   positionFindUnique: vi.fn(),
   orderFindUnique: vi.fn(),
   orderUpsert: vi.fn(),
@@ -14,13 +17,15 @@ const mocks = vi.hoisted(() => ({
   releaseRiskReservation: vi.fn(),
   fillEngineProcessNewOrder: vi.fn(),
   journalOrderEvent: vi.fn(),
+  attributeFillToTrade: vi.fn(),
   marketDataGetBars: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
     tradeEpisode: { findMany: mocks.tradeEpisodeFindMany, updateMany: mocks.tradeEpisodeUpdateMany },
-    tradeOrderLeg: { findFirst: mocks.tradeOrderLegFindFirst },
+    tradeOrderLeg: { findFirst: mocks.tradeOrderLegFindFirst, upsert: mocks.tradeOrderLegUpsert },
+    fill: { findMany: mocks.fillFindMany, findUnique: mocks.fillFindUnique },
     position: { findUnique: mocks.positionFindUnique },
     order: { findUnique: mocks.orderFindUnique, upsert: mocks.orderUpsert },
     account: { findUnique: mocks.accountFindUnique },
@@ -38,6 +43,7 @@ vi.mock("@/lib/trading/fill-engine", () => ({
 
 vi.mock("@/lib/trading-engine/trade-lifecycle", () => ({
   exitTradeEpisode: mocks.exitTradeEpisode,
+  attributeFillToTrade: mocks.attributeFillToTrade,
 }));
 
 vi.mock("@/lib/trading-engine/risk-reservations", () => ({
@@ -73,6 +79,10 @@ describe("runObservationWindowSweep", () => {
     mocks.orderUpsert.mockResolvedValue({ id: "exit-order-1" });
     mocks.positionFindUnique.mockResolvedValue({ quantity: new Decimal("3"), reservedQty: new Decimal("0") });
     mocks.accountFindUnique.mockResolvedValue({ userId: "user-1" });
+    mocks.tradeOrderLegUpsert.mockResolvedValue({ id: "sweep-leg-1" });
+    mocks.fillFindMany.mockResolvedValue([]);
+    mocks.fillFindUnique.mockResolvedValue(null);
+    mocks.attributeFillToTrade.mockResolvedValue(true);
     mocks.journalOrderEvent.mockResolvedValue({ id: "journal-1" });
   });
 

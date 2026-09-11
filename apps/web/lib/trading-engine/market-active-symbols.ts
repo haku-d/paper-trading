@@ -1,5 +1,8 @@
+import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import type { ScreenerSortField } from "@/lib/market-data/yahoo-finance";
 import type { MostActiveSymbol } from "@/lib/market-data/types";
+import { resolveTradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 
 function isTsxCommonShare(candidate: MostActiveSymbol): boolean {
   const symbol = candidate.symbol.toUpperCase();
@@ -16,6 +19,112 @@ function isTsxCommonShare(candidate: MostActiveSymbol): boolean {
 
 export async function getMostActiveMarketSymbols(limit = 50): Promise<string[]> {
   const candidates = await marketDataService.getMostActiveSymbols(Math.max(limit * 3, limit));
+  return filterTsxCommonShares(candidates, limit);
+}
+
+export async function getDayGainersMarketSymbols(limit = 50): Promise<string[]> {
+  const candidates = await marketDataService.getDayGainersSymbols(Math.max(limit * 3, limit));
+  return filterTsxCommonShares(candidates, limit);
+}
+
+/**
+ * Resolve the active trading profile for a user, optionally pinned to a
+ * specific account. Returns `null` when no account or profile is found —
+ * callers should treat that as "no price band available" and proceed
+ * without server-side filtering rather than failing the scan.
+ */
+async function resolveProfilePriceBand(input: {
+  userId: string;
+  accountId?: string | null;
+}): Promise<{ minPriceCad: number; maxPriceCad: number } | null> {
+  const account = input.accountId
+    ? await prisma.account.findFirst({
+        where: { id: input.accountId, userId: input.userId, active: true },
+        select: { id: true },
+      })
+    : await prisma.account.findFirst({
+        where: { userId: input.userId, active: true },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+      });
+
+  if (!account) return null;
+
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: input.userId, accountId: account.id },
+    select: { activeVersion: { select: { config: true } } },
+  });
+  if (!profile?.activeVersion) return null;
+
+  const snapshot = resolveTradingProfileSnapshot(profile.activeVersion.config);
+  return {
+    minPriceCad: snapshot.mandate.minPriceCad,
+    maxPriceCad: snapshot.mandate.maxPriceCad,
+  };
+}
+
+export type ScreenMarketSymbolsOptions = {
+  userId: string;
+  /**
+   * Optional account id. When omitted, the user's first active account is
+   * used to resolve the trading profile. Pass `null` to explicitly opt out
+   * of profile lookup (e.g. when the caller has no profile context).
+   */
+  accountId?: string | null;
+  limit?: number;
+  sortBy?: ScreenerSortField;
+};
+
+/**
+ * Fetch market symbols ranked by `sortBy`, constrained to the trading
+ * profile's `mandate.minPriceCad`/`mandate.maxPriceCad` band via Yahoo's
+ * custom screener, then narrowed to TSX common shares. If no profile can
+ * be resolved for the user, falls back to the unscreened custom endpoint
+ * so callers always get a usable list (degraded, not failing).
+ */
+export async function screenMarketSymbols(options: ScreenMarketSymbolsOptions): Promise<string[]> {
+  const limit = options.limit ?? 50;
+  const sortBy: ScreenerSortField = options.sortBy ?? "dayvolume";
+  const fetchLimit = Math.max(limit * 3, limit);
+
+  let priceMin: number | undefined;
+  let priceMax: number | undefined;
+  if (options.accountId !== null) {
+    try {
+      const band = await resolveProfilePriceBand({
+        userId: options.userId,
+        accountId: options.accountId ?? undefined,
+      });
+      if (band) {
+        priceMin = band.minPriceCad;
+        priceMax = band.maxPriceCad;
+      } else {
+        console.warn(
+          "[market-active-symbols] No active trading profile for user; running custom screener without price band",
+          { userId: options.userId, accountId: options.accountId ?? null },
+        );
+      }
+    } catch (error) {
+      console.warn(
+        "[market-active-symbols] Failed to load trading profile; running custom screener without price band",
+        { userId: options.userId, error: error instanceof Error ? error.message : String(error) },
+      );
+    }
+  }
+
+  const candidates = await marketDataService.screenSymbols({
+    sortField: sortBy,
+    count: fetchLimit,
+    priceMin,
+    priceMax,
+  });
+  return filterTsxCommonShares(candidates, limit);
+}
+
+function filterTsxCommonShares(
+  candidates: Awaited<ReturnType<typeof marketDataService.getMostActiveSymbols>>,
+  limit: number,
+): string[] {
   const seen = new Set<string>();
   const symbols: string[] = [];
 

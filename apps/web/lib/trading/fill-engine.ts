@@ -29,8 +29,14 @@ import { releaseOrderReservation } from "./reservations";
 // ─── Helpers ─────────────────────────────────────────
 
 const DEFAULT_MAX_VOLUME_PARTICIPATION_PCT = 2;
-const DEFAULT_COMMISSION_PER_SHARE = new Decimal("0.01");
-const DEFAULT_MIN_COMMISSION = new Decimal("1.00");
+/**
+ * Default per-share commission when the active profile has no override.
+ * The class-level `commissionConfig` (set via `setCommissionConfig`) is the
+ * source of truth in production — these defaults only apply if the order
+ * monitor hasn't pushed a fresh config yet.
+ */
+const DEFAULT_COMMISSION_PER_SHARE = new Decimal("0");
+const DEFAULT_MIN_COMMISSION = new Decimal("0");
 const SIMULATED_DECISION_TO_SUBMISSION_LATENCY_MS = 250;
 
 function isBuySide(side: OrderSide): boolean {
@@ -75,10 +81,22 @@ function volumeConstrainedQty(requestedQty: Decimal, quote: Quote): Decimal {
   return Decimal.min(requestedQty, maxQty);
 }
 
-function estimateCommission(qty: Decimal): Decimal {
+/**
+ * Module-level helpers only used by tests/back-compat fallbacks. The
+ * production fill engine reads commission from `SimulatedFillEngine.commissionConfig`
+ * (set by the order monitor each poll from the active profile).
+ */
+function legacyEstimateCommission(qty: Decimal): Decimal {
   if (qty.lte(0)) return new Decimal(0);
   return Decimal.max(DEFAULT_MIN_COMMISSION, qty.mul(DEFAULT_COMMISSION_PER_SHARE)).toDecimalPlaces(4);
 }
+
+export type CommissionConfig = {
+  /** Per-share rate (e.g. 0.01 = $0.01/share). Combined with min via `max`. */
+  perShare: Decimal | string | number;
+  /** Minimum commission per fill (e.g. 1.00 = $1 floor). */
+  min: Decimal | string | number;
+};
 
 function describeFillLatency(submittedAt: Date, filledAt: Date): string {
   const observedLatencyMs = Math.max(0, filledAt.getTime() - submittedAt.getTime());
@@ -88,6 +106,44 @@ function describeFillLatency(submittedAt: Date, filledAt: Date): string {
 // ─── Fill Engine ─────────────────────────────────────
 
 export class SimulatedFillEngine {
+  /**
+   * Commission configuration applied to every fill. Updated by the order
+   * monitor each poll from the active trading profile's `risk.commissionPerShare`
+   * and `risk.commissionMin` fields. Defaults to `0/0` (free) so a freshly
+   * constructed engine with no override is commission-free — matches the
+   * sandbox account's intent until the monitor pushes a profile-driven config.
+   */
+  private commissionConfig: { perShare: Decimal; min: Decimal } = {
+    perShare: new Decimal(0),
+    min: new Decimal(0),
+  };
+
+  /**
+   * Update the commission configuration. Called by the order monitor each
+   * poll from the active profile. Safe to call concurrently from multiple
+   * polls — Node.js serializes JS execution between awaits.
+   */
+  setCommissionConfig(config: CommissionConfig): void {
+    this.commissionConfig = {
+      perShare: new Decimal(config.perShare),
+      min: new Decimal(config.min),
+    };
+  }
+
+  /** Read-only access for tests / diagnostics. */
+  getCommissionConfig(): { perShare: Decimal; min: Decimal } {
+    return this.commissionConfig;
+  }
+
+  /**
+   * Internal commission estimator used by `_executeFill`. Mirrors the prior
+   * module-level formula but reads from instance state.
+   */
+  private estimateCommission(qty: Decimal): Decimal {
+    if (qty.lte(0)) return new Decimal(0);
+    return Decimal.max(this.commissionConfig.min, qty.mul(this.commissionConfig.perShare)).toDecimalPlaces(4);
+  }
+
   /**
    * Called immediately after a new order is persisted.
    * Transitions PENDING_NEW → ACCEPTED, then:
@@ -176,7 +232,7 @@ export class SimulatedFillEngine {
         order.side,
         account.slippageBps + estimateParticipationSlippageBps(qty, quote),
       ).toDecimalPlaces(4);
-      await this._executeFill(order, account, fillPrice, qty, estimateCommission(qty));
+      await this._executeFill(order, account, fillPrice, qty, this.estimateCommission(qty));
     } catch (err) {
       console.error("[FillEngine] _processMarketOrder error:", err);
       await this._rejectOrder(order.id, "Failed to fetch market price");
@@ -475,7 +531,7 @@ export class SimulatedFillEngine {
           order.account,
           realisticFillPrice,
           qty,
-          estimateCommission(qty),
+          this.estimateCommission(qty),
         );
       } catch (err) {
         console.error(`[FillEngine] Failed to fill order ${order.id}:`, err);

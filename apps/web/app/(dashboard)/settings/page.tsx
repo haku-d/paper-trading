@@ -26,9 +26,11 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TIMEZONES, CURRENCIES } from "@/lib/validations/auth";
 import {
   AlertTriangle,
+  ArrowLeft,
   RotateCcw,
   Save,
   KeyRound,
@@ -72,6 +74,34 @@ interface TradingProfileResponse {
     id: string;
     mode: "SANDBOX" | "LIVE";
   };
+}
+
+interface TradingProfileVersionRow {
+  id: string;
+  number: number;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  createdAt: string;
+  activatedAt: string | null;
+  archivedAt: string | null;
+  updatedAt: string;
+}
+
+interface TradingProfileVersionsResponse {
+  profile: { id: string; name: string } | null;
+  versions: TradingProfileVersionRow[];
+  account: { id: string; mode: "SANDBOX" | "LIVE" };
+}
+
+function formatProfileTimestamp(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 // ─── Skeleton loader ────────────────────────────────────────────────────────
@@ -883,15 +913,134 @@ function TradingProfileSkeleton() {
   );
 }
 
-function TradingProfileTab() {
-  const [loading, setLoading] = React.useState(true);
+function TradingProfileVersionListSkeleton() {
+  return (
+    <Card aria-busy="true" aria-label="Loading trading profile versions">
+      <CardHeader>
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-4 w-72" />
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function statusBadgeVariant(status: TradingProfileVersionRow["status"]): React.ComponentProps<typeof Badge>["variant"] {
+  if (status === "ACTIVE") return "success";
+  if (status === "DRAFT") return "warning";
+  return "outline";
+}
+
+function TradingProfileVersionList({
+  loading,
+  data,
+  onSelect,
+}: {
+  loading: boolean;
+  data: TradingProfileVersionsResponse | null;
+  onSelect: (versionId: string) => void;
+}) {
+  if (loading) return <TradingProfileVersionListSkeleton />;
+
+  const profileName = data?.profile?.name ?? "Trading Profile";
+  const accountMode = data?.account.mode.toLowerCase() ?? "sandbox";
+  const versions = data?.versions ?? [];
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="size-4 text-muted-foreground" />
+              <CardTitle>Trading Profile Versions</CardTitle>
+            </div>
+            <CardDescription>
+              Pick a version to view or edit its thresholds. Saving creates a new draft version; activating promotes it to the active profile used by future analysis.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{profileName}</Badge>
+            <Badge variant="outline">{accountMode} account</Badge>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {versions.length === 0 ? (
+          <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
+            No trading profile versions yet. The first version is created automatically the first time the engine runs for this account.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Version</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Last updated</TableHead>
+                <TableHead className="w-12 text-right"><span className="sr-only">Open</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {versions.map((version) => (
+                <TableRow
+                  key={version.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open ${profileName} version ${version.number}`}
+                  className="cursor-pointer"
+                  onClick={() => onSelect(version.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelect(version.id);
+                    }
+                  }}
+                >
+                  <TableCell className="font-medium">{profileName}</TableCell>
+                  <TableCell className="font-mono">v{version.number}</TableCell>
+                  <TableCell>
+                    <Badge variant={statusBadgeVariant(version.status)}>{version.status}</Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{formatProfileTimestamp(version.updatedAt)}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">›</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TradingProfileForm({
+  initialLoading,
+  initialData,
+  initialDraftProfile,
+  initialDraftVersionId,
+  onBack,
+  onChanged,
+}: {
+  initialLoading: boolean;
+  initialData: TradingProfileResponse | null;
+  initialDraftProfile: TradingProfileSnapshot | null;
+  initialDraftVersionId: string | null;
+  onBack: () => void;
+  onChanged: () => void;
+}) {
+  const [loading, setLoading] = React.useState(initialLoading);
   const [saving, setSaving] = React.useState(false);
   const [activating, setActivating] = React.useState(false);
-  const [data, setData] = React.useState<TradingProfileResponse | null>(null);
-  const [draftProfile, setDraftProfile] = React.useState<TradingProfileSnapshot | null>(null);
-  const [draftVersionId, setDraftVersionId] = React.useState<string | null>(null);
+  const [data, setData] = React.useState<TradingProfileResponse | null>(initialData);
+  const [draftProfile, setDraftProfile] = React.useState<TradingProfileSnapshot | null>(initialDraftProfile);
+  const [draftVersionId, setDraftVersionId] = React.useState<string | null>(initialDraftVersionId);
 
   React.useEffect(() => {
+    if (initialData) return;
     let cancelled = false;
 
     fetch("/api/v1/engine/profile")
@@ -915,7 +1064,7 @@ function TradingProfileTab() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialData]);
 
   function updateDraft(updater: (profile: TradingProfileSnapshot) => TradingProfileSnapshot) {
     setDraftProfile((current) => current ? updater(current) : current);
@@ -941,6 +1090,7 @@ function TradingProfileTab() {
       setDraftProfile(next.profile);
       setDraftVersionId(next.version.id);
       toast.success("Trading profile draft saved");
+      onChanged();
     } catch {
       toast.error("Failed to save trading profile");
     } finally {
@@ -967,6 +1117,7 @@ function TradingProfileTab() {
       setDraftProfile(next.profile);
       setDraftVersionId(null);
       toast.success("Trading profile activated");
+      onChanged();
     } catch {
       toast.error("Failed to activate trading profile");
     } finally {
@@ -996,20 +1147,33 @@ function TradingProfileTab() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="size-4 text-muted-foreground" />
-                <CardTitle>Trading Profile</CardTitle>
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ml-2 h-7 w-fit gap-1 px-2 text-muted-foreground"
+              onClick={onBack}
+            >
+              <ArrowLeft className="size-4" />
+              Back to versions
+            </Button>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="size-4 text-muted-foreground" />
+                  <CardTitle>Trading Profile</CardTitle>
+                </div>
+                <CardDescription>
+                  Configure the thresholds used by shadow analysis and future automated paper trading.
+                </CardDescription>
               </div>
-              <CardDescription>
-                Configure the thresholds used by shadow analysis and future automated paper trading.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{draftProfile.name}</Badge>
-              <Badge variant="outline">{account.mode.toLowerCase()} account</Badge>
-              <Badge variant={data.version.status === "ACTIVE" ? "success" : "warning"}>{data.version.status}</Badge>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">{draftProfile.name}</Badge>
+                <Badge variant="outline">v{data.version.number}</Badge>
+                <Badge variant="outline">{account.mode.toLowerCase()} account</Badge>
+                <Badge variant={data.version.status === "ACTIVE" ? "success" : "warning"}>{data.version.status}</Badge>
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -1202,6 +1366,68 @@ function TradingProfileTab() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function TradingProfileTab() {
+  const [listLoading, setListLoading] = React.useState(true);
+  const [listData, setListData] = React.useState<TradingProfileVersionsResponse | null>(null);
+  const [selectedVersionId, setSelectedVersionId] = React.useState<string | null>(null);
+  const [listReloadToken, setListReloadToken] = React.useState(0);
+  const hasInitiallyLoadedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!hasInitiallyLoadedRef.current) {
+      setListLoading(true);
+    }
+
+    fetch("/api/v1/engine/profile/versions")
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? "Failed to load trading profile versions");
+        if (!cancelled) {
+          setListData(body as TradingProfileVersionsResponse);
+          hasInitiallyLoadedRef.current = true;
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) toast.error(error instanceof Error ? error.message : "Failed to load trading profile versions");
+      })
+      .finally(() => {
+        if (!cancelled) setListLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listReloadToken]);
+
+  function handleBack() {
+    setSelectedVersionId(null);
+    setListReloadToken((token) => token + 1);
+  }
+
+  if (selectedVersionId === null) {
+    return (
+      <TradingProfileVersionList
+        loading={listLoading}
+        data={listData}
+        onSelect={(versionId) => setSelectedVersionId(versionId)}
+      />
+    );
+  }
+
+  return (
+    <TradingProfileForm
+      key={selectedVersionId}
+      initialLoading={true}
+      initialData={null}
+      initialDraftProfile={null}
+      initialDraftVersionId={null}
+      onBack={handleBack}
+      onChanged={() => setListReloadToken((token) => token + 1)}
+    />
   );
 }
 

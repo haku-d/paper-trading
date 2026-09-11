@@ -2,7 +2,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { marketDataService } from "@/lib/market-data/market-data-service";
-import { exitTradeEpisode } from "./trade-lifecycle";
+import { attributeFillToTrade, exitTradeEpisode } from "./trade-lifecycle";
 import { releaseRiskReservation } from "./risk-reservations";
 import { journalOrderEvent } from "./journal";
 import {
@@ -414,6 +414,36 @@ async function placeWindowExpiredExitOrder(input: PlaceWindowExpiredExitOrderInp
   });
 
   await fillEngine.processNewOrder(order.id);
+
+  // Create the matching TradeOrderLeg so the fill gets attributed to this
+  // episode. Without the leg, `attributeFillToTrade` would return false and
+  // `storeRealizedPnlFromAttributions` (called inside `exitTradeEpisode`) would
+  // see no exit fill — leaving `tradeEpisode.realizedPnl` at its default 0.
+  // Idempotent via the @@unique([tradeId, role]) index on trade_order_legs.
+  await prisma.tradeOrderLeg.upsert({
+    where: { tradeId_role: { tradeId: input.tradeId, role: "EMERGENCY_EXIT" } },
+    create: {
+      tradeId: input.tradeId,
+      planId: input.planId,
+      orderId: order.id,
+      role: "EMERGENCY_EXIT",
+      intendedQty: openQty.toFixed(8),
+    },
+    update: { orderId: order.id },
+  });
+
+  // Synchronously attribute the fill(s) for this order. By default the order
+  // monitor's fill reconciler would attribute on its next 5s poll, but
+  // `exitTradeEpisode` runs immediately after and reads from the attribution
+  // rows to compute realizedPnl — so we have to attribute here.
+  const sweepFills = await prisma.fill.findMany({
+    where: { orderId: order.id },
+    select: { id: true },
+  });
+  for (const fillRow of sweepFills) {
+    const fill = await prisma.fill.findUnique({ where: { id: fillRow.id } });
+    if (fill) await attributeFillToTrade({ fill });
+  }
 
   // Best-effort journal entry. Failures here must not block the sweep.
   try {

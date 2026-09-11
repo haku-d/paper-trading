@@ -18,6 +18,27 @@ export type TradingProfileRecord = {
   snapshot: TradingProfileSnapshot;
 };
 
+export type TradingProfileVersionSummary = {
+  id: string;
+  number: number;
+  status: TradingProfileVersion["status"];
+  createdAt: Date;
+  activatedAt: Date | null;
+  archivedAt: Date | null;
+  updatedAt: Date;
+};
+
+function pickMostRecent(...dates: Array<Date | null | undefined>): Date {
+  let latest: Date | null = null;
+  for (const candidate of dates) {
+    if (!candidate) continue;
+    if (!latest || candidate.getTime() > latest.getTime()) {
+      latest = candidate;
+    }
+  }
+  return latest ?? new Date(0);
+}
+
 function snapshotFromVersion(profile: TradingProfile, version: TradingProfileVersion): TradingProfileSnapshot {
   return resolveTradingProfileSnapshot({
     ...(version.config as unknown as TradingProfileSnapshot),
@@ -100,6 +121,45 @@ export async function getOrCreateActiveTradingProfile(params: {
       snapshot: snapshotFromVersion(updatedProfile, version),
     };
   });
+}
+
+export async function listTradingProfileVersions(params: {
+  userId: string;
+  accountId: string;
+}): Promise<{ profile: TradingProfile; versions: TradingProfileVersionSummary[] } | null> {
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: params.userId, accountId: params.accountId },
+  });
+  if (!profile) return null;
+
+  const versions = await prisma.tradingProfileVersion.findMany({
+    where: { profileId: profile.id },
+    orderBy: { version: "desc" },
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      createdAt: true,
+      activatedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  return {
+    profile,
+    versions: versions.map((row) => {
+      const updatedAt = pickMostRecent(row.createdAt, row.activatedAt, row.archivedAt);
+      return {
+        id: row.id,
+        number: row.version,
+        status: row.status,
+        createdAt: row.createdAt,
+        activatedAt: row.activatedAt,
+        archivedAt: row.archivedAt,
+        updatedAt,
+      };
+    }),
+  };
 }
 
 export async function getEditableTradingProfile(params: {

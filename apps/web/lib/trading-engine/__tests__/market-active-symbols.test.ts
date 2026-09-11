@@ -1,16 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/market-data/market-data-service", () => ({
-  marketDataService: {
-    getMostActiveSymbols: vi.fn(),
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    account: { findFirst: vi.fn() },
+    tradingProfile: { findFirst: vi.fn() },
   },
 }));
 
-import { marketDataService } from "@/lib/market-data/market-data-service";
-import { getMostActiveMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
+vi.mock("@/lib/market-data/market-data-service", () => ({
+  marketDataService: {
+    getMostActiveSymbols: vi.fn(),
+    getDayGainersSymbols: vi.fn(),
+    screenSymbols: vi.fn(),
+  },
+}));
 
+import { prisma } from "@/lib/db";
+import { marketDataService } from "@/lib/market-data/market-data-service";
+import {
+  getDayGainersMarketSymbols,
+  getMostActiveMarketSymbols,
+  screenMarketSymbols,
+} from "@/lib/trading-engine/market-active-symbols";
+import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+
+const prismaMock = prisma as unknown as {
+  account: { findFirst: ReturnType<typeof vi.fn> };
+  tradingProfile: { findFirst: ReturnType<typeof vi.fn> };
+};
 const marketDataMock = marketDataService as unknown as {
   getMostActiveSymbols: ReturnType<typeof vi.fn>;
+  getDayGainersSymbols: ReturnType<typeof vi.fn>;
+  screenSymbols: ReturnType<typeof vi.fn>;
 };
 
 describe("getMostActiveMarketSymbols", () => {
@@ -38,5 +59,205 @@ describe("getMostActiveMarketSymbols", () => {
     ]);
 
     await expect(getMostActiveMarketSymbols(1)).resolves.toEqual(["A.TO"]);
+  });
+});
+
+describe("getDayGainersMarketSymbols", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("filters day-gainers to TSX common shares", async () => {
+    marketDataMock.getDayGainersSymbols.mockResolvedValue([
+      { symbol: "CNQ.TO", shortName: "Canadian Natural", exchange: "TOR", quoteType: "EQUITY", volume: 5_000_000, regularMarketPrice: 85, currency: "CAD" },
+      { symbol: "GLD", shortName: "Gold ETF", exchange: "PCX", quoteType: "ETF", volume: 9_000_000, regularMarketPrice: 180, currency: "USD" },
+    ]);
+
+    await expect(getDayGainersMarketSymbols(10)).resolves.toEqual(["CNQ.TO"]);
+    expect(marketDataMock.getDayGainersSymbols).toHaveBeenCalledWith(30);
+  });
+});
+
+describe("screenMarketSymbols", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("uses the trading profile's mandate price band when a profile is available", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: {
+        config: {
+          ...DEFAULT_TRADING_PROFILE,
+          mandate: {
+            ...DEFAULT_TRADING_PROFILE.mandate,
+            minPriceCad: 5,
+            maxPriceCad: 25,
+          },
+        },
+      },
+    });
+    // Yahoo has already filtered by price server-side; the mock returns
+    // only rows inside the [5, 25] band. screenMarketSymbols then narrows
+    // the result to TSX common shares.
+    marketDataMock.screenSymbols.mockResolvedValue([
+      { symbol: "CNQ.TO", shortName: "Canadian Natural", exchange: "TOR", quoteType: "EQUITY", volume: 5_000_000, regularMarketPrice: 18.5, currency: "CAD" },
+      { symbol: "B.TO", shortName: "B", exchange: "TOR", quoteType: "EQUITY", volume: 1_000_000, regularMarketPrice: 12, currency: "CAD" },
+    ]);
+
+    const symbols = await screenMarketSymbols({ userId: "user-1", accountId: "acct-1", limit: 10 });
+
+    expect(symbols).toEqual(["CNQ.TO", "B.TO"]);
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 30,
+      priceMin: 5,
+      priceMax: 25,
+    });
+  });
+
+  it("uses the specified accountId when resolving the profile", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-2" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: { config: DEFAULT_TRADING_PROFILE },
+    });
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", accountId: "acct-2", limit: 25 });
+
+    expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
+      where: { id: "acct-2", userId: "user-1", active: true },
+      select: { id: true },
+    });
+  });
+
+  it("falls back to the user's first active account when accountId is omitted", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-first" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: { config: DEFAULT_TRADING_PROFILE },
+    });
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", limit: 25 });
+
+    expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", active: true },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(prismaMock.tradingProfile.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", accountId: "acct-first" },
+      select: { activeVersion: { select: { config: true } } },
+    });
+  });
+
+  it("runs the custom screener without a price band when no profile is found", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue(null);
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", accountId: "acct-1", limit: 25 });
+
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 75,
+      priceMin: undefined,
+      priceMax: undefined,
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("No active trading profile"),
+      expect.objectContaining({ userId: "user-1" }),
+    );
+  });
+
+  it("runs the custom screener without a price band when no active account is found", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    prismaMock.account.findFirst.mockResolvedValue(null);
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", limit: 25 });
+
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 75,
+      priceMin: undefined,
+      priceMax: undefined,
+    });
+    expect(prismaMock.tradingProfile.findFirst).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  it("skips profile lookup entirely when accountId is explicitly null", async () => {
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", accountId: null, limit: 25 });
+
+    expect(prismaMock.account.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.tradingProfile.findFirst).not.toHaveBeenCalled();
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 75,
+      priceMin: undefined,
+      priceMax: undefined,
+    });
+  });
+
+  it("degrades gracefully when profile lookup throws", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    prismaMock.account.findFirst.mockRejectedValue(new Error("db down"));
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({ userId: "user-1", accountId: "acct-1", limit: 25 });
+
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 75,
+      priceMin: undefined,
+      priceMax: undefined,
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("Failed to load trading profile"),
+      expect.objectContaining({ userId: "user-1", error: "db down" }),
+    );
+  });
+
+  it("filters screener output to TSX common shares and applies the limit", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: { config: DEFAULT_TRADING_PROFILE },
+    });
+    marketDataMock.screenSymbols.mockResolvedValue([
+      { symbol: "A.TO", shortName: "A", exchange: "TOR", quoteType: "EQUITY", volume: 100, regularMarketPrice: 10, currency: "CAD" },
+      { symbol: "SPY", shortName: "SPY", exchange: "PCX", quoteType: "ETF", volume: 100, regularMarketPrice: 450, currency: "USD" },
+      { symbol: "B.TO", shortName: "B", exchange: "TOR", quoteType: "EQUITY", volume: 100, regularMarketPrice: 20, currency: "CAD" },
+      { symbol: "B.TO", shortName: "B dup", exchange: "TOR", quoteType: "EQUITY", volume: 100, regularMarketPrice: 20, currency: "CAD" },
+    ]);
+
+    const symbols = await screenMarketSymbols({ userId: "user-1", accountId: "acct-1", limit: 1 });
+
+    expect(symbols).toEqual(["A.TO"]);
+  });
+
+  it("supports an alternative sortBy such as percentchange", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: { config: DEFAULT_TRADING_PROFILE },
+    });
+    marketDataMock.screenSymbols.mockResolvedValue([]);
+
+    await screenMarketSymbols({
+      userId: "user-1",
+      accountId: "acct-1",
+      sortBy: "percentchange",
+      limit: 25,
+    });
+
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "percentchange",
+      count: 75,
+      priceMin: DEFAULT_TRADING_PROFILE.mandate.minPriceCad,
+      priceMax: DEFAULT_TRADING_PROFILE.mandate.maxPriceCad,
+    });
   });
 });

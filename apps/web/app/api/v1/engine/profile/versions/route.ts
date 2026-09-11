@@ -5,11 +5,56 @@ import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
 import { TradingProfileSnapshotSchema } from "@/lib/trading-engine/trading-profile";
-import { createDraftTradingProfileVersion } from "@/lib/trading-engine/trading-profile-repository";
+import { createDraftTradingProfileVersion, listTradingProfileVersions } from "@/lib/trading-engine/trading-profile-repository";
 
 const CreateTradingProfileVersionSchema = z.object({
   profile: TradingProfileSnapshotSchema,
 });
+
+export async function GET(request: Request) {
+  const requestAuth = await authenticateRequest(request);
+  if (!requestAuth?.userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const account = await resolveAccount(requestAuth, request);
+  if (!account) {
+    return NextResponse.json({ error: "Trading account not found" }, { status: 404 });
+  }
+  if (!canAccessAccountMode(requestAuth, account.mode, "read")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const result = await listTradingProfileVersions({
+    userId: requestAuth.userId,
+    accountId: account.id,
+  });
+
+  if (!result) {
+    return NextResponse.json({
+      profile: null,
+      versions: [],
+      account: { id: account.id, mode: account.mode },
+    });
+  }
+
+  return NextResponse.json({
+    profile: {
+      id: result.profile.id,
+      name: result.profile.name,
+    },
+    versions: result.versions.map((version) => ({
+      id: version.id,
+      number: version.number,
+      status: version.status,
+      createdAt: version.createdAt.toISOString(),
+      activatedAt: version.activatedAt?.toISOString() ?? null,
+      archivedAt: version.archivedAt?.toISOString() ?? null,
+      updatedAt: version.updatedAt.toISOString(),
+    })),
+    account: { id: account.id, mode: account.mode },
+  });
+}
 
 export async function POST(request: Request) {
   const requestAuth = await authenticateRequest(request);

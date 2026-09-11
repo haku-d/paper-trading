@@ -1,4 +1,4 @@
-import { getMostActiveMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
+import { screenMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
@@ -12,6 +12,15 @@ let tickInFlight = false;
 
 export type WatchlistScannerOptions = {
   userId: string;
+  /**
+   * Optional account id used to resolve the active trading profile. When
+   * provided, the scanner restricts the universe to symbols inside the
+   * profile's `mandate.minPriceCad`/`mandate.maxPriceCad` band via the
+   * Yahoo custom screener. When omitted, the user's first active account
+   * is used; if no profile can be resolved, the scanner falls back to the
+   * unscreened most-active list.
+   */
+  accountId?: string | null;
   intervalMs?: number;
   symbolLimit?: number;
   autonomousPaperEngine?: boolean;
@@ -22,7 +31,11 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
   const symbolLimit = options.symbolLimit ?? DEFAULT_SYMBOL_LIMIT;
 
   try {
-    const marketSymbols = await getMostActiveMarketSymbols(symbolLimit);
+    const marketSymbols = await screenMarketSymbols({
+      userId: options.userId,
+      accountId: options.accountId,
+      limit: symbolLimit,
+    });
     if (marketSymbols.length > 0) {
       console.debug("[WatchlistScanner] Selected scanner symbols", {
         source: "most-active",
@@ -131,6 +144,7 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
 
   const tickOptions: WatchlistScannerOptions = {
     userId: options.userId,
+    accountId: options.accountId,
     symbolLimit,
     autonomousPaperEngine: options.autonomousPaperEngine,
     clock: options.clock,

@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({
     },
     tradingProfileVersion: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
@@ -23,6 +24,7 @@ import {
   activateTradingProfileVersion,
   createDraftTradingProfileVersion,
   getEditableTradingProfile,
+  listTradingProfileVersions,
 } from "@/lib/trading-engine/trading-profile-repository";
 
 const prismaMock = prisma as unknown as {
@@ -33,6 +35,7 @@ const prismaMock = prisma as unknown as {
   };
   tradingProfileVersion: {
     findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
@@ -194,5 +197,92 @@ describe("trading profile repository", () => {
     expect(record?.version.status).toBe("ACTIVE");
     expect(record?.snapshot.profileVersionId).toBe("version-2");
     expect(record?.snapshot.quality.minRewardRisk).toBe(1.5);
+  });
+
+  describe("listTradingProfileVersions", () => {
+    it("returns null when the account has no trading profile yet", async () => {
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(null);
+
+      const result = await listTradingProfileVersions({
+        userId: "user-1",
+        accountId: "acct-1",
+      });
+
+      expect(result).toBeNull();
+      expect(prismaMock.tradingProfileVersion.findMany).not.toHaveBeenCalled();
+    });
+
+    it("returns profile metadata with versions sorted by descending number", async () => {
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(profile);
+      prismaMock.tradingProfileVersion.findMany.mockResolvedValue([
+        {
+          id: "version-2",
+          version: 2,
+          status: "ARCHIVED",
+          createdAt: new Date("2026-09-04T13:00:00.000Z"),
+          activatedAt: null,
+          archivedAt: new Date("2026-09-04T13:30:00.000Z"),
+        },
+        {
+          id: "version-1",
+          version: 1,
+          status: "ACTIVE",
+          createdAt: new Date("2026-09-04T12:00:00.000Z"),
+          activatedAt: new Date("2026-09-04T12:00:00.000Z"),
+          archivedAt: null,
+        },
+      ]);
+
+      const result = await listTradingProfileVersions({
+        userId: "user-1",
+        accountId: "acct-1",
+      });
+
+      expect(prismaMock.tradingProfileVersion.findMany).toHaveBeenCalledWith({
+        where: { profileId: "profile-1" },
+        orderBy: { version: "desc" },
+        select: {
+          id: true,
+          version: true,
+          status: true,
+          createdAt: true,
+          activatedAt: true,
+          archivedAt: true,
+        },
+      });
+      expect(result?.profile.id).toBe("profile-1");
+      expect(result?.versions).toHaveLength(2);
+      expect(result?.versions[0]).toMatchObject({
+        id: "version-2",
+        number: 2,
+        status: "ARCHIVED",
+      });
+      expect(result?.versions[1]).toMatchObject({
+        id: "version-1",
+        number: 1,
+        status: "ACTIVE",
+      });
+    });
+
+    it("derives updatedAt from the most recent of createdAt, activatedAt, and archivedAt", async () => {
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(profile);
+      prismaMock.tradingProfileVersion.findMany.mockResolvedValue([
+        {
+          id: "version-3",
+          version: 3,
+          status: "DRAFT",
+          createdAt: new Date("2026-09-04T14:00:00.000Z"),
+          activatedAt: null,
+          archivedAt: null,
+        },
+      ]);
+
+      const result = await listTradingProfileVersions({
+        userId: "user-1",
+        accountId: "acct-1",
+      });
+
+      expect(result?.versions[0].updatedAt.toISOString()).toBe("2026-09-04T14:00:00.000Z");
+    });
   });
 });

@@ -1,0 +1,285 @@
+/**
+ * Apply the v6 TSX recalibration on top of the currently ACTIVE profile snapshot,
+ * create a fresh DRAFT version, and activate it.
+ *
+ * Usage:
+ *   pnpm exec tsx scripts/apply-profile-recalibration.ts --userId <id> --accountId <id>
+ *
+ * Side effects:
+ *   - Archives the previous ACTIVE version (e.g. v5).
+ *   - Creates a new DRAFT version (v6) with the overrides applied.
+ *   - Activates v6 so subsequent shadow/diagnostic runs use it.
+ */
+
+import { prisma } from "../lib/db";
+import {
+  resolveTradingProfileSnapshot,
+  type TradingProfileSnapshot,
+} from "../lib/trading-engine/trading-profile";
+import {
+  activateTradingProfileVersion,
+  createDraftTradingProfileVersion,
+} from "../lib/trading-engine/trading-profile-repository";
+
+type CliArgs = {
+  userId: string;
+  accountId: string;
+};
+
+function usage(): string {
+  return [
+    "Usage: pnpm exec tsx scripts/apply-profile-recalibration.ts --userId <id> --accountId <id>",
+    "",
+    "Applies the v6 TSX recalibration on top of the current active snapshot, creates",
+    "a fresh DRAFT version, and activates it. Run scripts/profile-blocker-stats.ts",
+    "afterwards to compare the hit-rate delta.",
+  ].join("\n");
+}
+
+function parseArgs(argv: readonly string[]): CliArgs {
+  const args: CliArgs = { userId: "", accountId: "" };
+  for (let i = 2; i < argv.length; i += 1) {
+    const arg = argv[i];
+    switch (arg) {
+      case "--userId":
+        args.userId = String(argv[++i] ?? "");
+        break;
+      case "--accountId":
+        args.accountId = String(argv[++i] ?? "");
+        break;
+      case "--help":
+      case "-h":
+        throw new Error(usage());
+      default:
+        throw new Error(`Unknown argument: ${arg}\n\n${usage()}`);
+    }
+  }
+  if (!args.userId || !args.accountId) {
+    throw new Error(`Missing required arguments.\n\n${usage()}`);
+  }
+  return args;
+}
+
+// Layered overrides. Each version stacks on top of the prior one so the script
+// remains idempotent: running it from any prior active state produces the same
+// v7 result. Risk/quality gates, reward/2R, score threshold, and observation
+// gateway are NOT touched.
+
+const V6_OVERRIDES = {
+  mandate: {
+    maxPriceCad: 100,
+    minMedianDollarVolumeCad: 2_000_000,
+  },
+  scanners: {
+    momentum: {
+      minRvol: 1.0,
+      minDailyChangePct: 0.5,
+    },
+    breakoutCandidate: {
+      minRvol: 0.9,
+      minHeadroomPct: 1.0,
+    },
+  },
+} as const;
+
+// v7 relaxes the data-freshness floor (Yahoo response-time realism) and the
+// cent-based planner gates (allow 1-tick brackets on sub-$0.05-ATR names).
+const V7_OVERRIDES = {
+  dataQuality: {
+    maxQuoteAgeMs: 60_000,
+  },
+  quality: {
+    minStopCents: 2,
+    minRewardCents: 2,
+  },
+} as const;
+
+// v8 retunes the profile for a $1,000 small-account TSX scalper:
+//   - mandate.maxPriceCad brought back to 30 (sub-$30 universe)
+//   - scanners loosened further so most-active small caps trend through them
+//   - risk knobs raised to support $10–15 take-profit at 50–70% position sizing
+//   - quality gates relaxed: 1.5:1 min R:R, minScore 50
+const V8_OVERRIDES = {
+  mandate: {
+    maxPriceCad: 30,
+  },
+  scanners: {
+    momentum: {
+      minRvol: 0.7,
+      minDailyChangePct: 0.3,
+    },
+    breakoutCandidate: {
+      minRvol: 0.6,
+      minHeadroomPct: 0.5,
+    },
+  },
+  quality: {
+    minRewardRisk: 1.5,
+    minScore: 50,
+  },
+  risk: {
+    riskPerTradePct: 1.0,
+    maxOpenRiskPct: 3.0,
+    maxSymbolExposurePct: 70,
+    maxGrossExposurePct: 90,
+  },
+} as const;
+
+// v9 single-knob fix: the data-quality check uses bar START time as the
+// freshness reference, so the threshold must cover a full interval + buffer.
+// 5min × 1.5 = 7.5min fails whenever we're 2.5min+ into a bar cycle.
+// 5min × 3.0 = 15min covers a full 5min cycle with healthy slack.
+const V9_OVERRIDES = {
+  dataQuality: {
+    barStaleMultiplier: 3.0,
+  },
+} as const;
+
+// v10: two-knob adjustment targeting the user's $1k small-account profile.
+//   - maxSymbolExposurePct 70 → 100: lift the single-position cap so the
+//     "$1000 into a stock" sizing reaches the user's stated capacity.
+//   - maxEntryChaseAtr 0.5 → 0.75: accept 50% wider entry chase so setup
+//     candidates (e.g. EQX.TO) that have just run a few cents above the
+//     trigger still get a planner pass instead of being parked as watch.
+// IMPORTANT: maxGrossExposurePct must move in lockstep with
+// maxSymbolExposurePct — the schema rejects snapshots where
+// maxSymbolExposurePct > maxGrossExposurePct. Setting maxSymbol=100 while
+// leaving maxGross=90 silently fails safeParse and the snapshot reverts to
+// defaults.
+const V10_OVERRIDES = {
+  quality: {
+    maxEntryChaseAtr: 0.75,
+  },
+  risk: {
+    maxSymbolExposurePct: 100,
+    maxGrossExposurePct: 100,
+  },
+} as const;
+
+// v13: shrink the observation window so the continuation gate can actually
+// fire within a scalping hold time. With windowBars=3 (15min), every scalp
+// gets stopped on its protective stop before the deadline; the gate never
+// gets a chance. windowBars=1 × barIntervalMinutes=5 gives a 5-minute window
+// — short enough to be relevant for "$10–$15 then find next one" scalps.
+const V13_OVERRIDES = {
+  observation: {
+    windowBars: 1,
+  },
+} as const;
+
+// v14: relax the planning-stage gap filter so fast-moving small caps survive
+// planning. PLAN_GAP_THROUGH_LIMIT_ENTRY rejects plans where the latest quote
+// is more than N bps away from the planner's intended entry. The 75 bps default
+// fires on every KEL.TO-style 8–10¢ move between signal and planning. Raising
+// to 150 bps (1.5%) gives scalp candidates a wider lane at the cost of
+// slightly worse entry fills.
+const V14_OVERRIDES = {
+  risk: {
+    maxEntryGapBps: 150,
+  },
+} as const;
+
+// v15: raise the per-trade risk budget from 1.0% to 2.0%. Combined with v10/v14
+// (maxSymbolExposurePct: 100, maxEntryGapBps: 150), this lets the position-sizing
+// math push through the commission hurdle on small-cap scalps. With stop_distance
+// = ATR on a $10 stock, riskPerTradePct: 2 means up to 1R = $20 moves — at 1.5R
+// reward = $30, well past the ~$2 commission drag per round-trip.
+const V15_OVERRIDES = {
+  risk: {
+    riskPerTradePct: 2.0,
+  },
+} as const;
+
+function applyOverrides(snapshot: TradingProfileSnapshot): TradingProfileSnapshot {
+  // resolveTradingProfileSnapshot is strict — we must always pass a complete snapshot.
+  // Mutate the small set of fields we care about.
+  const next: TradingProfileSnapshot = {
+    ...snapshot,
+    mandate: { ...snapshot.mandate, ...V6_OVERRIDES.mandate, ...V8_OVERRIDES.mandate },
+    scanners: {
+      momentum: { ...snapshot.scanners.momentum, ...V6_OVERRIDES.scanners.momentum, ...V8_OVERRIDES.scanners.momentum },
+      breakoutCandidate: {
+        ...snapshot.scanners.breakoutCandidate,
+        ...V6_OVERRIDES.scanners.breakoutCandidate,
+        ...V8_OVERRIDES.scanners.breakoutCandidate,
+      },
+    },
+    dataQuality: { ...snapshot.dataQuality, ...V7_OVERRIDES.dataQuality, ...V9_OVERRIDES.dataQuality },
+    quality: {
+      ...snapshot.quality,
+      ...V7_OVERRIDES.quality,
+      ...V8_OVERRIDES.quality,
+      ...V10_OVERRIDES.quality,
+    },
+    risk: { ...snapshot.risk, ...V8_OVERRIDES.risk, ...V10_OVERRIDES.risk, ...V14_OVERRIDES.risk, ...V15_OVERRIDES.risk },
+    observation: { ...snapshot.observation, ...V13_OVERRIDES.observation },
+  };
+  return resolveTradingProfileSnapshot(next);
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv);
+  const { userId, accountId } = args;
+
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId, accountId },
+    include: { activeVersion: true },
+  });
+  if (!profile?.activeVersion) {
+    throw new Error(`No active trading profile for userId=${userId} accountId=${accountId}.`);
+  }
+
+  console.log(`Current ACTIVE: ${profile.name} v${profile.activeVersion.version} (${profile.activeVersion.id})`);
+  const currentSnapshot = resolveTradingProfileSnapshot(profile.activeVersion.config as never);
+  const v6Snapshot = applyOverrides(currentSnapshot);
+
+  console.log("\nv10 overrides (cumulative over v6/v7/v8/v9):");
+  console.log(`  mandate.maxPriceCad:                          ${currentSnapshot.mandate.maxPriceCad} -> ${v6Snapshot.mandate.maxPriceCad}  (v8)`);
+  console.log(`  mandate.minMedianDollarVolumeCad:             ${currentSnapshot.mandate.minMedianDollarVolumeCad} -> ${v6Snapshot.mandate.minMedianDollarVolumeCad}  (v6)`);
+  console.log(`  scanners.momentum.minRvol:                    ${currentSnapshot.scanners.momentum.minRvol} -> ${v6Snapshot.scanners.momentum.minRvol}  (v8)`);
+  console.log(`  scanners.momentum.minDailyChangePct:          ${currentSnapshot.scanners.momentum.minDailyChangePct} -> ${v6Snapshot.scanners.momentum.minDailyChangePct}  (v8)`);
+  console.log(`  scanners.breakoutCandidate.minRvol:           ${currentSnapshot.scanners.breakoutCandidate.minRvol} -> ${v6Snapshot.scanners.breakoutCandidate.minRvol}  (v8)`);
+  console.log(`  scanners.breakoutCandidate.minHeadroomPct:    ${currentSnapshot.scanners.breakoutCandidate.minHeadroomPct} -> ${v6Snapshot.scanners.breakoutCandidate.minHeadroomPct}  (v8)`);
+  console.log(`  dataQuality.maxQuoteAgeMs:                    ${currentSnapshot.dataQuality.maxQuoteAgeMs} -> ${v6Snapshot.dataQuality.maxQuoteAgeMs}  (v7)`);
+  console.log(`  dataQuality.barStaleMultiplier:               ${currentSnapshot.dataQuality.barStaleMultiplier} -> ${v6Snapshot.dataQuality.barStaleMultiplier}  (v9)`);
+  console.log(`  quality.minStopCents:                         ${currentSnapshot.quality.minStopCents} -> ${v6Snapshot.quality.minStopCents}  (v7)`);
+  console.log(`  quality.minRewardCents:                       ${currentSnapshot.quality.minRewardCents} -> ${v6Snapshot.quality.minRewardCents}  (v7)`);
+  console.log(`  quality.minRewardRisk:                        ${currentSnapshot.quality.minRewardRisk} -> ${v6Snapshot.quality.minRewardRisk}  (v8)`);
+  console.log(`  quality.minScore:                             ${currentSnapshot.quality.minScore} -> ${v6Snapshot.quality.minScore}  (v8)`);
+  console.log(`  quality.maxEntryChaseAtr:                     ${currentSnapshot.quality.maxEntryChaseAtr} -> ${v6Snapshot.quality.maxEntryChaseAtr}  (v10)`);
+  console.log(`  risk.riskPerTradePct:                         ${currentSnapshot.risk.riskPerTradePct} -> ${v6Snapshot.risk.riskPerTradePct}  (v8)`);
+  console.log(`  risk.maxOpenRiskPct:                          ${currentSnapshot.risk.maxOpenRiskPct} -> ${v6Snapshot.risk.maxOpenRiskPct}  (v8)`);
+  console.log(`  risk.maxSymbolExposurePct:                    ${currentSnapshot.risk.maxSymbolExposurePct} -> ${v6Snapshot.risk.maxSymbolExposurePct}  (v10)`);
+  console.log(`  risk.maxGrossExposurePct:                     ${currentSnapshot.risk.maxGrossExposurePct} -> ${v6Snapshot.risk.maxGrossExposurePct}  (v8)`);
+  console.log(`  risk.maxEntryGapBps:                         ${currentSnapshot.risk.maxEntryGapBps} -> ${v6Snapshot.risk.maxEntryGapBps}  (v14)`);
+  console.log(`  risk.riskPerTradePct:                         ${currentSnapshot.risk.riskPerTradePct} -> ${v6Snapshot.risk.riskPerTradePct}  (v15)`);
+  console.log(`  observation.windowBars:                       ${currentSnapshot.observation.windowBars} -> ${v6Snapshot.observation.windowBars}  (v13)`);
+
+  console.log("\nCreating DRAFT version...");
+  const record = await createDraftTradingProfileVersion({
+    userId,
+    accountId,
+    snapshot: v6Snapshot,
+    actorId: userId,
+  });
+  console.log(`Created DRAFT version ${record.version.version} (${record.version.id})`);
+
+  console.log(`\nActivating v${record.version.version}...`);
+  const activated = await activateTradingProfileVersion({
+    userId,
+    accountId,
+    versionId: record.version.id,
+  });
+  if (!activated) {
+    throw new Error(`Failed to activate version ${record.version.id}`);
+  }
+  console.log(`ACTIVE: v${activated.version.version} (${activated.version.id}, status=${activated.version.status})`);
+  console.log("\nNext: pnpm exec tsx scripts/profile-blocker-stats.ts --userId <id> --accountId <id> --limit 50");
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}).finally(async () => {
+  await prisma.$disconnect();
+});
