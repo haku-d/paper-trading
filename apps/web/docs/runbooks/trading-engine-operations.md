@@ -154,6 +154,55 @@ Expected result:
 
 Run this drill after alert routing changes and before staged promotion.
 
+## Continuation gate
+
+The continuation gate is an **opt-in** overlay on top of the fixed-N-bar observation window. When enabled in the active trading profile, the engine evaluates the gate at each episode's deadline before force-closing. If the gate says HOLD, the deadline is atomically extended (snapped to the next bar boundary) up to `maxExtensions` times; if the gate says CLOSE, the episode force-closes with a gate-specific exit reason.
+
+**Default: `enabled: false`.** Live behavior is identical to the pre-gate baseline until an operator opts in via the profile editor.
+
+### Five-clause gate
+
+All clauses must pass to HOLD; any failure → CLOSE.
+
+| Clause | Default | Source |
+|---|---|---|
+| `priceAboveVwap` | `true` | last close > VWAP since entry |
+| `priceAboveEma20` | `true` | last close > 20-period EMA (≈100 min on 5-min bars) |
+| `noLowerLow` | `true` | min low since entry ≥ min low over prior 3 bars |
+| `healthyVolume` | `true` | mean volume since entry ≥ prior-volume baseline |
+| `profitThresholdBps` | `10` (0.10%) | (last close − entry fill) / entry fill above the threshold |
+
+### Exit reasons
+
+When the gate is enabled and decides CLOSE, the episode records one of:
+
+- `gate_failed_clauses` — at least one clause failed at the deadline
+- `gate_max_extensions` — gate has already extended the deadline `maxExtensions` times
+- `gate_data_unavailable` — bar fetch failed or entry leg missing
+
+When the gate is disabled (default), the exit reason is unchanged (`window_expired`).
+
+### Operator-visible signals
+
+- `[ObservationWindowSweep] Sweep complete { sweptCount, extendedCount, tradeIds, extendedTradeIds }` — heartbeat on every poll with non-zero activity
+- `extendedCount` in the sweep result tells operators how often the gate held
+- `TradeEpisode.continuationExtensionsUsed` and `TradeEpisode.lastGateEvaluationAt` are queryable per-episode
+
+### Idempotency
+
+Extensions are written via `TradeEpisode.updateMany` with `where: { observationDeadline: <original>, status: OPEN }`. Concurrent sweeps see `count: 0` and skip silently; the next poll re-derives from the new deadline.
+
+### Replay evaluator
+
+Before flipping `enabled: true` in production, run `evaluateGateReplay({ signals, barsBySymbol, config, windowBars, barIntervalMinutes })` from `lib/trading-engine/continuation-gate-replay.ts` over a historical dataset. The function returns:
+
+- `gateHeldFraction` — how often the gate held
+- `baselineOutcomeReturn` — avg return at the original deadline (no gate)
+- `gateOutcomeReturn` — avg return across held + closed outcomes under the gate
+- `improvement` — `gateOutcomeReturn − baselineOutcomeReturn` (positive = gate helps)
+
+If `improvement` is non-positive on the historical dataset, leave `enabled: false`. The replay is the only validated way to justify the flip.
+
 ## Fault drill checklist
 
 - [ ] Trigger test-fire alert and verify delivery.

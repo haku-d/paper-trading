@@ -10,6 +10,9 @@
 
 import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
 import { runObservationWindowSweep } from "@/lib/trading-engine/observation-window";
+import { resolveTradingProfileSnapshot, DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
+import { prisma } from "@/lib/db";
 import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
 
@@ -32,13 +35,38 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
   _interval = setInterval(async () => {
     _pollCount += 1;
     try {
-      await reconcileAutonomousPaperFills({ accountId });
-      await runObservationWindowSweep({ accountId });
-      await orderDispatcher.processPendingNewOrders({ accountId });
-      await fillEngine.processPendingOrders(accountId);
-      await fillEngine.expireDayOrders(accountId);
+      // Skip the heavy poll work when the XTSE session is closed (after hours,
+      // weekends, holidays). The heartbeat below still logs every ~60s so the
+      // monitor's liveness is observable even when no work is being done.
+      // Matches the pattern used by `equity-snapshotter.ts`.
+      const marketOpen = isXtseMarketOpen();
+      if (marketOpen) {
+        await reconcileAutonomousPaperFills({ accountId });
+        // Resolve the gate config defensively: if the lookup fails (no active
+        // profile, missing account, transient DB error), fall back to null so
+        // the sweep skips the gate rather than blocking the whole poll cycle.
+        let gateConfig: Awaited<ReturnType<typeof loadGateConfig>> = null;
+        try {
+          gateConfig = await loadGateConfig(accountId);
+        } catch (err) {
+          console.error("[OrderMonitor] Failed to load continuation-gate config:", err);
+        }
+        await runObservationWindowSweep({
+          accountId,
+          gateConfig,
+          windowBars: DEFAULT_TRADING_PROFILE.observation.windowBars,
+          barIntervalMinutes: DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
+        });
+        await orderDispatcher.processPendingNewOrders({ accountId });
+        await fillEngine.processPendingOrders(accountId);
+        await fillEngine.expireDayOrders(accountId);
+      }
       if (_pollCount % HEARTBEAT_EVERY_N_POLLS === 0) {
-        console.log("[OrderMonitor] Heartbeat", { pollCount: _pollCount, accountId: accountId ?? null });
+        console.log("[OrderMonitor] Heartbeat", {
+          pollCount: _pollCount,
+          accountId: accountId ?? null,
+          marketOpen,
+        });
       }
     } catch (err) {
       console.error("[OrderMonitor] Poll error:", err);
@@ -56,4 +84,29 @@ export function stopOrderMonitor(): void {
     _pollCount = 0;
     console.log("[OrderMonitor] Stopped");
   }
+}
+
+/**
+ * Resolve the active profile's continuation-gate config once per poll. Returns
+ * null when no active profile is found or the gate is disabled, in which case
+ * the sweep skips gate evaluation entirely (fail-closed default).
+ *
+ * The poll cycle is every 5 seconds, so a single `findFirst` per poll is
+ * acceptable overhead. Caching across polls would risk stale config after an
+ * operator flips `enabled` mid-session.
+ */
+async function loadGateConfig(accountId: string | undefined) {
+  if (!accountId) return null;
+  const account = await prisma.account.findUnique({
+    where: { id: accountId },
+    select: { userId: true },
+  });
+  if (!account) return null;
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: account.userId, accountId },
+    select: { activeVersion: { select: { config: true } } },
+  });
+  if (!profile?.activeVersion) return null;
+  const resolved = resolveTradingProfileSnapshot(profile.activeVersion.config);
+  return resolved.observation.continuationGate;
 }

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const isXtseMarketOpenMock = vi.hoisted(() => vi.fn(() => true));
+
 vi.mock("@/lib/trading/order-dispatcher", () => ({
   orderDispatcher: {
     processPendingNewOrders: vi.fn(),
@@ -18,7 +20,18 @@ vi.mock("@/lib/trading-engine/autonomous-fill-reconciler", () => ({
 }));
 
 vi.mock("@/lib/trading-engine/observation-window", () => ({
-  runObservationWindowSweep: vi.fn().mockResolvedValue({ sweptCount: 0, tradeIds: [] }),
+  runObservationWindowSweep: vi.fn().mockResolvedValue({ sweptCount: 0, extendedCount: 0, tradeIds: [], exitOrderIds: [] }),
+}));
+
+vi.mock("@/lib/trading-engine/xtse-calendar", () => ({
+  isXtseMarketOpen: isXtseMarketOpenMock,
+}));
+
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    account: { findUnique: vi.fn() },
+    tradingProfile: { findFirst: vi.fn() },
+  },
 }));
 
 import { orderDispatcher } from "@/lib/trading/order-dispatcher";
@@ -39,6 +52,10 @@ describe("order-monitor", () => {
   };
   const reconcileFillsMock = vi.mocked(reconcileAutonomousPaperFills);
   const observationWindowMock = vi.mocked(runObservationWindowSweep);
+
+  beforeEach(() => {
+    isXtseMarketOpenMock.mockReturnValue(true);
+  });
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -63,7 +80,7 @@ describe("order-monitor", () => {
       "[OrderMonitor] Starting — polling every 5 s",
     );
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: undefined });
-    expect(observationWindowMock).toHaveBeenCalledWith({ accountId: undefined });
+    expect(observationWindowMock).toHaveBeenCalledWith(expect.objectContaining({ accountId: undefined }));
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: undefined });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith(undefined);
@@ -75,7 +92,7 @@ describe("order-monitor", () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
-    expect(observationWindowMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
+    expect(observationWindowMock).toHaveBeenCalledWith(expect.objectContaining({ accountId: "acct-selected" }));
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith("acct-selected");
@@ -140,7 +157,40 @@ describe("order-monitor", () => {
 
     expect(logSpy).toHaveBeenCalledWith(
       "[OrderMonitor] Heartbeat",
-      expect.objectContaining({ pollCount: 12 }),
+      expect.objectContaining({ pollCount: 12, marketOpen: true }),
     );
+  });
+
+  it("skips poll work but still heartbeats when the XTSE market is closed", async () => {
+    isXtseMarketOpenMock.mockReturnValue(false);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    monitor.startOrderMonitor();
+    await vi.advanceTimersByTimeAsync(5_000 * 12);
+
+    expect(reconcileFillsMock).not.toHaveBeenCalled();
+    expect(observationWindowMock).not.toHaveBeenCalled();
+    expect(orderDispatcherMock.processPendingNewOrders).not.toHaveBeenCalled();
+    expect(fillEngineMock.processPendingOrders).not.toHaveBeenCalled();
+    expect(fillEngineMock.expireDayOrders).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith(
+      "[OrderMonitor] Heartbeat",
+      expect.objectContaining({ pollCount: 12, marketOpen: false }),
+    );
+  });
+
+  it("resumes poll work automatically once the market reopens", async () => {
+    isXtseMarketOpenMock.mockReturnValue(false);
+
+    monitor.startOrderMonitor();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(orderDispatcherMock.processPendingNewOrders).not.toHaveBeenCalled();
+
+    isXtseMarketOpenMock.mockReturnValue(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
+    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledTimes(1);
+    expect(fillEngineMock.expireDayOrders).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,7 +14,10 @@ describe("trading profile contract", () => {
     expect(profile.mandate.minAdv20Shares).toBe(300_000);
     expect(profile.scanners.momentum.minQuoteVolumeShares).toBe(300_000);
     expect(profile.quality.minScore).toBe(70);
-    expect(profile.observation).toEqual({ windowBars: 3, barIntervalMinutes: 5, maxWindowMinutes: 240 });
+    expect(profile.observation).toMatchObject({ windowBars: 3, barIntervalMinutes: 5, maxWindowMinutes: 240 });
+        expect(profile.observation.continuationGate.enabled).toBe(false);
+        expect(profile.observation.continuationGate.maxExtensions).toBe(1);
+        expect(profile.observation.continuationGate.clauses.profitThresholdBps).toBe(10);
     expect(profile.risk).toMatchObject({
       riskPerTradePct: 0.25,
       maxOpenRiskPct: 1,

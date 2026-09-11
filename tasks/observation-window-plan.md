@@ -147,6 +147,10 @@ Each row is computed by replaying the signal into a deterministic intraday bar s
 | Profile schema change breaks existing persisted profiles | Low | New field is optional in the Zod schema (or has a default), so existing rows validate unchanged. |
 | Backtester takes materially longer because of bar sweeps | Low | Pure function over a finite bar array; performance is acceptable for 1000 signals × 12 horizons. |
 
+## Continuation gate (slice c) — implementation status
+
+Implemented and shipped behind `profile.observation.continuationGate.enabled = false` (default). All five clauses (priceAboveVwap, priceAboveEma20, noLowerLow, healthyVolume, profitThresholdBps) are wired into `runObservationWindowSweep`; on HOLD the deadline is atomically extended (snapped to the next bar boundary) up to `maxExtensions` times. Replay evaluator lives in `lib/trading-engine/continuation-gate-replay.ts` and produces `gateHeldFraction`, `baselineOutcomeReturn`, `gateOutcomeReturn`, and `improvement` so the operator can defend flipping `enabled: true` with empirical evidence. Documentation: `apps/web/docs/runbooks/trading-engine-operations.md` § "Continuation gate".
+
 ## Open Questions
 
 - Should the `observationDeadline` be computed from `openedAt` (the first entry fill) or from the trigger bar time? **Current decision: `openedAt`**, since it is the actual fill time and matches what the live worker sees.

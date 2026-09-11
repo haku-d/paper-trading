@@ -1,17 +1,40 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 import { fillEngine } from "@/lib/trading/fill-engine";
+import { marketDataService } from "@/lib/market-data/market-data-service";
 import { exitTradeEpisode } from "./trade-lifecycle";
 import { releaseRiskReservation } from "./risk-reservations";
 import { journalOrderEvent } from "./journal";
+import {
+  evaluateContinuationGate,
+  type ContinuationGateConfig,
+  type GateBar,
+} from "./continuation-gate";
+import { nextBarBoundaryClose } from "./deferred-protective-stop-helpers";
 
 export interface ObservationWindowSweepInput {
   accountId?: string;
   now?: Date;
+  /**
+   * Continuation-gate config from the active trading profile, or null/undefined
+   * to skip the gate. When `null`, behavior matches the pre-gate baseline:
+   * every episode past its deadline is force-closed with exitReason
+   * "window_expired".
+   *
+   * The caller (order-monitor) is responsible for resolving the active
+   * profile's gate config once per poll cycle and passing it in. The sweep
+   * itself does not look up profiles.
+   */
+  gateConfig?: ContinuationGateConfig | null;
+  /** Window size in bars for the deadline extension (from the active profile). */
+  windowBars?: number;
+  /** Bar interval in minutes for the deadline extension (from the active profile). */
+  barIntervalMinutes?: number;
 }
 
 export interface ObservationWindowSweepResult {
   sweptCount: number;
+  extendedCount: number;
   tradeIds: string[];
   exitOrderIds: string[];
 }
@@ -20,6 +43,11 @@ export interface ObservationWindowSweepResult {
  * Force-close every open trade episode whose `observationDeadline` has passed.
  *
  * For each past-deadline episode:
+ *   0. (Optional) evaluate the continuation gate. If it returns HOLD, atomically
+ *      extend the deadline by another observation window (snapped to the next
+ *      bar boundary). If extension fails (optimistic-lock miss), skip silently.
+ *      If HOLD but maxExtensions reached, fall through to CLOSE with
+ *      exitReason = "gate_max_extensions".
  *   1. Read the current `Position.quantity` for the symbol/account.
  *   2. Place a market SELL order with `clientOrderId = window-expired-exit:{planId}`
  *      (stable, idempotent on re-run).
@@ -29,9 +57,17 @@ export interface ObservationWindowSweepResult {
  *      protective stop, and complete the plan.
  *   5. Release the consumed risk reservation.
  *
+ * Exit reasons:
+ *   - "window_expired"            — deadline passed, gate disabled or N/A
+ *   - "gate_failed_clauses"       — gate enabled, at least one clause failed
+ *   - "gate_max_extensions"       — gate enabled, deadline extended `maxExtensions` times already
+ *   - "gate_data_unavailable"     — gate enabled, bars missing at evaluation time
+ *
  * Idempotent: re-running the sweep is safe because (a) `Order.upsert` on
- * `clientOrderId` prevents duplicate orders, and (b) `exitTradeEpisode`
- * short-circuits when `status !== "OPEN"`.
+ * `clientOrderId` prevents duplicate orders, (b) `exitTradeEpisode`
+ * short-circuits when `status !== "OPEN"`, and (c) the optimistic-lock
+ * `where: { observationDeadline: original }` on the extension update
+ * guarantees only one sweep can extend a given deadline.
  *
  * Called from `startOrderMonitor()` on every poll.
  */
@@ -50,14 +86,48 @@ export async function runObservationWindowSweep(
       accountId: true,
       planId: true,
       symbol: true,
+      openedAt: true,
+      observationDeadline: true,
+      continuationExtensionsUsed: true,
+      lastGateEvaluationAt: true,
     },
   });
 
   const sweptTradeIds: string[] = [];
+  const extendedTradeIds: string[] = [];
   const exitOrderIds: string[] = [];
 
   for (const episode of episodes) {
     try {
+      // ── Step 0: continuation gate (if enabled) ────────────────────────
+      const gateDecision = await evaluateGateForEpisode(
+        episode,
+        input.gateConfig,
+        input.windowBars ?? 3,
+        input.barIntervalMinutes ?? 5,
+        now,
+      );
+      if (gateDecision.kind === "EXTEND") {
+        const extended = await extendEpisodeDeadline({
+          episodeId: episode.id,
+          fromDeadline: episode.observationDeadline!,
+          windowBars: gateDecision.windowBars,
+          barIntervalMinutes: gateDecision.barIntervalMinutes,
+          now,
+        });
+        if (extended) {
+          extendedTradeIds.push(episode.id);
+          continue; // skip exit path
+        }
+        // Extension lost the optimistic lock → another sweep already moved this episode.
+        // Skip silently; the next sweep will see the new deadline.
+        continue;
+      }
+
+      const exitReason = gateDecision.kind === "CLOSE"
+        ? gateDecision.exitReason
+        : "window_expired";
+
       const exitOrderId = await placeWindowExpiredExitOrder({
         accountId: episode.accountId,
         planId: episode.planId,
@@ -69,7 +139,7 @@ export async function runObservationWindowSweep(
 
       const closed = await exitTradeEpisode({
         tradeId: episode.id,
-        exitReason: "window_expired",
+        exitReason,
         now,
       });
       if (!closed.closed) continue;
@@ -92,7 +162,7 @@ export async function runObservationWindowSweep(
           sessionId: reservation.sessionId,
           riskAmount: reservation.riskAmount,
           cashAmount: reservation.cashAmount,
-          reason: "trade-window_expired",
+          reason: `trade-${exitReason}`,
           now,
         });
       }
@@ -105,16 +175,170 @@ export async function runObservationWindowSweep(
     }
   }
 
-  if (sweptTradeIds.length > 0) {
-    console.log("[ObservationWindowSweep] Force-closed trades past observation deadline", {
+  if (sweptTradeIds.length > 0 || extendedTradeIds.length > 0) {
+    console.log("[ObservationWindowSweep] Sweep complete", {
       sweptCount: sweptTradeIds.length,
+      extendedCount: extendedTradeIds.length,
       tradeIds: sweptTradeIds,
+      extendedTradeIds,
       exitOrderIds,
       now: now.toISOString(),
     });
   }
 
-  return { sweptCount: sweptTradeIds.length, tradeIds: sweptTradeIds, exitOrderIds };
+  return {
+    sweptCount: sweptTradeIds.length,
+    extendedCount: extendedTradeIds.length,
+    tradeIds: sweptTradeIds,
+    exitOrderIds,
+  };
+}
+
+/**
+ * Episode shape used by the gate evaluation. Mirrors the `select` in
+ * `runObservationWindowSweep`.
+ */
+interface EpisodeForGate {
+  id: string;
+  accountId: string;
+  planId: string;
+  symbol: string;
+  openedAt: Date | null;
+  observationDeadline: Date | null;
+  continuationExtensionsUsed: number;
+  lastGateEvaluationAt: Date | null;
+}
+
+type GateDecisionResult =
+  | { kind: "SKIP" } // gate disabled or inputs missing — fall through to standard exit
+  | { kind: "EXTEND"; windowBars: number; barIntervalMinutes: number }
+  | { kind: "CLOSE"; exitReason: "gate_failed_clauses" | "gate_max_extensions" | "gate_data_unavailable" };
+
+/**
+ * Evaluate the continuation gate for one episode. Returns SKIP if the gate is
+ * disabled, the caller didn't supply config, or required inputs are missing.
+ *
+ * On HOLD, returns EXTEND with the bar/window params so the caller can compute
+ * the next deadline.
+ *
+ * On any CLOSE outcome, returns CLOSE with a structured exit reason. The
+ * caller passes this through to `exitTradeEpisode` so journal and dashboard
+ * show the operator-visible reason.
+ *
+ * Never throws; bar-fetch failures become `gate_data_unavailable`.
+ */
+async function evaluateGateForEpisode(
+  episode: EpisodeForGate,
+  gateConfig: ContinuationGateConfig | null | undefined,
+  windowBars: number,
+  barIntervalMinutes: number,
+  now: Date,
+): Promise<GateDecisionResult> {
+  if (!gateConfig || !gateConfig.enabled) return { kind: "SKIP" };
+
+  // Fetch the entry fill price from the ENTRY order leg.
+  const entryLeg = await prisma.tradeOrderLeg.findFirst({
+    where: { tradeId: episode.id, role: "ENTRY" },
+    select: { order: { select: { filledAvgPrice: true, filledAt: true } } },
+  });
+  const entryFilledAt = entryLeg?.order?.filledAt ?? episode.openedAt;
+  const entryFillPrice = entryLeg?.order?.filledAvgPrice;
+  if (!entryFilledAt || !entryFillPrice) {
+    return { kind: "CLOSE", exitReason: "gate_data_unavailable" };
+  }
+
+  // Fetch bars. Use the bar interval that matches the profile.
+  let bars: GateBar[] = [];
+  try {
+    const result = await marketDataService.getBars(
+      episode.symbol,
+      `${barIntervalMinutes}m`,
+      "5d",
+    );
+    bars = result.bars.map((b) => ({
+      time: b.time,
+      open: b.open,
+      high: b.high,
+      low: b.low,
+      close: b.close,
+      volume: b.volume,
+    }));
+  } catch (error) {
+    console.error(
+      `[ObservationWindowSweep] Bar fetch failed for ${episode.symbol}:`,
+      error,
+    );
+    return { kind: "CLOSE", exitReason: "gate_data_unavailable" };
+  }
+
+  const decision = evaluateContinuationGate({
+    bars,
+    entryFilledAtMs: entryFilledAt.getTime(),
+    entryFillPrice: new Decimal(entryFillPrice),
+    nowMs: now.getTime(),
+    extensionsUsed: episode.continuationExtensionsUsed,
+    config: gateConfig,
+  });
+
+  if (decision.outcome === "HOLD") {
+    return { kind: "EXTEND", windowBars, barIntervalMinutes };
+  }
+
+  // decision.outcome === "CLOSE"; map the gate reason to the exit reason.
+  switch (decision.reason) {
+    case "gate_max_extensions":
+      return { kind: "CLOSE", exitReason: "gate_max_extensions" };
+    case "gate_data_unavailable":
+      return { kind: "CLOSE", exitReason: "gate_data_unavailable" };
+    case "gate_failed_clauses":
+    case "gate_disabled":
+    default:
+      return { kind: "CLOSE", exitReason: "gate_failed_clauses" };
+  }
+}
+
+/**
+ * Atomically extend the trade episode's observation deadline. Returns true
+ * if this sweep won the race; false if a concurrent sweep already moved the
+ * episode past this deadline (silent skip — the next sweep will pick it up).
+ *
+ * The new deadline is snapped to the next bar boundary so it stays aligned
+ * with the deferred-protective-stop anchor used elsewhere in the engine.
+ */
+async function extendEpisodeDeadline(input: {
+  episodeId: string;
+  fromDeadline: Date;
+  windowBars: number;
+  barIntervalMinutes: number;
+  now: Date;
+}): Promise<boolean> {
+  const newDeadline = new Date(
+    nextBarBoundaryClose(input.now, input.barIntervalMinutes).getTime()
+      + input.windowBars * input.barIntervalMinutes * 60_000,
+  );
+
+  const result = await prisma.tradeEpisode.updateMany({
+    where: {
+      id: input.episodeId,
+      status: "OPEN",
+      observationDeadline: input.fromDeadline,
+    },
+    data: {
+      observationDeadline: newDeadline,
+      continuationExtensionsUsed: { increment: 1 },
+      lastGateEvaluationAt: input.now,
+    },
+  });
+
+  if (result.count === 0) return false;
+
+  // Operator-visible signal: console log line emitted by the caller already
+  // includes the extended trade id. We deliberately do not journal this as
+  // an `ORDER_SUBMITTED` event because no order was created — the journal
+  // schema requires a real orderId. A future enhancement could add a
+  // `TRADE_EXTENDED` journal event type; for now, the structured console log
+  // is the audit trail.
+  return true;
 }
 
 interface PlaceWindowExpiredExitOrderInput {

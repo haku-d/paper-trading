@@ -4,10 +4,9 @@ import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import {
-  Activity,
-  Bot,
   CheckCircle2,
   CircleDollarSign,
+  ListChecks,
   Play,
   Power,
   ScanLine,
@@ -20,9 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { OrderBlotter } from "@/components/trading/OrderBlotter";
-import { PositionsTable } from "@/components/trading/PositionsTable";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 type WorkerStatus = {
@@ -51,6 +48,7 @@ type Portfolio = {
   dailyPnlPct: number;
   unrealizedPnl: number;
   cashBalance: number;
+  initialBalance: number;
 };
 
 type EngineEvent = {
@@ -71,12 +69,37 @@ type EngineEvent = {
   warnings: string[];
 };
 
-type OrdersResponse = { orders: Array<{ status: string }> };
 type ActivityResponse = {
   events: EngineEvent[];
 };
 
-const OPEN_ORDER_STATUSES = ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED", "PENDING_CANCEL", "PENDING_REPLACE"];
+type TodayTradeStatus = "OPEN" | "CLOSED" | "CANCELED" | "FAULTED";
+
+type TodayTrade = {
+  id: string;
+  symbol: string;
+  status: TodayTradeStatus;
+  openedAt: string | null;
+  closedAt: string | null;
+  entryPrice: string | null;
+  exitPrice: string | null;
+  qty: string | null;
+  realizedPnl: string | null;
+};
+
+type TodayTradesSummary = {
+  total: number;
+  holding: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  totalPnl: string;
+};
+
+type TodayTradesResponse = {
+  trades: TodayTrade[];
+  summary: TodayTradesSummary;
+};
 
 const SCAN_CYCLE_GAP_MS = 45_000;
 
@@ -123,6 +146,55 @@ function fmtTime(value: string): string {
 
 function formatScore(score: number | null): string {
   return score == null ? "Score unavailable" : `Score ${score}/100`;
+}
+
+function fmtPrice(value: string | null | undefined): string {
+  if (value == null) return "—";
+  const n = Number(value);
+  if (Number.isNaN(n)) return "—";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+function fmtPnl(value: string | null | undefined): string {
+  if (value == null) return "—";
+  const n = Number(value);
+  if (Number.isNaN(n)) return "—";
+  const formatted = n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+  return n > 0 ? `+${formatted}` : formatted;
+}
+
+function pnlClassName(value: string | null | undefined): string | undefined {
+  if (value == null) return undefined;
+  const n = Number(value);
+  if (Number.isNaN(n) || n === 0) return undefined;
+  return n > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400";
+}
+
+function fmtDateTime(value: string, timeZone?: string | null): string {
+  const date = new Date(value);
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    month: "short",
+    day: "numeric",
+  };
+  if (timeZone) options.timeZone = timeZone;
+  return date.toLocaleString("en-US", options);
+}
+
+function tradeStatusBadge(trade: TodayTrade) {
+  if (trade.status === "OPEN") {
+    return <Badge variant="secondary">Holding</Badge>;
+  }
+  if (trade.status === "CLOSED") {
+    if (trade.realizedPnl == null) return <Badge variant="outline">Closed</Badge>;
+    const pnl = Number(trade.realizedPnl);
+    if (!Number.isNaN(pnl) && pnl > 0) return <Badge variant="success">Win</Badge>;
+    return <Badge variant="destructive">Lose</Badge>;
+  }
+  if (trade.status === "CANCELED") return <Badge variant="outline">Canceled</Badge>;
+  return <Badge variant="destructive">Faulted</Badge>;
 }
 
 function MetricCard({ title, value, description, icon: Icon, valueClassName }: {
@@ -274,7 +346,10 @@ function ScannerDecisionDetail({ event }: { event: EngineEvent | null }) {
 export function TradePageClient() {
   const { data: workerData, isLoading: workerLoading, mutate: mutateWorker } = useSWR<{ worker: WorkerStatus }>("/api/v1/trade/worker", fetcher, { refreshInterval: 3000 });
   const { data: portfolioData, isLoading: portfolioLoading } = useSWR<{ portfolio: Portfolio }>("/api/v1/portfolio", fetcher, { refreshInterval: 5000 });
-  const { data: ordersData } = useSWR<OrdersResponse>("/api/v1/orders?limit=100", fetcher, { refreshInterval: 5000 });
+  const { data: todayTradesData, isLoading: todayTradesLoading } = useSWR<TodayTradesResponse>("/api/v1/engine/trades/today", fetcher, { refreshInterval: 5000 });
+  // Profile timezone drives the entry-time column so timestamps render in the
+  // operator's local zone. We refresh slowly because the value rarely changes.
+  const { data: profileData } = useSWR<{ user: { timezone: string | null } }>("/api/v1/auth/me", fetcher, { refreshInterval: 60_000 });
 
   const [updatingWorker, setUpdatingWorker] = React.useState<"start" | "stop" | null>(null);
   const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
@@ -284,12 +359,16 @@ export function TradePageClient() {
   const worker = workerData?.worker;
   const portfolio = portfolioData?.portfolio;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
-  const openOrders = ordersData?.orders.filter((order) => OPEN_ORDER_STATUSES.includes(order.status)).length ?? 0;
-  const filledOrders = ordersData?.orders.filter((order) => order.status === "FILLED").length ?? 0;
+  const userTimeZone = profileData?.user.timezone ?? null;
+  const todayTrades = todayTradesData?.trades ?? [];
+  const todaySummary = todayTradesData?.summary ?? { total: 0, holding: 0, wins: 0, losses: 0, winRate: 0, totalPnl: "0.0000" };
+  const todayPnl = Number(todaySummary.totalPnl);
+  const todayPnlBase = portfolio?.initialBalance ?? 0;
+  const todayPnlPct = todayPnlBase !== 0 ? (todayPnl / todayPnlBase) * 100 : 0;
   const totalDecisions = events.length;
   const passedDecisions = events.filter((event) => event.qualityPassed).length;
   const rejectedDecisions = events.length - passedDecisions;
-  const pnlUp = (portfolio?.dailyPnl ?? 0) >= 0;
+  const pnlUp = todayPnl >= 0;
   const workerAction = worker?.running ? "stop" : "start";
   const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start autonomous";
 
@@ -373,7 +452,7 @@ export function TradePageClient() {
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">Real-time operator console for worker status, scanner decisions, orders, positions, and account P&amp;L.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Real-time operator console for worker status, scanner decisions, today’s trades, and account P&amp;L.</p>
         </div>
         <Button
           variant={worker?.running ? "outline" : "default"}
@@ -387,12 +466,38 @@ export function TradePageClient() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {portfolioLoading ? <><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /></> : <>
-          <MetricCard title="Balance" value={fmtCurrency(portfolio?.equity)} description={`${fmtCurrency(portfolio?.cashBalance)} cash available`} icon={CircleDollarSign} />
-          <MetricCard title="Today's P&L" value={`${fmtCurrency(portfolio?.dailyPnl)} (${fmtPct(portfolio?.dailyPnlPct)})`} description={pnlUp ? "Account is up today" : "Account is down today"} icon={TrendingUp} valueClassName={pnlUp ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
-          <MetricCard title="Unrealized P&L" value={fmtCurrency(portfolio?.unrealizedPnl)} description={`${fmtCurrency(portfolio?.marketValue)} in open positions`} icon={Activity} valueClassName={(portfolio?.unrealizedPnl ?? 0) >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"} />
-          <MetricCard title="Orders" value={`${openOrders} open`} description={`${filledOrders} filled in latest 100 orders`} icon={Bot} />
-        </>}
+        {portfolioLoading || todayTradesLoading ? (
+          <><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /><MetricSkeleton /></>
+        ) : (
+          <>
+            <MetricCard
+              title="Balance"
+              value={fmtCurrency(portfolio?.equity)}
+              description={`${fmtCurrency(portfolio?.cashBalance)} cash available`}
+              icon={CircleDollarSign}
+            />
+            <MetricCard
+              title="Today's P&L"
+              value={`${fmtCurrency(todayPnl)} (${fmtPct(todayPnlPct)})`}
+              description={pnlUp ? "Realized gains exceed losses today" : "Realized losses exceed gains today"}
+              icon={TrendingUp}
+              valueClassName={pnlUp ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}
+            />
+            <MetricCard
+              title="Win Rate"
+              value={todaySummary.total > 0 ? `${todaySummary.winRate.toFixed(1)}%` : "—"}
+              description={`${todaySummary.wins} wins / ${todaySummary.losses} losses (closed today)`}
+              icon={TrendingUp}
+              valueClassName={todaySummary.winRate >= 50 ? "text-green-600 dark:text-green-400" : todaySummary.winRate > 0 ? "text-red-600 dark:text-red-400" : undefined}
+            />
+            <MetricCard
+              title="Total Trades"
+              value={String(todaySummary.total)}
+              description={`${todaySummary.holding} holding, ${todaySummary.wins + todaySummary.losses} closed today`}
+              icon={ListChecks}
+            />
+          </>
+        )}
       </div>
 
       <div className="grid gap-5 xl:grid-cols-12">
@@ -428,18 +533,66 @@ export function TradePageClient() {
         </div>
 
         <div className="space-y-5 xl:col-span-7">
-          <Tabs defaultValue="orders" className="w-full">
-            <TabsList>
-              <TabsTrigger value="orders">Orders</TabsTrigger>
-              <TabsTrigger value="positions">Positions</TabsTrigger>
-            </TabsList>
-            <TabsContent value="orders">
-              <Card><CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Recent orders</CardTitle><CardDescription>Updates automatically as the worker dispatches and fills orders.</CardDescription></CardHeader><CardContent><OrderBlotter /></CardContent></Card>
-            </TabsContent>
-            <TabsContent value="positions">
-              <Card><CardHeader className="pb-2"><CardTitle className="text-base font-semibold">Open positions</CardTitle><CardDescription>Current exposure and unrealized profit/loss.</CardDescription></CardHeader><CardContent><PositionsTable /></CardContent></Card>
-            </TabsContent>
-          </Tabs>
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <CardTitle className="text-base font-semibold">Today’s trades</CardTitle>
+                  <CardDescription>Episodes opened or closed since midnight, server time.</CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">{todaySummary.total} total</Badge>
+                  <Badge variant="outline">{todaySummary.holding} holding</Badge>
+                  <Badge variant="success">{todaySummary.wins} win</Badge>
+                  <Badge variant="destructive">{todaySummary.losses} lose</Badge>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {todayTradesLoading ? (
+                <div className="space-y-2">
+                  {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
+                </div>
+              ) : todayTrades.length === 0 ? (
+                <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center">
+                  <ListChecks className="size-6 text-muted-foreground" />
+                  <p className="mt-2 text-sm font-semibold">No trades yet today</p>
+                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+                    Once the autonomous engine opens or closes an episode, it will show up here with entry/exit prices and P/L.
+                  </p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Entry time</TableHead>
+                      <TableHead className="text-right">Entry price</TableHead>
+                      <TableHead className="text-right">Exit price</TableHead>
+                      <TableHead className="text-right">P/L</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {todayTrades.map((trade) => (
+                      <TableRow key={trade.id}>
+                        <TableCell className="font-mono font-semibold">{trade.symbol}</TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                          {trade.openedAt ? fmtDateTime(trade.openedAt, userTimeZone) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{fmtPrice(trade.entryPrice)}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums">{trade.status === "OPEN" ? "—" : fmtPrice(trade.exitPrice)}</TableCell>
+                        <TableCell className={cn("text-right text-xs tabular-nums font-semibold", pnlClassName(trade.realizedPnl))}>
+                          {fmtPnl(trade.realizedPnl)}
+                        </TableCell>
+                        <TableCell>{tradeStatusBadge(trade)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
 

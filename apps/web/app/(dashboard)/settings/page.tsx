@@ -1116,6 +1116,79 @@ function TradingProfileTab() {
             <ProfileNumberField id="profile-entry-end" label="Entry closes" value={draftProfile.session.entryEndMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryEndMinutes: value } }))} />
           </SettingsGroup>
 
+          <SettingsGroup title="Observation window" description="Maximum hold time before an open trade is force-closed. The continuation gate below is an opt-in overlay.">
+            <ProfileNumberField id="profile-window-bars" label="Window size" value={draftProfile.observation.windowBars} suffix="bars" helper="Bars after the entry bar close before the engine force-closes the position." min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, windowBars: value } }))} />
+            <ProfileNumberField id="profile-bar-interval" label="Bar interval" value={draftProfile.observation.barIntervalMinutes} suffix="minutes" min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, barIntervalMinutes: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Continuation gate" description="Opt-in overlay that extends the observation window when momentum is continuing. Default: off. Run the replay evaluator before flipping on.">
+            <div className="space-y-2 rounded-lg border bg-card p-3 sm:col-span-2 lg:col-span-3">
+              <div className="flex items-start gap-3">
+                <input
+                  id="profile-gate-enabled"
+                  type="checkbox"
+                  checked={draftProfile.observation.continuationGate.enabled}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, enabled: event.target.checked } } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="profile-gate-enabled" className="text-xs font-medium">Enable continuation gate</Label>
+                  <p className="text-xs text-muted-foreground">When off, the engine force-closes past-deadline trades immediately with exit reason "window_expired". See the runbook for the replay evaluator.</p>
+                </div>
+              </div>
+            </div>
+            <ProfileNumberField id="profile-gate-max-extensions" label="Max deadline extensions" value={draftProfile.observation.continuationGate.maxExtensions} suffix="extensions" helper="0 disables re-arming; 1 is the recommended cap." min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, maxExtensions: value } } }))} />
+            <ProfileNumberField id="profile-gate-ema-period" label="EMA period" value={draftProfile.observation.continuationGate.emaPeriod} suffix="bars" helper="Period for the priceAboveEma20 clause. 20 bars on 5-min bars ≈ 100 minutes of context." min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, emaPeriod: value } } }))} />
+            <ProfileNumberField id="profile-gate-prior-window" label="Prior window" value={draftProfile.observation.continuationGate.priorWindowBars} suffix="bars" helper="Lookback for the noLowerLow and healthyVolume clauses." min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, priorWindowBars: value } } }))} />
+            <ProfileNumberField id="profile-gate-profit-threshold" label="Profit threshold" value={draftProfile.observation.continuationGate.clauses.profitThresholdBps} suffix="bps" helper="Minimum gain above entry fill to justify holding. 10 bps ≈ 0.10%." min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, clauses: { ...profile.observation.continuationGate.clauses, profitThresholdBps: value } } } }))} />
+            <div className="space-y-2 rounded-lg border bg-card p-3 sm:col-span-2 lg:col-span-3">
+              <p className="text-xs font-medium text-muted-foreground">Required clauses (all five must pass to HOLD)</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={draftProfile.observation.continuationGate.clauses.priceAboveVwap}
+                    disabled={disabled}
+                    onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, clauses: { ...profile.observation.continuationGate.clauses, priceAboveVwap: event.target.checked } } } }))}
+                    className="mt-0.5 size-4 rounded border-input accent-primary"
+                  />
+                  <span><span className="font-medium">Above VWAP</span><br /><span className="text-muted-foreground">last close &gt; VWAP since entry</span></span>
+                </label>
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={draftProfile.observation.continuationGate.clauses.priceAboveEma20}
+                    disabled={disabled}
+                    onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, clauses: { ...profile.observation.continuationGate.clauses, priceAboveEma20: event.target.checked } } } }))}
+                    className="mt-0.5 size-4 rounded border-input accent-primary"
+                  />
+                  <span><span className="font-medium">Above EMA</span><br /><span className="text-muted-foreground">last close &gt; EMA(closes)</span></span>
+                </label>
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={draftProfile.observation.continuationGate.clauses.noLowerLow}
+                    disabled={disabled}
+                    onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, clauses: { ...profile.observation.continuationGate.clauses, noLowerLow: event.target.checked } } } }))}
+                    className="mt-0.5 size-4 rounded border-input accent-primary"
+                  />
+                  <span><span className="font-medium">No lower-low</span><br /><span className="text-muted-foreground">min low since entry ≥ prior reference</span></span>
+                </label>
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={draftProfile.observation.continuationGate.clauses.healthyVolume}
+                    disabled={disabled}
+                    onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, continuationGate: { ...profile.observation.continuationGate, clauses: { ...profile.observation.continuationGate.clauses, healthyVolume: event.target.checked } } } }))}
+                    className="mt-0.5 size-4 rounded border-input accent-primary"
+                  />
+                  <span><span className="font-medium">Healthy volume</span><br /><span className="text-muted-foreground">since-entry vol ≥ prior baseline</span></span>
+                </label>
+              </div>
+            </div>
+          </SettingsGroup>
+
           <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" disabled={disabled} onClick={handleSaveDraft}>
               <Save className="size-4" />

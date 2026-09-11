@@ -65,6 +65,19 @@ export const TradingProfileSnapshotSchema = z.object({
     windowBars: z.number().int().positive(),
     barIntervalMinutes: z.number().int().positive(),
     maxWindowMinutes: z.number().int().positive().optional(),
+    continuationGate: z.object({
+      enabled: z.boolean(),
+      maxExtensions: z.number().int().nonnegative(),
+      emaPeriod: z.number().int().positive(),
+      priorWindowBars: z.number().int().positive(),
+      clauses: z.object({
+        priceAboveVwap: z.boolean(),
+        priceAboveEma20: z.boolean(),
+        noLowerLow: z.boolean(),
+        healthyVolume: z.boolean(),
+        profitThresholdBps: z.number().nonnegative(),
+      }).strict(),
+    }).strict(),
   }),
   risk: z.object({
     riskPerTradePct: positiveNumber,
@@ -197,6 +210,19 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     windowBars: 3,
     barIntervalMinutes: 5,
     maxWindowMinutes: 240,
+    continuationGate: {
+      enabled: false,
+      maxExtensions: 1,
+      emaPeriod: 20,
+      priorWindowBars: 3,
+      clauses: {
+        priceAboveVwap: true,
+        priceAboveEma20: true,
+        noLowerLow: true,
+        healthyVolume: true,
+        profitThresholdBps: 10,
+      },
+    },
   },
   risk: {
     riskPerTradePct: 0.25,

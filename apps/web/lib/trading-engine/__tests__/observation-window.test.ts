@@ -3,6 +3,8 @@ import { Decimal } from "@prisma/client/runtime/library";
 
 const mocks = vi.hoisted(() => ({
   tradeEpisodeFindMany: vi.fn(),
+  tradeEpisodeUpdateMany: vi.fn(),
+  tradeOrderLegFindFirst: vi.fn(),
   positionFindUnique: vi.fn(),
   orderFindUnique: vi.fn(),
   orderUpsert: vi.fn(),
@@ -12,16 +14,22 @@ const mocks = vi.hoisted(() => ({
   releaseRiskReservation: vi.fn(),
   fillEngineProcessNewOrder: vi.fn(),
   journalOrderEvent: vi.fn(),
+  marketDataGetBars: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    tradeEpisode: { findMany: mocks.tradeEpisodeFindMany },
+    tradeEpisode: { findMany: mocks.tradeEpisodeFindMany, updateMany: mocks.tradeEpisodeUpdateMany },
+    tradeOrderLeg: { findFirst: mocks.tradeOrderLegFindFirst },
     position: { findUnique: mocks.positionFindUnique },
     order: { findUnique: mocks.orderFindUnique, upsert: mocks.orderUpsert },
     account: { findUnique: mocks.accountFindUnique },
     riskReservation: { findFirst: mocks.riskReservationFindFirst },
   },
+}));
+
+vi.mock("@/lib/market-data/market-data-service", () => ({
+  marketDataService: { getBars: mocks.marketDataGetBars },
 }));
 
 vi.mock("@/lib/trading/fill-engine", () => ({
@@ -71,7 +79,7 @@ describe("runObservationWindowSweep", () => {
   it("returns zero counts when no episodes are past their deadline", async () => {
     mocks.tradeEpisodeFindMany.mockResolvedValue([]);
     const result = await runObservationWindowSweep({ now });
-    expect(result).toEqual({ sweptCount: 0, tradeIds: [], exitOrderIds: [] });
+    expect(result).toEqual({ sweptCount: 0, extendedCount: 0, tradeIds: [], exitOrderIds: [] });
     expect(mocks.exitTradeEpisode).not.toHaveBeenCalled();
   });
 
@@ -91,6 +99,7 @@ describe("runObservationWindowSweep", () => {
 
     expect(result).toEqual({
       sweptCount: 1,
+      extendedCount: 0,
       tradeIds: ["trade-1"],
       exitOrderIds: ["exit-order-1"],
     });
@@ -161,6 +170,7 @@ describe("runObservationWindowSweep", () => {
 
     expect(result).toEqual({
       sweptCount: 1,
+      extendedCount: 0,
       tradeIds: ["trade-1"],
       exitOrderIds: [],
     });
@@ -200,5 +210,193 @@ describe("runObservationWindowSweep", () => {
 
     expect(result.sweptCount).toBe(1);
     expect(mocks.releaseRiskReservation).not.toHaveBeenCalled();
+  });
+});
+
+describe("runObservationWindowSweep with continuation gate enabled", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.tradeEpisodeFindMany.mockResolvedValue([]);
+    mocks.exitTradeEpisode.mockResolvedValue({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.releaseRiskReservation.mockResolvedValue(true);
+    mocks.fillEngineProcessNewOrder.mockResolvedValue(undefined);
+    mocks.orderFindUnique.mockResolvedValue(null);
+    mocks.orderUpsert.mockResolvedValue({ id: "exit-order-1" });
+    mocks.positionFindUnique.mockResolvedValue({ quantity: new Decimal("3"), reservedQty: new Decimal("0") });
+    mocks.accountFindUnique.mockResolvedValue({ userId: "user-1" });
+    mocks.journalOrderEvent.mockResolvedValue({ id: "journal-1" });
+    // Default: gate HOLD result — strong uptrend bars relative to the
+    // entry timestamp (2026-09-10T14:00:00.000Z = 1789048800 seconds).
+    mocks.marketDataGetBars.mockResolvedValue({
+      bars: [
+        { time: 1789048800, open: 10, high: 10.1, low: 9.95, close: 10.0, volume: 1000 },
+        { time: 1789049100, open: 10.1, high: 10.3, low: 10.05, close: 10.25, volume: 1500 },
+        { time: 1789049400, open: 10.25, high: 10.4, low: 10.2, close: 10.35, volume: 1500 },
+        { time: 1789049700, open: 10.35, high: 10.5, low: 10.3, close: 10.45, volume: 1500 },
+      ],
+    });
+    mocks.tradeOrderLegFindFirst.mockResolvedValue({
+      order: { filledAvgPrice: new Decimal("10.0"), filledAt: new Date("2026-09-10T14:00:00.000Z") },
+    });
+    mocks.tradeEpisodeUpdateMany.mockResolvedValue({ count: 1 });
+  });
+
+  const gateEnabledConfig = {
+    enabled: true,
+    maxExtensions: 1,
+    emaPeriod: 20,
+    priorWindowBars: 3,
+    clauses: {
+      priceAboveVwap: true,
+      priceAboveEma20: true,
+      noLowerLow: true,
+      healthyVolume: true,
+      profitThresholdBps: 10,
+    },
+  };
+
+  it("extends the deadline and skips the exit when gate returns HOLD", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([
+      openEpisode({ openedAt: new Date("2026-09-10T14:00:00.000Z") }),
+    ]);
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: gateEnabledConfig,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result).toEqual({
+      sweptCount: 0,
+      extendedCount: 1,
+      tradeIds: [],
+      exitOrderIds: [],
+    });
+    expect(mocks.tradeEpisodeUpdateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: "trade-1", status: "OPEN" }),
+      data: expect.objectContaining({
+        continuationExtensionsUsed: { increment: 1 },
+        lastGateEvaluationAt: now,
+      }),
+    }));
+    expect(mocks.exitTradeEpisode).not.toHaveBeenCalled();
+  });
+
+  it("force-closes with gate_failed_clauses when a clause fails", async () => {
+    // Declining bars → EMA / VWAP / volume / lower-low fail.
+    mocks.marketDataGetBars.mockResolvedValueOnce({
+      bars: [
+        { time: 1789048800, open: 10.0, high: 10.1, low: 9.95, close: 10.0, volume: 1000 },
+        { time: 1789049100, open: 10.0, high: 10.05, low: 9.5, close: 9.6, volume: 500 },
+        { time: 1789049400, open: 9.6, high: 9.65, low: 9.3, close: 9.4, volume: 400 },
+      ],
+    });
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.exitTradeEpisode.mockResolvedValueOnce({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.riskReservationFindFirst.mockResolvedValueOnce(null);
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: gateEnabledConfig,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith(expect.objectContaining({
+      tradeId: "trade-1",
+      exitReason: "gate_failed_clauses",
+    }));
+  });
+
+  it("force-closes with gate_max_extensions when the episode already used its extension budget", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([
+      openEpisode({ continuationExtensionsUsed: 1 }),
+    ]);
+    mocks.exitTradeEpisode.mockResolvedValueOnce({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.riskReservationFindFirst.mockResolvedValueOnce(null);
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: { ...gateEnabledConfig, maxExtensions: 1 },
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith(expect.objectContaining({
+      exitReason: "gate_max_extensions",
+    }));
+  });
+
+  it("force-closes with gate_data_unavailable when the bar fetch throws", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.marketDataGetBars.mockRejectedValueOnce(new Error("rate limited"));
+    mocks.exitTradeEpisode.mockResolvedValueOnce({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.riskReservationFindFirst.mockResolvedValueOnce(null);
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: gateEnabledConfig,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith(expect.objectContaining({
+      exitReason: "gate_data_unavailable",
+    }));
+  });
+
+  it("force-closes with gate_data_unavailable when the entry leg is missing", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.tradeOrderLegFindFirst.mockResolvedValueOnce(null);
+    mocks.exitTradeEpisode.mockResolvedValueOnce({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.riskReservationFindFirst.mockResolvedValueOnce(null);
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: gateEnabledConfig,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith(expect.objectContaining({
+      exitReason: "gate_data_unavailable",
+    }));
+  });
+
+  it("skips extension silently when the optimistic-lock update returns count=0", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.tradeEpisodeUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: gateEnabledConfig,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result).toEqual({
+      sweptCount: 0,
+      extendedCount: 0,
+      tradeIds: [],
+      exitOrderIds: [],
+    });
+    expect(mocks.exitTradeEpisode).not.toHaveBeenCalled();
+  });
+
+  it("does not evaluate the gate when gateConfig is null", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.exitTradeEpisode.mockResolvedValueOnce({ closed: true, canceledOrderIds: ["stop-1"] });
+    mocks.riskReservationFindFirst.mockResolvedValueOnce(null);
+
+    const result = await runObservationWindowSweep({
+      now,
+      gateConfig: null,
+      windowBars: 3,
+      barIntervalMinutes: 5,
+    });
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith(expect.objectContaining({
+      exitReason: "window_expired",
+    }));
+    expect(mocks.tradeOrderLegFindFirst).not.toHaveBeenCalled();
+    expect(mocks.marketDataGetBars).not.toHaveBeenCalled();
   });
 });

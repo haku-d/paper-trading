@@ -30,6 +30,8 @@ type TradeEpisodeRecord = {
   symbol: string;
   status: TradeEpisodeStatus;
   plannedRiskAmount: Decimal | null;
+  continuationExtensionsUsed: number;
+  lastGateEvaluationAt: Date | null;
   realizedPnl: Decimal;
   mae: Decimal | null;
   mfe: Decimal | null;
@@ -330,7 +332,16 @@ export async function applyOcoExitFill(input: {
 
 export async function exitTradeEpisode(input: {
   tradeId: string;
-  exitReason: "stop" | "target" | "time" | "emergency" | "reconciliation" | "window_expired";
+  exitReason:
+    | "stop"
+    | "target"
+    | "time"
+    | "emergency"
+    | "reconciliation"
+    | "window_expired"
+    | "gate_failed_clauses"
+    | "gate_max_extensions"
+    | "gate_data_unavailable";
   now?: Date;
 }): Promise<{ closed: boolean; canceledOrderIds: string[] }> {
   const now = input.now ?? new Date();

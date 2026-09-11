@@ -1211,6 +1211,8 @@ model TradeEpisode {
   mfe              Decimal?           @db.Decimal(18, 4)
   openedAt         DateTime?
   observationDeadline DateTime?
+  continuationExtensionsUsed Int        @default(0)
+  lastGateEvaluationAt       DateTime?
   closedAt         DateTime?
   exitReason       String?
   createdAt        DateTime           @default(now())
@@ -1225,6 +1227,7 @@ model TradeEpisode {
   @@index([accountId, status, createdAt])
   @@index([accountId, status, observationDeadline])
   @@index([symbol, status])
+  @@index([accountId, status, lastGateEvaluationAt])
   @@map("trade_episodes")
 }
 
