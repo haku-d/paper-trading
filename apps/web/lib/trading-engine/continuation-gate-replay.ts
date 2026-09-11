@@ -28,10 +28,22 @@ import {
   type ContinuationGateConfig,
   type GateBar,
 } from "./continuation-gate";
-import { nextBarBoundaryClose } from "./deferred-protective-stop-helpers";
 
 // Re-export GateBar so callers can build fixtures without a second import.
 export type { GateBar };
+
+/**
+ * Round a fill timestamp up to the close of the bar it falls in.
+ * Bar boundaries are aligned to multiples of `barIntervalMinutes` from the
+ * Unix epoch. A non-positive interval returns the fill timestamp unchanged
+ * so callers don't silently produce an infinite loop.
+ */
+function nextBarBoundaryClose(fillTime: Date, barIntervalMinutes: number): Date {
+  if (barIntervalMinutes <= 0) return fillTime;
+  const intervalMs = barIntervalMinutes * 60_000;
+  const bucketStart = Math.floor(fillTime.getTime() / intervalMs) * intervalMs;
+  return new Date(bucketStart + intervalMs);
+}
 
 export interface GateReplaySignal {
   signalId: string;

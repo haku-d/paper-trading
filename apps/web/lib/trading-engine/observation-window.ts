@@ -10,7 +10,19 @@ import {
   type ContinuationGateConfig,
   type GateBar,
 } from "./continuation-gate";
-import { nextBarBoundaryClose } from "./deferred-protective-stop-helpers";
+
+/**
+ * Round a timestamp up to the close of the bar it falls in.
+ * Bar boundaries are aligned to multiples of `barIntervalMinutes` from the
+ * Unix epoch. A non-positive interval returns the timestamp unchanged so
+ * callers don't silently produce an infinite loop.
+ */
+function nextBarBoundaryClose(fillTime: Date, barIntervalMinutes: number): Date {
+  if (barIntervalMinutes <= 0) return fillTime;
+  const intervalMs = barIntervalMinutes * 60_000;
+  const bucketStart = Math.floor(fillTime.getTime() / intervalMs) * intervalMs;
+  return new Date(bucketStart + intervalMs);
+}
 
 export interface ObservationWindowSweepInput {
   accountId?: string;
