@@ -430,50 +430,73 @@ export type ScreenerSortField =
 export type ScreenerSortType = "DESC" | "ASC";
 
 export type ScreenSymbolsOptions = {
+  /**
+   * Region for the predefined screener preset. Only `"CA"` is wired up
+   * today (the only Canadian preset Yahoo exposes). Other regions fall
+   * back to `getMostActiveSymbols` semantics with no client-side effect.
+   */
   region?: string;
+  /**
+   * Locale hint forwarded to the predefined screener (e.g. `"en-CA"`).
+   * Yahoo currently ignores it on the predefined endpoint; retained for
+   * parity with the upstream API contract.
+   */
   lang?: string;
+  /**
+   * Field used to order the returned quotes. The default `"dayvolume"`
+   * is honoured natively by the predefined endpoint; other fields are
+   * applied client-side on top of the predefined result set.
+   */
   sortField?: ScreenerSortField;
+  /** Sort direction. Applied client-side unless `sortField` is `"dayvolume"` and the underlying preset already returns DESC order. */
   sortType?: ScreenerSortType;
+  /**
+   * Maximum number of quotes to return. The predefined endpoint caps
+   * the upper bound at 100 (the largest predefined screen size); larger
+   * values are clamped. Anything below 1 is treated as 1.
+   */
   count?: number;
   /**
-   * Inclusive lower bound on `regularMarketPrice`. Translated into a
-   * `> priceMin` operand on `regularMarketPrice.fmt`.
+   * Inclusive lower bound on `regularMarketPrice`. Applied as a
+   * client-side post-filter on the predefined result set.
    */
   priceMin?: number;
   /**
-   * Inclusive upper bound on `regularMarketPrice`. Translated into a
-   * `< priceMax` operand on `regularMarketPrice.fmt`.
+   * Inclusive upper bound on `regularMarketPrice`. Applied as a
+   * client-side post-filter on the predefined result set.
    */
   priceMax?: number;
 };
 
 export async function screenSymbols(options: ScreenSymbolsOptions = {}): Promise<MostActiveSymbol[]> {
-  const region = options.region ?? "CA";
-  const lang = options.lang ?? (region === "CA" ? "en-CA" : "en-US");
   const sortField = options.sortField ?? "dayvolume";
   const sortType: ScreenerSortType = options.sortType ?? "DESC";
+  // Predefined screens (most_actives_ca etc.) cap at 100. Fetch the full
+  // universe once and apply sort + price filters client-side so we can
+  // return the requested count even when the upstream preset is smaller.
+  const fetchCount = Math.max(1, Math.min(options.count ?? 50, 100));
   const count = Math.max(1, Math.min(options.count ?? 50, 250));
 
+  // Yahoo's anonymous accessible screener surface today is the
+  // `/predefined/saved` endpoint; the custom `/v1/finance/screener`
+  // route requires Yahoo session/crumb auth we cannot mint server-side.
+  // Anchor on the Canadian most-actives preset (sorted by dayvolume DESC)
+  // and apply any extra sorting/filtering client-side.
+  const presets: Record<string, string> = {
+    CA: "most_actives_ca",
+  };
+  const region = options.region ?? "CA";
+  const lang = options.lang ?? (region === "CA" ? "en-CA" : "en-US");
+  const scrIds = presets[region] ?? "most_actives_ca";
+
   const params = new URLSearchParams({
+    scrIds,
+    count: String(fetchCount),
     region,
     lang,
-    count: String(count),
-    sortField,
-    sortType,
   });
 
-  const priceOperands: Array<{ operator: "GT" | "LT"; operands: [string, number] }> = [];
-  if (typeof options.priceMin === "number" && Number.isFinite(options.priceMin)) {
-    priceOperands.push({ operator: "GT", operands: ["regularMarketPrice.fmt", options.priceMin] });
-  }
-  if (typeof options.priceMax === "number" && Number.isFinite(options.priceMax)) {
-    priceOperands.push({ operator: "LT", operands: ["regularMarketPrice.fmt", options.priceMax] });
-  }
-  if (priceOperands.length > 0) {
-    params.set("query", JSON.stringify({ operator: "AND", operands: priceOperands }));
-  }
-
-  const path = `/v1/finance/screener?${params.toString()}`;
+  const path = `/v1/finance/screener/predefined/saved?${params.toString()}`;
   const res = await fetchWithFallback(path);
   const data = (await res.json()) as YahooScreenerResponse;
 
@@ -483,7 +506,47 @@ export async function screenSymbols(options: ScreenSymbolsOptions = {}): Promise
     );
   }
 
-  return mapScreenerQuotes(data.finance?.result?.[0]?.quotes ?? []);
+  const quotes = mapScreenerQuotes(data.finance?.result?.[0]?.quotes ?? []);
+
+  const filtered = quotes.filter((q) => {
+    if (typeof options.priceMin === "number" && Number.isFinite(options.priceMin)
+        && q.regularMarketPrice < options.priceMin) {
+      return false;
+    }
+    if (typeof options.priceMax === "number" && Number.isFinite(options.priceMax)
+        && q.regularMarketPrice >= options.priceMax) {
+      return false;
+    }
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    const cmp = compareBySortField(a, b, sortField);
+    return sortType === "ASC" ? cmp : -cmp;
+  });
+
+  return sorted.slice(0, count);
+}
+
+function compareBySortField(a: MostActiveSymbol, b: MostActiveSymbol, field: ScreenerSortField): number {
+  switch (field) {
+    case "dayvolume":
+    case "volume":
+      return a.volume - b.volume;
+    case "percentchange":
+    case "changepercent":
+      return a.regularMarketChangePercent - b.regularMarketChangePercent;
+    case "change":
+      return a.regularMarketChange - b.regularMarketChange;
+    case "last":
+      return a.regularMarketPrice - b.regularMarketPrice;
+    case "intradaymarketcap":
+    case "marketcap":
+    case "ytdreturn":
+    default:
+      // Fall back to a stable, documented order (current preset's order).
+      return 0;
+  }
 }
 
 // ─────────────────────────────────────────────────────

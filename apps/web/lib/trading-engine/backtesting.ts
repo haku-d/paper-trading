@@ -26,11 +26,22 @@ export const BacktestFillModelSchema = z.object({
   minimumCommission: nonNegativeDecimalString.default("1.00"),
 }).strict();
 
+/**
+ * Benchmark return computation for a backtest.
+ * - `NONE` → always reports `0.0000` (back-compat default).
+ * - `EQUAL_WEIGHT_UNIVERSE` → average per-symbol return from first to last bar
+ *   in `barsBySymbol`, equally weighted across symbols. Skips symbols with
+ *   fewer than two bars or a zero/negative starting price.
+ */
+export const BenchmarkModeSchema = z.enum(["NONE", "EQUAL_WEIGHT_UNIVERSE"]);
+export type BenchmarkMode = z.infer<typeof BenchmarkModeSchema>;
+
 export const ReplayDatasetConfigSchema = z.object({
   datasetVersion: z.string().min(1),
   engineVersion: z.string().min(1),
   randomSeed: z.string().min(1),
   fillModel: BacktestFillModelSchema.default({}),
+  benchmark: BenchmarkModeSchema.default("NONE"),
 }).strict();
 
 export const ReplaySignalSchema = z.object({
@@ -245,7 +256,49 @@ export function replaySignal(signal: ReplaySignal, profile: ReplayBacktestInput[
   };
 }
 
-export function calculateBacktestMetrics(trades: BacktestTradeResult[]): BacktestMetrics {
+/**
+ * Compute the benchmark return for the run window.
+ *
+ * Returns a 4dp decimal string representing the equal-weight average of
+ * `(lastClose - firstClose) / firstClose` across all symbols with at least
+ * two bars and a positive starting close. Returns `"0.0000"` when:
+ * - `mode === "NONE"`,
+ * - `barsBySymbol` is empty/undefined,
+ * - no symbol contributes a valid return.
+ *
+ * Time ordering within each symbol is the caller's responsibility — callers
+ * must hand over bars already sorted ascending by `time`.
+ */
+export function calculateBenchmarkReturnPct(
+  barsBySymbol: ReplayBacktestInput["barsBySymbol"],
+  mode: BenchmarkMode,
+): string {
+  if (mode === "NONE" || !barsBySymbol) return "0.0000";
+
+  const symbols = Object.keys(barsBySymbol);
+  if (symbols.length === 0) return "0.0000";
+
+  let sumReturn = new Decimal(0);
+  let contributors = 0;
+
+  for (const symbol of symbols) {
+    const bars = barsBySymbol[symbol];
+    if (!bars || bars.length < 2) continue;
+    const firstClose = new Decimal(bars[0].close);
+    if (firstClose.lte(0)) continue;
+    const lastClose = new Decimal(bars[bars.length - 1].close);
+    sumReturn = sumReturn.plus(lastClose.sub(firstClose).div(firstClose).mul(100));
+    contributors += 1;
+  }
+
+  if (contributors === 0) return "0.0000";
+  return sumReturn.div(contributors).toDecimalPlaces(4).toFixed(4);
+}
+
+export function calculateBacktestMetrics(
+  trades: BacktestTradeResult[],
+  options?: { barsBySymbol?: ReplayBacktestInput["barsBySymbol"]; benchmark?: BenchmarkMode },
+): BacktestMetrics {
   const completed = trades.filter((trade) => trade.status === "COMPLETED");
   const rejectedSignals = trades.length - completed.length;
   let totalPnl = new Decimal(0);
@@ -288,7 +341,7 @@ export function calculateBacktestMetrics(trades: BacktestTradeResult[]): Backtes
     totalPnl: money(totalPnl),
     maxDrawdown: money(maxDrawdown),
     exposureSeconds,
-    benchmarkReturnPct: "0.0000",
+    benchmarkReturnPct: calculateBenchmarkReturnPct(options?.barsBySymbol, options?.benchmark ?? "NONE"),
   };
 }
 
@@ -316,7 +369,10 @@ export function runReplayBacktest(input: ReplayBacktestInput | unknown): ReplayB
     engineVersion: parsed.config.engineVersion,
     randomSeed: parsed.config.randomSeed,
     trades,
-    metrics: calculateBacktestMetrics(trades),
+    metrics: calculateBacktestMetrics(trades, {
+      barsBySymbol: parsed.barsBySymbol,
+      benchmark: parsed.config.benchmark,
+    }),
     forwardPerformance: ForwardPerformanceTableSchema.parse(forwardPerformance),
   };
 }

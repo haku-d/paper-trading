@@ -13,6 +13,7 @@ vi.mock("@/lib/db", () => ({
 import { prisma } from "@/lib/db";
 import {
   calculateBacktestMetrics,
+  calculateBenchmarkReturnPct,
   persistBacktestRun,
   replaySignal,
   runReplayBacktest,
@@ -217,6 +218,81 @@ describe("replay backtesting", () => {
       exposureSeconds: 180,
       benchmarkReturnPct: "0.0000",
     });
+  });
+
+  it("computes equal-weight benchmark return across the run window", () => {
+    const barsBySymbol = {
+      // +10% over the window
+      "A.TO": [
+        { time: 1, open: 100, high: 100, low: 100, close: 100, volume: 1000 },
+        { time: 2, open: 110, high: 110, low: 110, close: 110, volume: 1000 },
+      ],
+      // -5% over the window
+      "B.TO": [
+        { time: 1, open: 200, high: 200, low: 200, close: 200, volume: 1000 },
+        { time: 2, open: 190, high: 190, low: 190, close: 190, volume: 1000 },
+      ],
+      // ignored: only one bar
+      "C.TO": [{ time: 1, open: 50, high: 50, low: 50, close: 50, volume: 1000 }],
+      // ignored: starting close is zero
+      "D.TO": [
+        { time: 1, open: 0, high: 0, low: 0, close: 0, volume: 1000 },
+        { time: 2, open: 1, high: 1, low: 1, close: 1, volume: 1000 },
+      ],
+    };
+
+    expect(calculateBenchmarkReturnPct(barsBySymbol, "EQUAL_WEIGHT_UNIVERSE")).toBe("2.5000");
+  });
+
+  it("returns 0.0000 when benchmark mode is NONE or no bars contribute", () => {
+    expect(calculateBenchmarkReturnPct(undefined, "EQUAL_WEIGHT_UNIVERSE")).toBe("0.0000");
+    expect(calculateBenchmarkReturnPct({}, "EQUAL_WEIGHT_UNIVERSE")).toBe("0.0000");
+    expect(calculateBenchmarkReturnPct({ "X.TO": [] }, "EQUAL_WEIGHT_UNIVERSE")).toBe("0.0000");
+    expect(
+      calculateBenchmarkReturnPct({
+        "X.TO": [{ time: 1, open: 0, high: 0, low: 0, close: 0, volume: 0 }],
+      }, "EQUAL_WEIGHT_UNIVERSE"),
+    ).toBe("0.0000");
+    expect(
+      calculateBenchmarkReturnPct(
+        {
+          "A.TO": [
+            { time: 1, open: 100, high: 100, low: 100, close: 100, volume: 1000 },
+            { time: 2, open: 110, high: 110, low: 110, close: 110, volume: 1000 },
+          ],
+        },
+        "NONE",
+      ),
+    ).toBe("0.0000");
+  });
+
+  it("threads benchmark mode through runReplayBacktest metrics", () => {
+    const barsBySymbol = {
+      "SHOP.TO": [
+        { time: 1, open: 12.5, high: 12.6, low: 12.4, close: 12.5, volume: 1000 },
+        { time: 2, open: 12.7, high: 12.8, low: 12.6, close: 12.75, volume: 1000 },
+      ],
+    };
+
+    const result = runReplayBacktest(
+      backtestInput({
+        config: {
+          datasetVersion: "dataset-v1",
+          engineVersion: "engine-v1",
+          randomSeed: "seed-1",
+          fillModel: backtestInput().config.fillModel,
+          benchmark: "EQUAL_WEIGHT_UNIVERSE",
+        },
+        barsBySymbol,
+      }),
+    );
+
+    // (12.75 - 12.5) / 12.5 * 100 = 2.0000
+    expect(result.metrics.benchmarkReturnPct).toBe("2.0000");
+
+    // Default (NONE) keeps the historical contract.
+    const noBenchmark = runReplayBacktest(backtestInput({ barsBySymbol }));
+    expect(noBenchmark.metrics.benchmarkReturnPct).toBe("0.0000");
   });
 
   it("creates anchored walk-forward train/test windows", () => {

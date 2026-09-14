@@ -119,47 +119,59 @@ describe("yahoo-finance", () => {
   });
 
   describe("screenSymbols", () => {
-    it("calls the custom screener with region/lang/sort/count defaults", async () => {
+    function predefinedQuote(symbol: string, price: number, volume: number, changePercent: number) {
+      return {
+        symbol,
+        shortName: symbol,
+        exchange: "TOR",
+        quoteType: "EQUITY",
+        regularMarketVolume: { raw: volume },
+        regularMarketPrice: { raw: price },
+        regularMarketChange: { raw: 0 },
+        regularMarketChangePercent: { raw: changePercent },
+        averageDailyVolume3Month: { raw: volume },
+        currency: "CAD",
+      };
+    }
+
+    it("calls the predefined screener with the Canadian most-actives preset and CA defaults", async () => {
       fetchMock.mockResolvedValueOnce(
         jsonResponse({
-          finance: {
-            result: [{ quotes: [] }],
-            error: null,
-          },
+          finance: { result: [{ quotes: [] }], error: null },
         }),
       );
 
       await expect(screenSymbols()).resolves.toEqual([]);
 
       const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-      expect(requestUrl.pathname).toBe("/v1/finance/screener");
+      expect(requestUrl.pathname).toBe("/v1/finance/screener/predefined/saved");
+      expect(requestUrl.searchParams.get("scrIds")).toBe("most_actives_ca");
       expect(requestUrl.searchParams.get("region")).toBe("CA");
       expect(requestUrl.searchParams.get("lang")).toBe("en-CA");
-      expect(requestUrl.searchParams.get("sortField")).toBe("dayvolume");
-      expect(requestUrl.searchParams.get("sortType")).toBe("DESC");
       expect(requestUrl.searchParams.get("count")).toBe("50");
-      expect(requestUrl.searchParams.has("query")).toBe(false);
     });
 
-    it("includes GT/LT operands in the query payload when priceMin and priceMax are provided", async () => {
+    it("clamps the predefined fetch count at 100 even when a larger count is requested", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ finance: { result: [{ quotes: [] }], error: null } }),
+      );
+
+      await screenSymbols({ count: 10_000 });
+
+      const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
+      expect(requestUrl.searchParams.get("count")).toBe("100");
+    });
+
+    it("applies priceMin and priceMax as a client-side filter", async () => {
       fetchMock.mockResolvedValueOnce(
         jsonResponse({
           finance: {
             result: [
               {
                 quotes: [
-                  {
-                    symbol: "CNQ.TO",
-                    shortName: "Canadian Natural",
-                    exchange: "TOR",
-                    quoteType: "EQUITY",
-                    regularMarketVolume: { raw: 4_000_000 },
-                    regularMarketPrice: { raw: 18.5 },
-                    regularMarketChange: { raw: 0.5 },
-                    regularMarketChangePercent: { raw: 2.78 },
-                    averageDailyVolume3Month: { raw: 3_000_000 },
-                    currency: "CAD",
-                  },
+                  predefinedQuote("CHEAP.TO", 4, 1_000_000, 0),
+                  predefinedQuote("INBAND.TO", 18.5, 4_000_000, 2.78),
+                  predefinedQuote("EXPENSIVE.TO", 80, 3_000_000, 1.5),
                 ],
               },
             ],
@@ -169,58 +181,80 @@ describe("yahoo-finance", () => {
       );
 
       await expect(
-        screenSymbols({ priceMin: 5, priceMax: 25, sortField: "dayvolume" }),
-      ).resolves.toEqual([
-        {
-          symbol: "CNQ.TO",
-          shortName: "Canadian Natural",
-          exchange: "TOR",
-          quoteType: "EQUITY",
-          volume: 4_000_000,
-          regularMarketPrice: 18.5,
-          regularMarketChange: 0.5,
-          regularMarketChangePercent: 2.78,
-          averageDailyVolume3Month: 3_000_000,
-          currency: "CAD",
-        },
-      ]);
-
-      const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-      const query = requestUrl.searchParams.get("query");
-      expect(query).not.toBeNull();
-      const parsed = JSON.parse(query as string);
-      expect(parsed).toEqual({
-        operator: "AND",
-        operands: [
-          { operator: "GT", operands: ["regularMarketPrice.fmt", 5] },
-          { operator: "LT", operands: ["regularMarketPrice.fmt", 25] },
-        ],
-      });
-    });
-
-    it("includes only a GT operand when only priceMin is provided", async () => {
-      fetchMock.mockResolvedValueOnce(
-        jsonResponse({ finance: { result: [{ quotes: [] }], error: null } }),
-      );
-
-      await screenSymbols({ priceMin: 10 });
-
-      const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-      const parsed = JSON.parse(requestUrl.searchParams.get("query") as string);
-      expect(parsed.operands).toEqual([
-        { operator: "GT", operands: ["regularMarketPrice.fmt", 10] },
+        screenSymbols({ priceMin: 5, priceMax: 25 }),
+      ).resolves.toMatchObject([
+        { symbol: "INBAND.TO", regularMarketPrice: 18.5 },
       ]);
     });
 
-    it("caps the count between 1 and 250", async () => {
+    it("applies priceMin alone as a client-side filter", async () => {
       fetchMock.mockResolvedValueOnce(
-        jsonResponse({ finance: { result: [{ quotes: [] }], error: null } }),
+        jsonResponse({
+          finance: {
+            result: [
+              {
+                quotes: [
+                  predefinedQuote("LOW.TO", 4, 1_000_000, 0),
+                  predefinedQuote("HIGH.TO", 80, 3_000_000, 1.5),
+                ],
+              },
+            ],
+            error: null,
+          },
+        }),
       );
 
-      await screenSymbols({ count: 10_000 });
+      await expect(screenSymbols({ priceMin: 50 })).resolves.toMatchObject([
+        { symbol: "HIGH.TO" },
+      ]);
+    });
 
-      const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-      expect(requestUrl.searchParams.get("count")).toBe("250");
+    it("sorts the result client-side by sortField=percentchange in ascending order", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          finance: {
+            result: [
+              {
+                quotes: [
+                  predefinedQuote("B.TO", 18.5, 4_000_000, 2.78),
+                  predefinedQuote("A.TO", 18.5, 1_000_000, -1.5),
+                  predefinedQuote("C.TO", 18.5, 2_000_000, 5.0),
+                ],
+              },
+            ],
+            error: null,
+          },
+        }),
+      );
+
+      await expect(
+        screenSymbols({ sortField: "percentchange", sortType: "ASC", count: 10 }),
+      ).resolves.toMatchObject([
+        { symbol: "A.TO" },
+        { symbol: "B.TO" },
+        { symbol: "C.TO" },
+      ]);
+    });
+
+    it("trims the result to the requested count", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({
+          finance: {
+            result: [
+              {
+                quotes: [
+                  predefinedQuote("A.TO", 18.5, 1_000_000, 0),
+                  predefinedQuote("B.TO", 18.5, 2_000_000, 0),
+                  predefinedQuote("C.TO", 18.5, 3_000_000, 0),
+                ],
+              },
+            ],
+            error: null,
+          },
+        }),
+      );
+
+      await expect(screenSymbols({ count: 2 })).resolves.toHaveLength(2);
     });
 
     it("throws when the screener reports an error", async () => {
@@ -228,35 +262,34 @@ describe("yahoo-finance", () => {
         jsonResponse({
           finance: {
             result: [],
-            error: { code: "invalid", description: "bad query" },
+            error: { code: "invalid", description: "bad preset" },
           },
         }),
       );
 
       await expect(screenSymbols({ priceMin: 1 })).rejects.toThrow(
-        /Yahoo Finance screener error: bad query/,
+        /Yahoo Finance screener error: bad preset/,
       );
     });
 
-    it("honors a custom sortBy/sortType/region/lang", async () => {
-      fetchMock.mockResolvedValueOnce(
-        jsonResponse({ finance: { result: [{ quotes: [] }], error: null } }),
-      );
+    it("falls back to the secondary host when the primary returns a non-OK status", async () => {
+      fetchMock
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ finance: { result: null, error: { code: "server", description: "boom" } } }),
+            { status: 500, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({ finance: { result: [{ quotes: [] }], error: null } }),
+        );
 
-      await screenSymbols({
-        region: "US",
-        lang: "en-US",
-        sortField: "percentchange",
-        sortType: "ASC",
-        count: 10,
-      });
+      await expect(screenSymbols()).resolves.toEqual([]);
 
-      const requestUrl = new URL(fetchMock.mock.calls[0][0] as string);
-      expect(requestUrl.searchParams.get("region")).toBe("US");
-      expect(requestUrl.searchParams.get("lang")).toBe("en-US");
-      expect(requestUrl.searchParams.get("sortField")).toBe("percentchange");
-      expect(requestUrl.searchParams.get("sortType")).toBe("ASC");
-      expect(requestUrl.searchParams.get("count")).toBe("10");
+      const [primaryUrl] = fetchMock.mock.calls[0] as [string];
+      const [fallbackUrl] = fetchMock.mock.calls[1] as [string];
+      expect(primaryUrl.startsWith("https://query1.finance.yahoo.com/")).toBe(true);
+      expect(fallbackUrl.startsWith("https://query2.finance.yahoo.com/")).toBe(true);
     });
   });
 });
