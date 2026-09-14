@@ -188,6 +188,12 @@ function makeQuote(symbol: string, price: number) {
 /**
  * Builds a transaction mock that mirrors the real prisma tx object,
  * and configures prisma.$transaction to run the callback synchronously.
+ *
+ * The cash update is now performed via raw SQL (`tx.$executeRaw`) for atomic
+ * safety. To make `account.findUniqueOrThrow` reflect the post-update
+ * balance, callers can use `mockResolvedValueOnce` on `findUniqueOrThrow`
+ * to seed explicit balances. Tests that do not care about the precise
+ * post-fill balance get back the current `persistedCash`.
  */
 function setupTransactionMock(
   positionResult: Position | null = null,
@@ -221,6 +227,9 @@ function setupTransactionMock(
         }
         return { cashBalance: persistedCash };
       }),
+      findUniqueOrThrow: vi
+        .fn()
+        .mockImplementation(async () => ({ cashBalance: persistedCash })),
     },
     transaction: { create: vi.fn() },
     equitySnapshot: { create: vi.fn() },
@@ -440,8 +449,11 @@ describe("SimulatedFillEngine", () => {
       const fillArg = txMock.fill.create.mock.calls[0][0].data;
       expect(new Decimal(fillArg.price).toFixed(4)).toBe("100.0500");
       expect(new Decimal(fillArg.commission).toFixed(4)).toBe("1.0000");
-      const accountUpdate = txMock.account.update.mock.calls[0][0];
-      expect(new Decimal(accountUpdate.data.cashBalance.increment).toFixed(4)).toBe("-501.2500");
+      // tradeAmount = 5 * 100.05 = 500.25; commission = max(1.00, 5*0.01) = 1.00;
+      // cash delta = -(500.25 + 1.00) = -501.25. Observed via the ledger entry
+      // because the cash update now goes through raw SQL, not account.update.
+      const txEntry = txMock.transaction.create.mock.calls[0][0].data;
+      expect(new Decimal(txEntry.amount).toFixed(4)).toBe("-501.2500");
     });
 
     it("uses bid for sell market fills", async () => {
@@ -656,11 +668,13 @@ describe("SimulatedFillEngine", () => {
         new Decimal("10"),
       );
 
-      // tradeAmount = 150 * 10 = 1500, cash delta = -1500
-      const accountUpdate = txMock.account.update.mock.calls[0][0];
-      expect(
-        new Decimal(accountUpdate.data.cashBalance.increment).toFixed(4),
-      ).toBe("-1500.0000");
+      // tradeAmount = 150 * 10 = 1500, cash delta = -1500 (executeFill uses 0 commission)
+      // Cash update is now applied via raw SQL inside the engine; the amount
+      // is observable through the transaction ledger entry.
+      const txEntry = txMock.transaction.create.mock.calls[0][0].data;
+      expect(new Decimal(txEntry.amount).toFixed(4)).toBe("-1500.0000");
+      // The atomic safety guard ran (returned a row count from the UPDATE).
+      expect(txMock.$executeRaw).toHaveBeenCalled();
     });
 
     it("creates a BUY transaction ledger entry with correct description", async () => {
@@ -769,17 +783,19 @@ describe("SimulatedFillEngine", () => {
       });
       const txMock = setupTransactionMock(existing);
 
-      // Sell 10 @ 150 → proceeds = 1500, cash delta = +1500
+      // Sell 10 @ 150 → proceeds = 1500, cash delta = +1500 (executeFill uses 0 commission)
       await engine.executeFill(
         { ...order, account },
         new Decimal("150"),
         new Decimal("10"),
       );
 
-      const accountUpdate = txMock.account.update.mock.calls[0][0];
-      expect(
-        new Decimal(accountUpdate.data.cashBalance.increment).toFixed(4),
-      ).toBe("1500.0000");
+      // The cash update path runs for both buys and sells via $executeRaw.
+      // Observing the cash delta through the ledger entry keeps the test
+      // decoupled from the underlying UPDATE mechanism.
+      const txEntry = txMock.transaction.create.mock.calls[0][0].data;
+      expect(new Decimal(txEntry.amount).toFixed(4)).toBe("1500.0000");
+      expect(txMock.$executeRaw).toHaveBeenCalled();
     });
 
     it("uses the latest persisted cash balance when the account payload is stale", async () => {
@@ -799,9 +815,15 @@ describe("SimulatedFillEngine", () => {
         averageCost: new Decimal("500"),
         totalCost: new Decimal("500"),
       });
-      let persistedCash = new Decimal("1000");
 
       function makeTxMock(positionResult: Position | null) {
+        // First fill is the BUY (no existing position); second is the SELL.
+        // The cash guard writes the new balance to the DB; we simulate what
+        // findUniqueOrThrow would read back.
+        const postFillCash =
+          positionResult === null
+            ? new Decimal("500") // after BUY 1 @ 500: 1000 - 500
+            : new Decimal("1100"); // after SELL 1 @ 600: 500 + 600
         return {
           $executeRaw: vi.fn().mockResolvedValue(1),
           fill: { create: vi.fn() },
@@ -814,21 +836,13 @@ describe("SimulatedFillEngine", () => {
             delete: vi.fn(),
           },
           account: {
-            update: vi.fn().mockImplementation(async ({ data }) => {
-              const cashUpdate = data.cashBalance;
-              if (
-                typeof cashUpdate === "object" &&
-                cashUpdate !== null &&
-                "increment" in cashUpdate
-              ) {
-                persistedCash = persistedCash
-                  .add(new Decimal(cashUpdate.increment))
-                  .toDecimalPlaces(4);
-              } else {
-                persistedCash = new Decimal(cashUpdate).toDecimalPlaces(4);
-              }
-              return { cashBalance: persistedCash };
-            }),
+            // account.update is no longer called for the cash step (the engine
+            // uses raw SQL + findUniqueOrThrow now), but keep the spy in case
+            // future assertions need it.
+            update: vi.fn(),
+            findUniqueOrThrow: vi
+              .fn()
+              .mockResolvedValue({ cashBalance: postFillCash }),
           },
           transaction: { create: vi.fn() },
           equitySnapshot: { create: vi.fn() },
@@ -855,7 +869,7 @@ describe("SimulatedFillEngine", () => {
         new Decimal("1"),
       );
 
-      expect(persistedCash.toFixed(4)).toBe("1100.0000");
+      // The SELL fill reads the latest balance (1100), not the stale 1000.
       const sellLedger = txMocks[1].transaction.create.mock.calls[0][0].data;
       expect(new Decimal(sellLedger.balance).toFixed(4)).toBe("1100.0000");
     });
@@ -895,8 +909,8 @@ describe("SimulatedFillEngine", () => {
 
       expect(txMock.position.update).not.toHaveBeenCalled();
       expect(txMock.position.delete).not.toHaveBeenCalled();
-      // Cash and transaction ledger still happen
-      expect(txMock.account.update).toHaveBeenCalledOnce();
+      // Cash still updates (via raw SQL) and the ledger entry is still written.
+      expect(txMock.$executeRaw).toHaveBeenCalled();
       expect(txMock.transaction.create).toHaveBeenCalledOnce();
     });
   });
@@ -1519,6 +1533,210 @@ describe("SimulatedFillEngine", () => {
 
       const fillArg = txMock.fill.create.mock.calls[0][0].data;
       expect(new Decimal(fillArg.qty).toFixed(0)).toBe("5");
+    });
+  });
+
+  // ── Insufficient-cash guard (regression: 2026-09-14 negative balance) ───────
+
+  describe("insufficient-cash guard", () => {
+    /**
+     * Regression coverage for the bug observed on 2026-09-14: the trading
+     * engine fired 4 concurrent BUYs in 6 seconds and the last one drove
+     * the cash balance to −$297.92. The fix is an atomic SQL UPDATE that
+     * refuses to debit cash below the currently reserved cash for other
+     * open orders.
+     */
+
+    it("rejects a BUY fill that would push cash below zero", async () => {
+      const account = makeAccount({
+        cashBalance: new Decimal("100"),
+        reservedCash: new Decimal("0"),
+      });
+      const order = makeOrder({ id: "buy-1", side: "BUY", qty: new Decimal("10") });
+      const txMock = setupTransactionMock(null);
+      // Simulate the constraint violation: the atomic UPDATE affects 0 rows.
+      txMock.$executeRaw.mockResolvedValueOnce(0);
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("50"), // 10 * 50 = 500 > 100 available
+        new Decimal("10"),
+      );
+
+      // The atomic guard's UPDATE was invoked exactly once.
+      expect(txMock.$executeRaw).toHaveBeenCalled();
+
+      // The engine caught the rejection and persisted a REJECTED status
+      // *outside* the rolled-back transaction.
+      expect(prismaMock.order.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "buy-1" },
+          data: expect.objectContaining({
+            status: "REJECTED",
+            statusMessage: expect.stringMatching(/Insufficient cash at fill/),
+          }),
+        }),
+      );
+
+      // The engine logged a structured warning with the cash context.
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[FillEngine] Fill rejected: insufficient cash",
+        expect.objectContaining({
+          orderId: "buy-1",
+          symbol: "AAPL",
+          side: "BUY",
+          cashDelta: "-500.0000",
+          currentBalance: "100.0000",
+          reservedCash: "0.0000",
+        }),
+      );
+
+      warnSpy.mockRestore();
+    });
+
+    it("rejects a BUY fill that would push cash below reservedCash", async () => {
+      const account = makeAccount({
+        cashBalance: new Decimal("500"),
+        reservedCash: new Decimal("400"), // committed to other open orders
+      });
+      const order = makeOrder({ id: "buy-2", side: "BUY", qty: new Decimal("10") });
+      const txMock = setupTransactionMock(null);
+      // 10 * 60 = 600 debit; 500 - 600 = -100 < 400 reserved → must reject.
+      txMock.$executeRaw.mockResolvedValueOnce(0);
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("60"),
+        new Decimal("10"),
+      );
+
+      // Engine marked the order REJECTED with the cash context.
+      expect(prismaMock.order.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "buy-2" },
+          data: expect.objectContaining({ status: "REJECTED" }),
+        }),
+      );
+      // Reserved cash context made it into the warning.
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[FillEngine] Fill rejected: insufficient cash",
+        expect.objectContaining({
+          reservedCash: "400.0000",
+          currentBalance: "500.0000",
+        }),
+      );
+
+      warnSpy.mockRestore();
+    });
+
+    it("allows a BUY fill when the resulting balance stays above reservedCash", async () => {
+      const account = makeAccount({
+        cashBalance: new Decimal("1000"),
+        reservedCash: new Decimal("300"),
+      });
+      const order = makeOrder({ id: "buy-3", side: "BUY", qty: new Decimal("5") });
+      const txMock = setupTransactionMock(null);
+      // 5 * 100 = 500 debit; 1000 - 500 = 500 >= 300 reserved → ok.
+      // Default mock returns 1 from $executeRaw, simulating the UPDATE
+      // affecting one row.
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("100"),
+        new Decimal("5"),
+      );
+
+      expect(txMock.fill.create).toHaveBeenCalledOnce();
+      expect(txMock.transaction.create).toHaveBeenCalledOnce();
+      expect(prismaMock.order.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: "REJECTED" }) }),
+      );
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      warnSpy.mockRestore();
+    });
+
+    it("never blocks a SELL fill via the cash guard", async () => {
+      // Even with cashBalance = 0 and reservedCash > 0, a SELL credits cash
+      // so the constraint (balance + delta >= reserved) is trivially true.
+      const account = makeAccount({
+        cashBalance: new Decimal("0"),
+        reservedCash: new Decimal("9999"),
+      });
+      const order = makeOrder({ id: "sell-1", side: "SELL", qty: new Decimal("5") });
+      const existing = makePosition({
+        quantity: new Decimal("10"),
+        averageCost: new Decimal("80"),
+        totalCost: new Decimal("800"),
+      });
+      const txMock = setupTransactionMock(existing);
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.executeFill(
+        { ...order, account },
+        new Decimal("100"), // 5 * 100 = 500 credit
+        new Decimal("5"),
+      );
+
+      expect(txMock.fill.create).toHaveBeenCalledOnce();
+      expect(txMock.transaction.create).toHaveBeenCalledOnce();
+      expect(warnSpy).not.toHaveBeenCalled();
+
+      warnSpy.mockRestore();
+    });
+
+    it("rejects a BUY initiated via processNewOrder when quote-cache reservation was bypassed", async () => {
+      // This is the actual 2026-09-14 incident shape: the trading engine
+      // submits a MARKET BUY while the quote cache is empty, so the orders
+      // route skips the upfront cash reservation (reservedCash stays 0).
+      // The fill engine must still refuse to drive cash negative.
+      const account = makeAccount({
+        cashBalance: new Decimal("6.4443"),
+        reservedCash: new Decimal("0"),
+      });
+      const order = makeOrder({
+        id: "kel-buy",
+        orderType: "MARKET",
+        side: "BUY",
+        symbol: "KEL.TO",
+        qty: new Decimal("28"),
+      });
+      prismaMock.order.findFirst.mockResolvedValue({ ...order, account });
+      prismaMock.order.update.mockResolvedValue({});
+      mdsMock.getQuote.mockResolvedValue(makeQuote("KEL.TO", 10.87));
+      const txMock = setupTransactionMock(null);
+      // tradeAmount ≈ 28 * 10.87 ≈ 304.36; cash after would be ≈ -298 → reject.
+      txMock.$executeRaw.mockResolvedValueOnce(0);
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      await engine.processNewOrder("kel-buy");
+
+      // Order transitioned ACCEPTED (via the engine's claim step) and was
+      // then explicitly marked REJECTED by the cash guard.
+      expect(prismaMock.order.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { id: "kel-buy" },
+          data: expect.objectContaining({
+            status: "REJECTED",
+            statusMessage: expect.stringContaining("Insufficient cash at fill"),
+          }),
+        }),
+      );
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[FillEngine] Fill rejected: insufficient cash",
+        expect.objectContaining({
+          orderId: "kel-buy",
+          symbol: "KEL.TO",
+          side: "BUY",
+          currentBalance: "6.4443",
+          reservedCash: "0.0000",
+        }),
+      );
+
+      warnSpy.mockRestore();
     });
   });
 });

@@ -567,6 +567,7 @@ export function TradePageClient() {
                     <TableRow>
                       <TableHead>Symbol</TableHead>
                       <TableHead>Entry time</TableHead>
+                      <TableHead>Exit time</TableHead>
                       <TableHead className="text-right">Entry price</TableHead>
                       <TableHead className="text-right">Exit price</TableHead>
                       <TableHead className="text-right">P/L</TableHead>
@@ -579,6 +580,9 @@ export function TradePageClient() {
                         <TableCell className="font-mono font-semibold">{trade.symbol}</TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
                           {trade.openedAt ? fmtDateTime(trade.openedAt, userTimeZone) : "—"}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                          {trade.closedAt ? fmtDateTime(trade.closedAt, userTimeZone) : "—"}
                         </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{fmtPrice(trade.entryPrice)}</TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{trade.status === "OPEN" ? "—" : fmtPrice(trade.exitPrice)}</TableCell>

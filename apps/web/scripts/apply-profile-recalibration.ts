@@ -1,14 +1,14 @@
 /**
- * Apply the v6 TSX recalibration on top of the currently ACTIVE profile snapshot,
- * create a fresh DRAFT version, and activate it.
+ * Apply the v18 trading-profile recalibration on top of the currently ACTIVE
+ * snapshot, create a fresh DRAFT version, and activate it.
  *
  * Usage:
  *   pnpm exec tsx scripts/apply-profile-recalibration.ts --userId <id> --accountId <id>
  *
  * Side effects:
- *   - Archives the previous ACTIVE version (e.g. v5).
- *   - Creates a new DRAFT version (v6) with the overrides applied.
- *   - Activates v6 so subsequent shadow/diagnostic runs use it.
+ *   - Archives the previous ACTIVE version (e.g. v17).
+ *   - Creates a new DRAFT version (v18) with the cumulative overrides applied.
+ *   - Activates v18 so subsequent shadow/diagnostic runs use it.
  */
 
 import { prisma } from "../lib/db";
@@ -30,7 +30,7 @@ function usage(): string {
   return [
     "Usage: pnpm exec tsx scripts/apply-profile-recalibration.ts --userId <id> --accountId <id>",
     "",
-    "Applies the v6 TSX recalibration on top of the current active snapshot, creates",
+    "Applies the v18 TSX recalibration on top of the current active snapshot, creates",
     "a fresh DRAFT version, and activates it. Run scripts/profile-blocker-stats.ts",
     "afterwards to compare the hit-rate delta.",
   ].join("\n");
@@ -62,8 +62,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
 
 // Layered overrides. Each version stacks on top of the prior one so the script
 // remains idempotent: running it from any prior active state produces the same
-// v7 result. Risk/quality gates, reward/2R, score threshold, and observation
-// gateway are NOT touched.
+// v18 result.
 
 const V6_OVERRIDES = {
   mandate: {
@@ -192,18 +191,108 @@ const V15_OVERRIDES = {
   },
 } as const;
 
+// v16: tighten scanner signal quality so we don't trade weak breakouts. Most of
+// the marginal signals that became today's losers came from
+// scanners.breakoutCandidate.maxAtrClosePct: 8 with minHeadroomPct: 0.5.
+const V16_OVERRIDES = {
+  scanners: {
+    momentum: {
+      minRvol: 1.0,
+    },
+    breakoutCandidate: {
+      minRvol: 0.8,
+      minHeadroomPct: 1.0,
+      maxAtrClosePct: 6,
+    },
+  },
+} as const;
+
+// v17: tighten risk knobs while slightly loosening scanners. Drops per-trade
+// risk to 0.75% and daily-loss cap to 1.5% (so a single bad day can't bleed
+// the account), caps per-symbol exposure at 35%, lowers max-slippage and entry-gap.
+const V17_OVERRIDES = {
+  risk: {
+    maxEntryGapBps: 100,
+    maxOpenRiskPct: 2.5,
+    maxSlippageBps: 35,
+    maxDailyLossPct: 1.5,
+    riskPerTradePct: 0.75,
+    maxSymbolExposurePct: 35,
+  },
+  scanners: {
+    momentum: {
+      minRvol: 0.8,
+    },
+    breakoutCandidate: {
+      minHeadroomPct: 0.8,
+    },
+  },
+} as const;
+
+// v18: fix the 5-minute scalping trap. Today (2026-09-14) the profile produced
+// 25 trades with 40% win rate and -$12.35 P&L because:
+//   - observation.windowBars=1 × barIntervalMinutes=5 → 5-min observation window
+//     too short for the planned R:R=2 targets to fill; force-close at market
+//     captured only 20.5% of planned reward on winners but 93.7% of planned risk
+//     on losers.
+//   - quality.minScore=50 let in signals that scored 60-70; loss cluster sat
+//     there while wins averaged 72.
+//   - mandate.minMedianDollarVolumeCad: 2M allowed illiquid names (ARG.TO 4 of 6
+//     trades were losers).
+//   - 3 concurrent positions at 16:50 (WCP, T, ATH, KEL) all moved together,
+//     amplifying the loss asymmetry.
+// Fixes: longer observation window with stricter continuation gate, higher
+// quality bar, liquid-name mandate, lower concurrency.
+const V18_OVERRIDES = {
+  observation: {
+    windowBars: 6, // 6 × 5min = 30-min initial window; matches planned 0.5-1% targets
+    continuationGate: {
+      clauses: {
+        profitThresholdBps: 25, // gate must see 0.25% profit to extend (was 0.10%)
+      },
+    },
+  },
+  quality: {
+    minScore: 75, // was 50 — filter out the 60-70 cluster where losses cluster
+    minRewardRisk: 2.5, // was 1.5 — compensate for 1.85x loss/winner asymmetry
+    minResistanceRewardRisk: 2.5, // was 2.0
+    maxEntryChaseAtr: 0.5, // was 0.75 — fewer chase entries
+    minBarVolumeSma: 200_000, // was 100_000 — avoid illiquid names
+  },
+  mandate: {
+    minAdv20Shares: 500_000, // was 300_000
+    minMedianDollarVolumeCad: 5_000_000, // was 2_000_000 — ARG.TO/BTE.TO lose rate
+  },
+  risk: {
+    maxPositions: 2, // was 3 — reduce same-direction correlation
+  },
+} as const;
+
 function applyOverrides(snapshot: TradingProfileSnapshot): TradingProfileSnapshot {
   // resolveTradingProfileSnapshot is strict — we must always pass a complete snapshot.
   // Mutate the small set of fields we care about.
   const next: TradingProfileSnapshot = {
     ...snapshot,
-    mandate: { ...snapshot.mandate, ...V6_OVERRIDES.mandate, ...V8_OVERRIDES.mandate },
+    mandate: {
+      ...snapshot.mandate,
+      ...V6_OVERRIDES.mandate,
+      ...V8_OVERRIDES.mandate,
+      ...V18_OVERRIDES.mandate,
+    },
     scanners: {
-      momentum: { ...snapshot.scanners.momentum, ...V6_OVERRIDES.scanners.momentum, ...V8_OVERRIDES.scanners.momentum },
+      momentum: {
+        ...snapshot.scanners.momentum,
+        ...V6_OVERRIDES.scanners.momentum,
+        ...V8_OVERRIDES.scanners.momentum,
+        ...V16_OVERRIDES.scanners.momentum,
+        ...V17_OVERRIDES.scanners.momentum,
+      },
       breakoutCandidate: {
         ...snapshot.scanners.breakoutCandidate,
         ...V6_OVERRIDES.scanners.breakoutCandidate,
         ...V8_OVERRIDES.scanners.breakoutCandidate,
+        ...V16_OVERRIDES.scanners.breakoutCandidate,
+        ...V17_OVERRIDES.scanners.breakoutCandidate,
       },
     },
     dataQuality: { ...snapshot.dataQuality, ...V7_OVERRIDES.dataQuality, ...V9_OVERRIDES.dataQuality },
@@ -212,9 +301,31 @@ function applyOverrides(snapshot: TradingProfileSnapshot): TradingProfileSnapsho
       ...V7_OVERRIDES.quality,
       ...V8_OVERRIDES.quality,
       ...V10_OVERRIDES.quality,
+      ...V18_OVERRIDES.quality,
     },
-    risk: { ...snapshot.risk, ...V8_OVERRIDES.risk, ...V10_OVERRIDES.risk, ...V14_OVERRIDES.risk, ...V15_OVERRIDES.risk },
-    observation: { ...snapshot.observation, ...V13_OVERRIDES.observation },
+    session: { ...snapshot.session },
+    observation: {
+      ...snapshot.observation,
+      ...V13_OVERRIDES.observation,
+      ...V18_OVERRIDES.observation,
+      continuationGate: {
+        ...snapshot.observation.continuationGate,
+        ...V18_OVERRIDES.observation.continuationGate,
+        clauses: {
+          ...snapshot.observation.continuationGate.clauses,
+          ...V18_OVERRIDES.observation.continuationGate.clauses,
+        },
+      },
+    },
+    risk: {
+      ...snapshot.risk,
+      ...V8_OVERRIDES.risk,
+      ...V10_OVERRIDES.risk,
+      ...V14_OVERRIDES.risk,
+      ...V15_OVERRIDES.risk,
+      ...V17_OVERRIDES.risk,
+      ...V18_OVERRIDES.risk,
+    },
   };
   return resolveTradingProfileSnapshot(next);
 }
@@ -233,35 +344,42 @@ async function main(): Promise<void> {
 
   console.log(`Current ACTIVE: ${profile.name} v${profile.activeVersion.version} (${profile.activeVersion.id})`);
   const currentSnapshot = resolveTradingProfileSnapshot(profile.activeVersion.config as never);
-  const v6Snapshot = applyOverrides(currentSnapshot);
+  const targetSnapshot = applyOverrides(currentSnapshot);
 
-  console.log("\nv10 overrides (cumulative over v6/v7/v8/v9):");
-  console.log(`  mandate.maxPriceCad:                          ${currentSnapshot.mandate.maxPriceCad} -> ${v6Snapshot.mandate.maxPriceCad}  (v8)`);
-  console.log(`  mandate.minMedianDollarVolumeCad:             ${currentSnapshot.mandate.minMedianDollarVolumeCad} -> ${v6Snapshot.mandate.minMedianDollarVolumeCad}  (v6)`);
-  console.log(`  scanners.momentum.minRvol:                    ${currentSnapshot.scanners.momentum.minRvol} -> ${v6Snapshot.scanners.momentum.minRvol}  (v8)`);
-  console.log(`  scanners.momentum.minSessionChangePct (legacy minDailyChangePct):  ${currentSnapshot.scanners.momentum.minDailyChangePct} -> ${v6Snapshot.scanners.momentum.minDailyChangePct}  (v8)`);
-  console.log(`  scanners.breakoutCandidate.minRvol:           ${currentSnapshot.scanners.breakoutCandidate.minRvol} -> ${v6Snapshot.scanners.breakoutCandidate.minRvol}  (v8)`);
-  console.log(`  scanners.breakoutCandidate.minHeadroomPct:    ${currentSnapshot.scanners.breakoutCandidate.minHeadroomPct} -> ${v6Snapshot.scanners.breakoutCandidate.minHeadroomPct}  (v8)`);
-  console.log(`  dataQuality.maxQuoteAgeMs:                    ${currentSnapshot.dataQuality.maxQuoteAgeMs} -> ${v6Snapshot.dataQuality.maxQuoteAgeMs}  (v7)`);
-  console.log(`  dataQuality.barStaleMultiplier:               ${currentSnapshot.dataQuality.barStaleMultiplier} -> ${v6Snapshot.dataQuality.barStaleMultiplier}  (v9)`);
-  console.log(`  quality.minStopCents:                         ${currentSnapshot.quality.minStopCents} -> ${v6Snapshot.quality.minStopCents}  (v7)`);
-  console.log(`  quality.minRewardCents:                       ${currentSnapshot.quality.minRewardCents} -> ${v6Snapshot.quality.minRewardCents}  (v7)`);
-  console.log(`  quality.minRewardRisk:                        ${currentSnapshot.quality.minRewardRisk} -> ${v6Snapshot.quality.minRewardRisk}  (v8)`);
-  console.log(`  quality.minScore:                             ${currentSnapshot.quality.minScore} -> ${v6Snapshot.quality.minScore}  (v8)`);
-  console.log(`  quality.maxEntryChaseAtr:                     ${currentSnapshot.quality.maxEntryChaseAtr} -> ${v6Snapshot.quality.maxEntryChaseAtr}  (v10)`);
-  console.log(`  risk.riskPerTradePct:                         ${currentSnapshot.risk.riskPerTradePct} -> ${v6Snapshot.risk.riskPerTradePct}  (v8)`);
-  console.log(`  risk.maxOpenRiskPct:                          ${currentSnapshot.risk.maxOpenRiskPct} -> ${v6Snapshot.risk.maxOpenRiskPct}  (v8)`);
-  console.log(`  risk.maxSymbolExposurePct:                    ${currentSnapshot.risk.maxSymbolExposurePct} -> ${v6Snapshot.risk.maxSymbolExposurePct}  (v10)`);
-  console.log(`  risk.maxGrossExposurePct:                     ${currentSnapshot.risk.maxGrossExposurePct} -> ${v6Snapshot.risk.maxGrossExposurePct}  (v8)`);
-  console.log(`  risk.maxEntryGapBps:                         ${currentSnapshot.risk.maxEntryGapBps} -> ${v6Snapshot.risk.maxEntryGapBps}  (v14)`);
-  console.log(`  risk.riskPerTradePct:                         ${currentSnapshot.risk.riskPerTradePct} -> ${v6Snapshot.risk.riskPerTradePct}  (v15)`);
-  console.log(`  observation.windowBars:                       ${currentSnapshot.observation.windowBars} -> ${v6Snapshot.observation.windowBars}  (v13)`);
+  console.log("\nv18 overrides (cumulative over v6/v7/v8/v9/v10/v13/v14/v15/v16/v17):");
+  console.log(`  mandate.maxPriceCad:                          ${currentSnapshot.mandate.maxPriceCad} -> ${targetSnapshot.mandate.maxPriceCad}  (v8)`);
+  console.log(`  mandate.minMedianDollarVolumeCad:             ${currentSnapshot.mandate.minMedianDollarVolumeCad} -> ${targetSnapshot.mandate.minMedianDollarVolumeCad}  (v18)`);
+  console.log(`  mandate.minAdv20Shares:                       ${currentSnapshot.mandate.minAdv20Shares} -> ${targetSnapshot.mandate.minAdv20Shares}  (v18)`);
+  console.log(`  scanners.momentum.minRvol:                    ${currentSnapshot.scanners.momentum.minRvol} -> ${targetSnapshot.scanners.momentum.minRvol}  (v17)`);
+  console.log(`  scanners.momentum.minSessionChangePct (legacy minDailyChangePct):  ${currentSnapshot.scanners.momentum.minDailyChangePct} -> ${targetSnapshot.scanners.momentum.minDailyChangePct}  (v8)`);
+  console.log(`  scanners.breakoutCandidate.minRvol:           ${currentSnapshot.scanners.breakoutCandidate.minRvol} -> ${targetSnapshot.scanners.breakoutCandidate.minRvol}  (v16)`);
+  console.log(`  scanners.breakoutCandidate.minHeadroomPct:    ${currentSnapshot.scanners.breakoutCandidate.minHeadroomPct} -> ${targetSnapshot.scanners.breakoutCandidate.minHeadroomPct}  (v17)`);
+  console.log(`  scanners.breakoutCandidate.maxAtrClosePct:    ${currentSnapshot.scanners.breakoutCandidate.maxAtrClosePct} -> ${targetSnapshot.scanners.breakoutCandidate.maxAtrClosePct}  (v16)`);
+  console.log(`  dataQuality.maxQuoteAgeMs:                    ${currentSnapshot.dataQuality.maxQuoteAgeMs} -> ${targetSnapshot.dataQuality.maxQuoteAgeMs}  (v7)`);
+  console.log(`  dataQuality.barStaleMultiplier:               ${currentSnapshot.dataQuality.barStaleMultiplier} -> ${targetSnapshot.dataQuality.barStaleMultiplier}  (v9)`);
+  console.log(`  quality.minStopCents:                         ${currentSnapshot.quality.minStopCents} -> ${targetSnapshot.quality.minStopCents}  (v7)`);
+  console.log(`  quality.minRewardCents:                       ${currentSnapshot.quality.minRewardCents} -> ${targetSnapshot.quality.minRewardCents}  (v7)`);
+  console.log(`  quality.minRewardRisk:                        ${currentSnapshot.quality.minRewardRisk} -> ${targetSnapshot.quality.minRewardRisk}  (v18)`);
+  console.log(`  quality.minResistanceRewardRisk:              ${currentSnapshot.quality.minResistanceRewardRisk} -> ${targetSnapshot.quality.minResistanceRewardRisk}  (v18)`);
+  console.log(`  quality.minScore:                             ${currentSnapshot.quality.minScore} -> ${targetSnapshot.quality.minScore}  (v18)`);
+  console.log(`  quality.maxEntryChaseAtr:                     ${currentSnapshot.quality.maxEntryChaseAtr} -> ${targetSnapshot.quality.maxEntryChaseAtr}  (v18)`);
+  console.log(`  quality.minBarVolumeSma:                      ${currentSnapshot.quality.minBarVolumeSma} -> ${targetSnapshot.quality.minBarVolumeSma}  (v18)`);
+  console.log(`  observation.windowBars:                       ${currentSnapshot.observation.windowBars} -> ${targetSnapshot.observation.windowBars}  (v18)`);
+  console.log(`  observation.continuationGate.clauses.profitThresholdBps: ${currentSnapshot.observation.continuationGate.clauses.profitThresholdBps} -> ${targetSnapshot.observation.continuationGate.clauses.profitThresholdBps}  (v18)`);
+  console.log(`  risk.riskPerTradePct:                         ${currentSnapshot.risk.riskPerTradePct} -> ${targetSnapshot.risk.riskPerTradePct}  (v17)`);
+  console.log(`  risk.maxOpenRiskPct:                          ${currentSnapshot.risk.maxOpenRiskPct} -> ${targetSnapshot.risk.maxOpenRiskPct}  (v17)`);
+  console.log(`  risk.maxDailyLossPct:                         ${currentSnapshot.risk.maxDailyLossPct} -> ${targetSnapshot.risk.maxDailyLossPct}  (v17)`);
+  console.log(`  risk.maxSymbolExposurePct:                    ${currentSnapshot.risk.maxSymbolExposurePct} -> ${targetSnapshot.risk.maxSymbolExposurePct}  (v17)`);
+  console.log(`  risk.maxGrossExposurePct:                     ${currentSnapshot.risk.maxGrossExposurePct} -> ${targetSnapshot.risk.maxGrossExposurePct}  (v10)`);
+  console.log(`  risk.maxEntryGapBps:                          ${currentSnapshot.risk.maxEntryGapBps} -> ${targetSnapshot.risk.maxEntryGapBps}  (v17)`);
+  console.log(`  risk.maxSlippageBps:                          ${currentSnapshot.risk.maxSlippageBps} -> ${targetSnapshot.risk.maxSlippageBps}  (v17)`);
+  console.log(`  risk.maxPositions:                            ${currentSnapshot.risk.maxPositions} -> ${targetSnapshot.risk.maxPositions}  (v18)`);
 
   console.log("\nCreating DRAFT version...");
   const record = await createDraftTradingProfileVersion({
     userId,
     accountId,
-    snapshot: v6Snapshot,
+    snapshot: targetSnapshot,
     actorId: userId,
   });
   console.log(`Created DRAFT version ${record.version.version} (${record.version.id})`);

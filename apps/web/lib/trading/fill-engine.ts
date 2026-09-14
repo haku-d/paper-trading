@@ -28,6 +28,29 @@ import { releaseOrderReservation } from "./reservations";
 
 // ─── Helpers ─────────────────────────────────────────
 
+/**
+ * Thrown by `_executeFill` when a fill would push the account's cash balance
+ * below `reservedCash`. Caught at the engine boundary so the offending order
+ * can be marked REJECTED without leaking the raw error to the trading engine
+ * pipeline.
+ */
+export class InsufficientCashAtFillError extends Error {
+  constructor(
+    public readonly accountId: string,
+    public readonly cashDelta: Decimal,
+    public readonly currentBalance: Decimal,
+    public readonly reservedCash: Decimal,
+  ) {
+    super(
+      `Insufficient cash at fill for account ${accountId}: ` +
+        `balance=${currentBalance.toFixed(4)} ` +
+        `reserved=${reservedCash.toFixed(4)} ` +
+        `delta=${cashDelta.toFixed(4)}`,
+    );
+    this.name = "InsufficientCashAtFillError";
+  }
+}
+
 const DEFAULT_MAX_VOLUME_PARTICIPATION_PCT = 2;
 /**
  * Default per-share commission when the active profile has no override.
@@ -271,7 +294,9 @@ export class SimulatedFillEngine {
     const commissionAmount = commission.toDecimalPlaces(4);
     const now = new Date();
 
-    const fillCommitted = await prisma.$transaction(async (tx) => {
+    let fillCommitted = false;
+    try {
+      fillCommitted = await prisma.$transaction(async (tx) => {
       const ocoPreparation = await prepareOcoExitFill({
         orderId: order.id,
         client: tx as never,
@@ -408,11 +433,33 @@ export class SimulatedFillEngine {
         // with negative quantity in a future iteration; skip for now.
       }
 
-      // ── 4. Update Account.cashBalance ───────────────
+      // ── 4. Update Account.cashBalance with atomic safety guard ──────
       const cashDelta = isBuy ? tradeAmount.add(commissionAmount).neg() : tradeAmount.sub(commissionAmount);
-      const updatedAccount = await tx.account.update({
+
+      // Atomically apply the cash delta only if the resulting balance would
+      // not drop below the currently reserved cash for other open orders.
+      // This is the last line of defense against negative cash balances when
+      // an order was submitted without an upfront reservation — e.g. a MARKET
+      // BUY placed while the quote cache was empty, or an order that
+      // bypassed the orders route via the autonomous paper engine.
+      const cashUpdateResult = await tx.$executeRaw`
+        UPDATE "Account"
+        SET "cashBalance" = "cashBalance" + ${cashDelta}
+        WHERE "id" = ${account.id}
+          AND ("cashBalance" + ${cashDelta}) >= "reservedCash"
+      `;
+
+      if (Number(cashUpdateResult) === 0) {
+        throw new InsufficientCashAtFillError(
+          account.id,
+          cashDelta.toDecimalPlaces(4),
+          new Decimal(account.cashBalance).toDecimalPlaces(4),
+          new Decimal(account.reservedCash ?? 0).toDecimalPlaces(4),
+        );
+      }
+
+      const updatedAccount = await tx.account.findUniqueOrThrow({
         where: { id: account.id },
-        data: { cashBalance: { increment: cashDelta } },
         select: { cashBalance: true },
       });
       const newCashBalance = new Decimal(
@@ -460,6 +507,22 @@ export class SimulatedFillEngine {
       });
       return true;
     });
+    } catch (err) {
+      if (err instanceof InsufficientCashAtFillError) {
+        console.warn("[FillEngine] Fill rejected: insufficient cash", {
+          orderId: order.id,
+          symbol: order.symbol,
+          side: order.side,
+          accountId: err.accountId,
+          currentBalance: err.currentBalance.toFixed(4),
+          reservedCash: err.reservedCash.toFixed(4),
+          cashDelta: err.cashDelta.toFixed(4),
+        });
+        await this._rejectOrder(order.id, err.message);
+        return;
+      }
+      throw err;
+    }
 
     if (fillCommitted) {
       console.log("[FillEngine] Order filled", {
