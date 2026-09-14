@@ -93,6 +93,55 @@ describe("rules-based trading analysis", () => {
     expect(hit.evidence.rvol).toBeGreaterThanOrEqual(1.5);
   });
 
+  it("passes Momentum Scanner A when the stock gapped down overnight but reclaimed intraday", () => {
+    // prev close 13.5, open 11.5 → gap ≈ -14.8%
+    // price 12.6 vs open 11.5 → session change ≈ +9.6% (clears the +1% threshold)
+    // daily rollup vs prev close ≈ -6.7% (would fail the old vs-prev-close gate)
+    const gapDownQuote: Quote = { ...quote, previousClose: 13.5, open: 11.5, price: 12.6, change: -0.9, changePercent: -6.67 };
+    const bars = makeMomentumBars();
+    const features = calculateTechnicalFeatures(bars, gapDownQuote);
+
+    expect(features).not.toBeNull();
+    expect(features!.gapPercent).not.toBeNull();
+    expect(features!.gapPercent!).toBeLessThan(0);
+    expect(features!.sessionChangePercent).toBeGreaterThan(DEFAULT_TRADING_PROFILE.scanners.momentum.minDailyChangePct);
+
+    const hit = runMomentumScanner(features!, gapDownQuote);
+
+    expect(hit.passed).toBe(true);
+    expect(hit.reasons).toContain("Session change is above +1%");
+    expect(hit.evidence.gapPercent).toBeLessThan(0);
+    expect(hit.evidence.sessionChangePercent).toBeGreaterThan(1);
+    expect(hit.evidence.previousClose).toBe(13.5);
+    expect(hit.evidence.open).toBe(11.5);
+  });
+
+  it("fails Momentum Scanner A when session change is below the threshold even after a flat open", () => {
+    // open 12.6, price 12.55 → session change ≈ -0.4% (below +1%)
+    // previousClose 12.6 → gap ≈ 0%, daily rollup ≈ -0.4%
+    const flatOpenQuote: Quote = { ...quote, previousClose: 12.6, open: 12.6, price: 12.55, change: -0.05, changePercent: -0.4 };
+    const bars = makeMomentumBars();
+    const features = calculateTechnicalFeatures(bars, flatOpenQuote);
+
+    const hit = runMomentumScanner(features!, flatOpenQuote);
+
+    expect(hit.passed).toBe(false);
+    expect(hit.reasons).toContain("Session change -0.4% is not above +1%");
+  });
+
+  it("reports unavailable session change when today's open is missing", () => {
+    const noOpenQuote: Quote = { ...quote, previousClose: 12, open: 0, price: 12.6, change: 0.6, changePercent: 5 };
+    const bars = makeMomentumBars();
+    const features = calculateTechnicalFeatures(bars, noOpenQuote);
+
+    expect(features!.sessionChangePercent).toBeNull();
+
+    const hit = runMomentumScanner(features!, noOpenQuote);
+
+    expect(hit.passed).toBe(false);
+    expect(hit.reasons).toContain("Session change is unavailable (today's open is missing)");
+  });
+
   it("uses trading profile liquidity thresholds in Momentum Scanner A", () => {
     const bars = makeMomentumBars();
     const features = calculateTechnicalFeatures(bars, quote);

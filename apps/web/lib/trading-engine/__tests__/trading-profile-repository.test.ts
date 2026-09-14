@@ -24,6 +24,7 @@ import {
   activateTradingProfileVersion,
   createDraftTradingProfileVersion,
   getEditableTradingProfile,
+  getTradingProfileVersion,
   listTradingProfileVersions,
 } from "@/lib/trading-engine/trading-profile-repository";
 
@@ -283,6 +284,65 @@ describe("trading profile repository", () => {
       });
 
       expect(result?.versions[0].updatedAt.toISOString()).toBe("2026-09-04T14:00:00.000Z");
+    });
+  });
+
+  describe("getTradingProfileVersion", () => {
+    it("returns the requested version's snapshot when it belongs to the resolved account", async () => {
+      const draftVersion = {
+        ...activeVersion,
+        id: "version-2",
+        version: 2,
+        status: "DRAFT",
+        activatedAt: null,
+        config: {
+          ...DEFAULT_TRADING_PROFILE,
+          profileVersionId: "version-2",
+          quality: { ...DEFAULT_TRADING_PROFILE.quality, minRewardRisk: 1.5 },
+        },
+      };
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(profile);
+      prismaMock.tradingProfileVersion.findFirst.mockResolvedValue(draftVersion);
+
+      const record = await getTradingProfileVersion({
+        userId: "user-1",
+        accountId: "acct-1",
+        versionId: "version-2",
+      });
+
+      expect(prismaMock.tradingProfileVersion.findFirst).toHaveBeenCalledWith({
+        where: { id: "version-2", profileId: "profile-1" },
+      });
+      expect(record?.version.id).toBe("version-2");
+      expect(record?.version.status).toBe("DRAFT");
+      expect(record?.snapshot.quality.minRewardRisk).toBe(1.5);
+    });
+
+    it("returns null when the version does not belong to the resolved account", async () => {
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(profile);
+      prismaMock.tradingProfileVersion.findFirst.mockResolvedValue(null);
+
+      const record = await getTradingProfileVersion({
+        userId: "user-1",
+        accountId: "acct-1",
+        versionId: "missing",
+      });
+
+      expect(record).toBeNull();
+    });
+
+    it("returns null when the account has no trading profile", async () => {
+      prismaMock.tradingProfile.findFirst.mockResolvedValue(null);
+      prismaMock.tradingProfileVersion.findFirst.mockClear();
+
+      const record = await getTradingProfileVersion({
+        userId: "user-1",
+        accountId: "acct-1",
+        versionId: "version-1",
+      });
+
+      expect(record).toBeNull();
+      expect(prismaMock.tradingProfileVersion.findFirst).not.toHaveBeenCalled();
     });
   });
 });

@@ -73,6 +73,8 @@ const V6_OVERRIDES = {
   scanners: {
     momentum: {
       minRvol: 1.0,
+      // Despite the legacy name, this gates intraday (open-to-current) change
+      // rather than the vs-prev-close rollup. Gap is surfaced separately.
       minDailyChangePct: 0.5,
     },
     breakoutCandidate: {
@@ -237,7 +239,7 @@ async function main(): Promise<void> {
   console.log(`  mandate.maxPriceCad:                          ${currentSnapshot.mandate.maxPriceCad} -> ${v6Snapshot.mandate.maxPriceCad}  (v8)`);
   console.log(`  mandate.minMedianDollarVolumeCad:             ${currentSnapshot.mandate.minMedianDollarVolumeCad} -> ${v6Snapshot.mandate.minMedianDollarVolumeCad}  (v6)`);
   console.log(`  scanners.momentum.minRvol:                    ${currentSnapshot.scanners.momentum.minRvol} -> ${v6Snapshot.scanners.momentum.minRvol}  (v8)`);
-  console.log(`  scanners.momentum.minDailyChangePct:          ${currentSnapshot.scanners.momentum.minDailyChangePct} -> ${v6Snapshot.scanners.momentum.minDailyChangePct}  (v8)`);
+  console.log(`  scanners.momentum.minSessionChangePct (legacy minDailyChangePct):  ${currentSnapshot.scanners.momentum.minDailyChangePct} -> ${v6Snapshot.scanners.momentum.minDailyChangePct}  (v8)`);
   console.log(`  scanners.breakoutCandidate.minRvol:           ${currentSnapshot.scanners.breakoutCandidate.minRvol} -> ${v6Snapshot.scanners.breakoutCandidate.minRvol}  (v8)`);
   console.log(`  scanners.breakoutCandidate.minHeadroomPct:    ${currentSnapshot.scanners.breakoutCandidate.minHeadroomPct} -> ${v6Snapshot.scanners.breakoutCandidate.minHeadroomPct}  (v8)`);
   console.log(`  dataQuality.maxQuoteAgeMs:                    ${currentSnapshot.dataQuality.maxQuoteAgeMs} -> ${v6Snapshot.dataQuality.maxQuoteAgeMs}  (v7)`);

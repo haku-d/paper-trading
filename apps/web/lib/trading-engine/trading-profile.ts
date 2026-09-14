@@ -28,6 +28,10 @@ export const TradingProfileSnapshotSchema = z.object({
   scanners: z.object({
     momentum: z.object({
       minRvol: positiveNumber,
+      // Minimum intraday (open-to-current) percent move required by the
+      // momentum scanner. Despite the legacy `minDailyChangePct` name, this
+      // now gates session change rather than the vs-prev-close rollup, so a
+      // stock that gaps down overnight but recovers intraday can still pass.
       minDailyChangePct: z.number().finite(),
       minQuoteVolumeShares: nonNegativeNumber,
     }),

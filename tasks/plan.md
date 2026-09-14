@@ -358,8 +358,15 @@ A symbol passes only when all profile-sourced conditions below are true:
    EMA20[t] > EMA50[t]
    EMA20[t] > EMA20[t-1]
 
-4. Daily strength
-   close[t] / prior_regular_session_close - 1 > profile.scanners.momentum.minDailyChangePct
+4. Session strength (open-to-current, gap-aware)
+   (close[t] - today_open) / today_open > profile.scanners.momentum.minDailyChangePct
+
+   Note: despite the legacy `minDailyChangePct` name, the threshold now gates
+   the intraday session change, not the vs-prev-close rollup. The scanner
+   surfaces both gap % and session change % as evidence so a stock that
+   gaps down overnight but reclaims intraday ("Gap down -5%, but session
+   momentum +2.6%") can still pass when session change clears the
+   threshold.
 
    Default: 1.0%
 

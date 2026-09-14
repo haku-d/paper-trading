@@ -31,6 +31,7 @@ import { TIMEZONES, CURRENCIES } from "@/lib/validations/auth";
 import {
   AlertTriangle,
   ArrowLeft,
+  Plus,
   RotateCcw,
   Save,
   KeyRound,
@@ -40,7 +41,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import Link from "next/link";
-import type { TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -938,16 +939,29 @@ function TradingProfileVersionList({
   loading,
   data,
   onSelect,
+  onCreate,
 }: {
   loading: boolean;
   data: TradingProfileVersionsResponse | null;
   onSelect: (versionId: string) => void;
+  onCreate: () => Promise<string | null>;
 }) {
+  const [creating, setCreating] = React.useState(false);
+
   if (loading) return <TradingProfileVersionListSkeleton />;
 
   const profileName = data?.profile?.name ?? "Trading Profile";
   const accountMode = data?.account.mode.toLowerCase() ?? "sandbox";
   const versions = data?.versions ?? [];
+
+  async function handleCreate() {
+    setCreating(true);
+    try {
+      await onCreate();
+    } finally {
+      setCreating(false);
+    }
+  }
 
   return (
     <Card>
@@ -970,9 +984,15 @@ function TradingProfileVersionList({
       </CardHeader>
       <CardContent>
         {versions.length === 0 ? (
-          <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center text-sm text-muted-foreground">
-            No trading profile versions yet. The first version is created automatically the first time the engine runs for this account.
-          </p>
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-muted/30 px-4 py-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              No trading profile versions yet. Create a first draft to start configuring thresholds for this account.
+            </p>
+            <Button type="button" disabled={creating} onClick={handleCreate}>
+              <Plus className="size-4" />
+              {creating ? "Creating…" : "Create first draft"}
+            </Button>
+          </div>
         ) : (
           <Table>
             <TableHeader>
@@ -1022,6 +1042,7 @@ function TradingProfileForm({
   initialData,
   initialDraftProfile,
   initialDraftVersionId,
+  selectedVersionId,
   onBack,
   onChanged,
 }: {
@@ -1029,6 +1050,7 @@ function TradingProfileForm({
   initialData: TradingProfileResponse | null;
   initialDraftProfile: TradingProfileSnapshot | null;
   initialDraftVersionId: string | null;
+  selectedVersionId: string | null;
   onBack: () => void;
   onChanged: () => void;
 }) {
@@ -1043,7 +1065,11 @@ function TradingProfileForm({
     if (initialData) return;
     let cancelled = false;
 
-    fetch("/api/v1/engine/profile")
+    const url = selectedVersionId
+      ? `/api/v1/engine/profile/versions/${encodeURIComponent(selectedVersionId)}`
+      : "/api/v1/engine/profile";
+
+    fetch(url)
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? "Failed to load trading profile");
@@ -1051,6 +1077,8 @@ function TradingProfileForm({
           const next = body as TradingProfileResponse;
           setData(next);
           setDraftProfile(next.profile);
+          // The form edits a draft it owns; when viewing a non-draft version, the user must
+          // make a change before saving, which `updateDraft` will null `draftVersionId` on.
           setDraftVersionId(next.version.status === "DRAFT" ? next.version.id : null);
         }
       })
@@ -1064,7 +1092,7 @@ function TradingProfileForm({
     return () => {
       cancelled = true;
     };
-  }, [initialData]);
+  }, [initialData, selectedVersionId]);
 
   function updateDraft(updater: (profile: TradingProfileSnapshot) => TradingProfileSnapshot) {
     setDraftProfile((current) => current ? updater(current) : current);
@@ -1099,13 +1127,20 @@ function TradingProfileForm({
   }
 
   async function handleActivateDraft() {
-    if (!draftVersionId) return;
+    if (!data) return;
+    // Activate whichever version the form is currently loaded against. The repository
+    // promotes any version (DRAFT, ACTIVE, ARCHIVED) back to ACTIVE, so this also
+    // covers rolling an archived version forward.
+    const targetVersionId = data.version.id;
+    const targetVersionStatus = data.version.status;
+    if (targetVersionStatus === "ACTIVE") return;
+
     setActivating(true);
     try {
       const res = await fetch("/api/v1/engine/profile/activate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ versionId: draftVersionId }),
+        body: JSON.stringify({ versionId: targetVersionId }),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -1234,7 +1269,7 @@ function TradingProfileForm({
 
           <SettingsGroup title="Scanner thresholds" description="Signals must satisfy these profile-sourced scanner rules.">
             <ProfileNumberField id="profile-momentum-rvol" label="Momentum RVOL" value={draftProfile.scanners.momentum.minRvol} min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minRvol: value } } }))} />
-            <ProfileNumberField id="profile-daily-change" label="Daily change" value={draftProfile.scanners.momentum.minDailyChangePct} suffix="%" min={-100} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minDailyChangePct: value } } }))} />
+            <ProfileNumberField id="profile-daily-change" label="Session change" value={draftProfile.scanners.momentum.minDailyChangePct} suffix="%" min={-100} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minDailyChangePct: value } } }))} />
             <ProfileNumberField id="profile-quote-volume" label="Quote volume recheck" value={draftProfile.scanners.momentum.minQuoteVolumeShares} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, momentum: { ...profile.scanners.momentum, minQuoteVolumeShares: value } } }))} />
             <ProfileNumberField id="profile-resistance-atr-tolerance" label="Resistance tolerance" value={draftProfile.scanners.breakoutCandidate.resistanceAtrTolerance} suffix="ATR" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, resistanceAtrTolerance: value } } }))} />
             <ProfileNumberField id="profile-breakout-headroom" label="Breakout headroom" value={draftProfile.scanners.breakoutCandidate.minHeadroomPct} suffix="%" min={0} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, scanners: { ...profile.scanners, breakoutCandidate: { ...profile.scanners.breakoutCandidate, minHeadroomPct: value } } }))} />
@@ -1358,9 +1393,17 @@ function TradingProfileForm({
               <Save className="size-4" />
               {saving ? "Saving…" : "Save Draft"}
             </Button>
-            <Button type="button" disabled={disabled || !draftVersionId} onClick={handleActivateDraft}>
+            <Button
+              type="button"
+              disabled={disabled || data.version.status === "ACTIVE"}
+              onClick={handleActivateDraft}
+            >
               <ShieldCheck className="size-4" />
-              {activating ? "Activating…" : "Activate Draft"}
+              {activating
+                ? "Activating…"
+                : data.version.status === "ARCHIVED"
+                  ? "Activate This Version"
+                  : "Activate Draft"}
             </Button>
           </div>
         </CardContent>
@@ -1408,12 +1451,40 @@ function TradingProfileTab() {
     setListReloadToken((token) => token + 1);
   }
 
+  async function handleCreateFirstDraft(): Promise<string | null> {
+    try {
+      const res = await fetch("/api/v1/engine/profile/versions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: DEFAULT_TRADING_PROFILE }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        toast.error(body.error ?? "Failed to create trading profile");
+        return null;
+      }
+      const versionId = body.version?.id;
+      if (!versionId) {
+        toast.error("Trading profile created but no version id was returned");
+        return null;
+      }
+      toast.success("Trading profile draft created");
+      setSelectedVersionId(versionId);
+      setListReloadToken((token) => token + 1);
+      return versionId;
+    } catch {
+      toast.error("Failed to create trading profile");
+      return null;
+    }
+  }
+
   if (selectedVersionId === null) {
     return (
       <TradingProfileVersionList
         loading={listLoading}
         data={listData}
         onSelect={(versionId) => setSelectedVersionId(versionId)}
+        onCreate={handleCreateFirstDraft}
       />
     );
   }
@@ -1425,6 +1496,7 @@ function TradingProfileTab() {
       initialData={null}
       initialDraftProfile={null}
       initialDraftVersionId={null}
+      selectedVersionId={selectedVersionId}
       onBack={handleBack}
       onChanged={() => setListReloadToken((token) => token + 1)}
     />

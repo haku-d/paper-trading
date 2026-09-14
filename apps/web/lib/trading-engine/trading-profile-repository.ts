@@ -182,6 +182,28 @@ export async function getEditableTradingProfile(params: {
   };
 }
 
+export async function getTradingProfileVersion(params: {
+  userId: string;
+  accountId: string;
+  versionId: string;
+}): Promise<TradingProfileRecord | null> {
+  const profile = await prisma.tradingProfile.findFirst({
+    where: { userId: params.userId, accountId: params.accountId },
+  });
+  if (!profile) return null;
+
+  const version = await prisma.tradingProfileVersion.findFirst({
+    where: { id: params.versionId, profileId: profile.id },
+  });
+  if (!version) return null;
+
+  return {
+    profile,
+    version,
+    snapshot: snapshotFromVersion(profile, version),
+  };
+}
+
 export async function createDraftTradingProfileVersion(params: {
   userId: string;
   accountId: string;

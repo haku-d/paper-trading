@@ -19,14 +19,14 @@ export interface ScannerHit {
   scanner: ScannerName;
   passed: boolean;
   reasons: string[];
-  evidence: Record<string, number | boolean | string>;
+  evidence: Record<string, number | boolean | string | null>;
 }
 
 export interface SetupSignal {
   setup: SetupName;
   state: "triggered" | "watching" | "invalidated";
   reasons: string[];
-  evidence: Record<string, number | boolean | string>;
+  evidence: Record<string, number | boolean | string | null>;
 }
 
 export interface RulesBasedAnalysisInput {
@@ -130,6 +130,18 @@ export interface TechnicalFeatures {
   volumeSma20: number | null;
   rvol: number | null;
   dailyChangePercent: number;
+  /**
+   * Gap between today's open and the prior regular-session close, in percent.
+   * Positive = gapped up overnight, negative = gapped down. Null when prior
+   * close is missing or non-positive.
+   */
+  gapPercent: number | null;
+  /**
+   * In-session (open-to-current) change in percent. Captures intraday
+   * momentum independent of any overnight gap. Null when today's open is
+   * missing or non-positive.
+   */
+  sessionChangePercent: number | null;
   increasingVolume: boolean;
   priorHigh: number;
   priorLow: number;
@@ -271,6 +283,8 @@ export function calculateTechnicalFeatures(bars: Bar[], quote: Quote): Technical
     volumeSma20,
     rvol: latestVolumeAverage && latestVolumeAverage > 0 ? latest.volume / latestVolumeAverage : null,
     dailyChangePercent: quote.previousClose > 0 ? ((quote.price - quote.previousClose) / quote.previousClose) * 100 : quote.changePercent,
+    gapPercent: quote.previousClose > 0 ? ((quote.open - quote.previousClose) / quote.previousClose) * 100 : null,
+    sessionChangePercent: quote.open > 0 ? ((quote.price - quote.open) / quote.open) * 100 : null,
     increasingVolume: previous ? latest.volume > previous.volume : false,
     priorHigh: Math.max(...recentPriorBars.map((bar) => bar.high), previous?.high ?? latest.high),
     priorLow: Math.min(...recentPriorBars.map((bar) => bar.low), previous?.low ?? latest.low),
@@ -336,36 +350,52 @@ export function runMomentumScanner(features: TechnicalFeatures, quote: Quote, pr
   const rvolPass = features.rvol !== null && features.rvol >= threshold.minRvol;
   const aboveVwapAndEma = features.latest.close > features.vwap && features.latest.close > features.ema20;
   const emaStacked = features.ema20 > features.ema50;
-  const changePass = features.dailyChangePercent > threshold.minDailyChangePct;
+  // Gate on intraday (open-to-current) momentum, not on the vs-prev-close rollup.
+  // This lets a stock that gapped down overnight but is reclaiming through the
+  // session still pass the scanner when its session move clears the threshold.
+  const sessionChangePass = features.sessionChangePercent !== null && features.sessionChangePercent > threshold.minDailyChangePct;
   const volumePass = features.increasingVolume;
   const liquidEnough = quote.volume >= threshold.minQuoteVolumeShares;
 
   return {
     scanner: "momentum",
-    passed: rvolPass && aboveVwapAndEma && emaStacked && changePass && volumePass && liquidEnough,
+    passed: rvolPass && aboveVwapAndEma && emaStacked && sessionChangePass && volumePass && liquidEnough,
     reasons: [
       passFailReason(rvolPass, `RVOL is at least ${threshold.minRvol}`, thresholdReason(features.rvol, threshold.minRvol, "RVOL")),
       passFailReason(aboveVwapAndEma, "Price is above VWAP and EMA20", "Price is not above both VWAP and EMA20"),
       passFailReason(emaStacked, "EMA20 is above EMA50", "EMA20 is not above EMA50"),
-      passFailReason(changePass, `Daily change is above +${threshold.minDailyChangePct}%`, `Daily change is not above +${threshold.minDailyChangePct}%`),
+      passFailReason(
+        sessionChangePass,
+        `Session change is above +${threshold.minDailyChangePct}%`,
+        sessionChangeReason(features.sessionChangePercent, threshold.minDailyChangePct),
+      ),
       passFailReason(volumePass, "Latest volume is increasing", increasingVolumeReason(features.latest.volume, features.previous?.volume ?? null)),
       passFailReason(liquidEnough, "Quote volume passes liquidity recheck", "Quote volume is below liquidity recheck"),
     ],
     evidence: {
       rvol: round(features.rvol ?? 0, 2),
       close: round(features.latest.close),
+      open: round(quote.open),
+      previousClose: round(quote.previousClose),
       vwap: round(features.vwap),
       ema20: round(features.ema20),
       ema50: round(features.ema50),
       dailyChangePercent: round(features.dailyChangePercent, 2),
+      gapPercent: features.gapPercent === null ? null : round(features.gapPercent, 2),
+      sessionChangePercent: features.sessionChangePercent === null ? null : round(features.sessionChangePercent, 2),
       latestVolume: features.latest.volume,
       previousVolume: features.previous?.volume ?? 0,
       quoteVolume: quote.volume,
       minRvol: threshold.minRvol,
-      minDailyChangePercent: threshold.minDailyChangePct,
+      minSessionChangePercent: threshold.minDailyChangePct,
       minQuoteVolumeShares: threshold.minQuoteVolumeShares,
     },
   };
+}
+
+function sessionChangeReason(value: number | null, threshold: number): string {
+  if (value === null) return "Session change is unavailable (today's open is missing)";
+  return `Session change ${round(value, 2)}% is not above +${threshold}%`;
 }
 
 export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: Quote, profile = DEFAULT_TRADING_PROFILE): ScannerHit {
@@ -430,7 +460,9 @@ export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRAD
     {
       setup: "breakout_retest",
       state:
-        latest.low <= features.priorHigh + atr * profile.setups.breakoutRetest.retestAtrTolerance && latest.close > features.priorHigh && bullishCandle
+        Math.abs(latest.low - features.priorHigh) <= atr * profile.setups.breakoutRetest.retestAtrTolerance &&
+        latest.close > features.priorHigh &&
+        bullishCandle
           ? "triggered"
           : latest.close > features.priorHigh
             ? "watching"
