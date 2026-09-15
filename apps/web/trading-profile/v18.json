@@ -19,9 +19,9 @@
         },
         "scanners": {
             "momentum": {
-                "minRvol": 0.8,
+                "minRvol": 0.5,
                 "minDailyChangePct": 0.3,
-                "minQuoteVolumeShares": 300000
+                "minQuoteVolumeShares": 25000
             },
             "breakoutCandidate": {
                 "resistanceAtrTolerance": 0.5,
@@ -45,7 +45,7 @@
             }
         },
         "quality": {
-            "minScore": 60,
+            "minScore": 50,
             "maxCurrentSpreadBps": 75,
             "minRewardRisk": 2.5,
             "minRewardCents": 2,
@@ -62,7 +62,7 @@
             "entryEndMinutes": 930
         },
         "observation": {
-            "windowBars": 6,
+            "windowBars": 3,
             "barIntervalMinutes": 5,
             "maxWindowMinutes": 240,
             "continuationGate": {

@@ -102,7 +102,7 @@ The active work is now the **single-day autonomous replay simulator** below.
 - [x] Track open/pending position state in memory after an `ENTER` decision.
 - [x] Feed simulated `hasOpenPosition`, `hasActivePlanOrEntry`, and sandbox context into the same quality gate inputs the worker uses.
 - [x] Render later bars as `HOLD` instead of repeated `ENTER` decisions while simulated position state is open.
-- [ ] Add cooldown/duplicate signal tracking beyond open-position state.
+- [x] Add cooldown/duplicate signal tracking beyond open-position state.
 - **Acceptance:** after an entry is open, subsequent bars for the same symbol produce `HOLD` or duplicate/open-position rejection, not repeated new entries.
 
 ### Task B.3: Simulate autonomous entry planning and risk approval
@@ -111,7 +111,7 @@ The active work is now the **single-day autonomous replay simulator** below.
 - [x] Apply `riskPerTradePct`, max positions, daily loss, drawdown, exposure, liquidity participation, and cash limits through the production risk policy.
 - [x] On approval, create a simulated entry order/trade object in memory with entry, stop, target, quantity, risk amount, and buying power.
 - [x] On rejection, convert the candidate row to `REJECT` and preserve production risk reason codes.
-- [ ] Wire full deterministic trade-planning contract once execution/fill simulation is added.
+- [x] Wire full deterministic trade-planning contract once execution/fill simulation is added.
 - **Acceptance:** risk rejection reasons match production reason codes where applicable.
 
 ---
@@ -121,21 +121,21 @@ The active work is now the **single-day autonomous replay simulator** below.
 ### Task C.1: Entry fill model
 
 - [x] Fill approved entries using next executable bar plus configured spread/slippage/commission assumptions.
-- [ ] Respect volume/participation limits.
-- [ ] Record rejected/unfilled entries explicitly.
+- [x] Respect volume/participation limits.
+- [x] Record rejected/unfilled entries explicitly.
 - **Acceptance:** no fill can use a price from before the entry decision.
 
 ### Task C.2: Hold-state replay
 
-- [ ] While a position is open, every subsequent bar records `HOLD` with current unrealized P/L, MAE, MFE, stop distance, and target distance.
-- [ ] Simulated portfolio equity updates on each bar.
+- [x] While a position is open, every subsequent bar records `HOLD` with current unrealized P/L, MAE, MFE, stop distance, and target distance.
+- [x] Simulated portfolio equity updates on each bar.
 - **Acceptance:** timeline shows continuous position state until exit.
 
 ### Task C.3: Exit simulation
 
-- [ ] Exit on stop, target, profile observation timeout, continuation-gate timeout, or end-of-day forced exit according to production profile semantics.
-- [ ] If stop and target touch in the same OHLC bar, use a documented conservative ordering rule.
-- [ ] Apply exit costs and update realized P/L.
+- [x] Exit on stop, target, profile observation timeout, continuation-gate timeout, or end-of-day forced exit according to production profile semantics.
+- [x] If stop and target touch in the same OHLC bar, use a documented conservative ordering rule.
+- [x] Apply exit costs and update realized P/L.
 - **Acceptance:** tests cover stop, target, timeout, end-of-day, and same-bar ambiguity.
 
 ---
@@ -144,21 +144,21 @@ The active work is now the **single-day autonomous replay simulator** below.
 
 ### Task D.1: Add replay CLI
 
-- [ ] Add `apps/web/scripts/replay-trading-day.ts`.
-- [ ] Support:
+- [x] Add `apps/web/scripts/replay-trading-day.ts`.
+- [x] Support:
   - `--profile=<path|DEFAULT>`
   - `--symbol=<ticker>`
   - `--date=YYYY-MM-DD`
   - `--balance=<cad>`
   - `--interval=1m|5m|15m|30m|1h`
   - `--json`
-- [ ] Fetch bars after market close using existing `marketDataService.getBars`.
-- [ ] Filter bars to the requested Toronto trading session.
+- [x] Fetch bars after market close using existing `marketDataService.getBars`.
+- [x] Filter bars to the requested Toronto trading session.
 - **Acceptance:** command prints a readable timeline and summary for one symbol/day.
 
 ### Task D.2: Report profile efficiency
 
-- [ ] Summary includes:
+- [x] Summary includes:
   - total trades,
   - wins/losses,
   - realized P/L,
@@ -167,8 +167,8 @@ The active work is now the **single-day autonomous replay simulator** below.
   - max adverse/favorable excursion,
   - number of rejected entries by reason,
   - time spent waiting/holding.
-- [ ] If no trades occur, report the dominant blockers rather than implying failure.
-- [ ] Verdict should be `GOOD_DAY`, `BAD_DAY`, or `INCONCLUSIVE_SAMPLE`, never global `PASS`/`FAIL` from one day.
+- [x] If no trades occur, report the dominant blockers rather than implying failure.
+- [x] Verdict should be `GOOD_DAY`, `BAD_DAY`, or `INCONCLUSIVE_SAMPLE`, never global `PASS`/`FAIL` from one day.
 - **Acceptance:** one-day replay explains behavior even when no trade is taken.
 
 ---
@@ -178,9 +178,11 @@ The active work is now the **single-day autonomous replay simulator** below.
 These are useful after the one-symbol/day replay is correct.
 
 - [ ] Replay multiple symbols for the same day with shared portfolio state.
-- [ ] Replay multiple historical days sequentially.
-- [ ] Compare `v18.json` against a candidate profile on the same replay days.
-- [ ] Add aggregate metrics across days.
+  - [x] CLI can batch multiple symbols as independent per-symbol runs.
+  - [ ] Core replay still needs true shared cross-symbol portfolio/order state.
+- [x] Replay multiple historical days sequentially.
+- [x] Compare `v18.json` against a candidate profile on the same replay days.
+- [x] Add aggregate metrics across days.
 
 ---
 
@@ -224,4 +226,4 @@ pnpm --filter web type-check
 
 ## Next action
 
-Finish the remaining **Task C.1** edge cases: volume/participation-limited fills and explicit unfilled/rejected entry records. Then continue **Task C.2**: per-bar hold-state replay with unrealized P/L, MAE/MFE, and equity updates.
+Finish true Phase E shared portfolio replay by adding a core multi-symbol replay contract that interleaves bars across symbols and applies one shared cash/risk/open-position state across the day.
