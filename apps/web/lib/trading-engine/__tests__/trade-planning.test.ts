@@ -87,7 +87,10 @@ describe("buildDeterministicTradePlan", () => {
       symbol: "SHOP.TO",
       direction: "LONG",
       timeExitAt: "2026-09-08T19:50:00.000Z",
-      observationDeadline: "2026-09-08T14:15:00.000Z",
+      // Bar-aligned deadline: end of entry bar (14:05) + 3 observation bars
+      // = 14:20. The previous ms-aligned formula produced 14:15 which landed
+      // in the same wall-clock window as the entry bar's close.
+      observationDeadline: "2026-09-08T14:20:00.000Z",
       createdAt: asOf,
     });
     expect(result.plan.entry).toEqual({
@@ -121,6 +124,39 @@ describe("buildDeterministicTradePlan", () => {
 
   it("is deterministic for equivalent inputs", () => {
     expect(plan()).toEqual(plan());
+  });
+
+  it("bar-aligns the observation deadline to the next bar boundary", () => {
+    // Mid-bar entry at 14:00:23 should produce deadline = end of entry bar
+    // (14:05:00) + windowBars × barInterval. With DEFAULT_TRADING_PROFILE
+    // (windowBars=3, barIntervalMinutes=5) that's 14:20:00 — NOT 14:15:23,
+    // which is what the old ms-aligned formula produced and which landed in
+    // the same wall-clock window as the entry bar's close.
+    const result = plan({ asOf: "2026-09-08T14:00:23.000Z" });
+
+    expect(result.outcome).toBe("PLANNED");
+    if (result.outcome !== "PLANNED") return;
+    expect(result.plan.observationDeadline).toBe("2026-09-08T14:20:00.000Z");
+  });
+
+  it("matches the continuation-gate extension anchor for back-to-back extensions", () => {
+    // Both the initial deadline (planning) and the extension (sweep) anchor
+    // on `nextBarBoundaryClose + windowBars × barInterval`. Verify the
+    // planning-side formula matches that anchor so the gate's extension is
+    // a no-op offset from the initial deadline's bar boundary.
+    const midBar = "2026-09-08T14:00:23.000Z";
+    const result = plan({ asOf: midBar });
+    if (result.outcome !== "PLANNED") return;
+
+    const intervalMs = DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes * 60_000;
+    const initialDeadline = new Date(result.plan.observationDeadline).getTime();
+
+    // Anchor = end of entry bar + windowBars × barInterval. Both planning
+    // and the sweep's extendEpisodeDeadline should produce the same value.
+    const entryBarClose = Math.floor(new Date(midBar).getTime() / intervalMs) * intervalMs + intervalMs;
+    const expectedAnchor = entryBarClose
+      + DEFAULT_TRADING_PROFILE.observation.windowBars * intervalMs;
+    expect(initialDeadline).toBe(expectedAnchor);
   });
 
   it("uses the XTSE early-close forced-exit time for day plans", () => {

@@ -249,7 +249,9 @@ describe("autonomous paper engine checkpoint", () => {
     expect(mocks.createOrLinkTradeEpisodeForPlan).toHaveBeenCalledWith({
       planId: "plan-record-1",
       entryOrderId: "entry-order-1",
-      observationDeadline: new Date("2026-09-08T14:15:00.000Z"),
+      // Bar-aligned deadline: end of entry bar (14:05) + 3 observation bars
+      // = 14:20 (DEFAULT profile has windowBars=3, barIntervalMinutes=5).
+      observationDeadline: new Date("2026-09-08T14:20:00.000Z"),
       now: asOf,
     });
     expect(mocks.journalSignalTriggered).toHaveBeenCalledWith(expect.objectContaining({

@@ -12,12 +12,24 @@ import {
 } from "./continuation-gate";
 
 /**
- * Round a timestamp up to the close of the bar it falls in.
- * Bar boundaries are aligned to multiples of `barIntervalMinutes` from the
- * Unix epoch. A non-positive interval returns the timestamp unchanged so
- * callers don't silently produce an infinite loop.
+ * Round a timestamp up to the close of the bar it falls in. Bar boundaries
+ * are aligned to multiples of `barIntervalMinutes` from the Unix epoch.
+ *
+ * A non-positive interval returns the timestamp unchanged so callers don't
+ * silently produce an infinite loop.
+ *
+ * Exported so the planning layer can use the same anchor as the observation
+ * sweep: `nextBarBoundaryClose(fillTime) + windowBars × barInterval`. Without
+ * this, the initial `observationDeadline` is computed as
+ * `asOf + windowBars × barInterval` (ms-aligned from the exact fill timestamp)
+ * and an entry at 17:35:12 with `windowBars=1, interval=5` lands at 17:40:12 —
+ * still inside the entry bar — instead of the entry bar's close (17:40:00)
+ * plus one observation bar (17:45:00).
  */
-function nextBarBoundaryClose(fillTime: Date, barIntervalMinutes: number): Date {
+export function nextBarBoundaryClose(
+  fillTime: Date,
+  barIntervalMinutes: number,
+): Date {
   if (barIntervalMinutes <= 0) return fillTime;
   const intervalMs = barIntervalMinutes * 60_000;
   const bucketStart = Math.floor(fillTime.getTime() / intervalMs) * intervalMs;

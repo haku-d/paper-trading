@@ -10,6 +10,7 @@ import {
 import { RiskDecisionSchema } from "./risk-policy";
 import { TradingProfileSnapshotSchema } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
+import { nextBarBoundaryClose } from "./observation-window";
 
 const decimalString = z.string().regex(/^\d+(?:\.\d+)?$/, "Expected a non-negative decimal string");
 const positiveDecimalString = decimalString.refine((value) => new Decimal(value).gt(0), "Expected a positive decimal string");
@@ -239,7 +240,17 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
       },
       timeExitAt: session.forcedExitAt?.toISOString(),
       observationDeadline: new Date(
-        asOf.getTime() + profile.observation.windowBars * profile.observation.barIntervalMinutes * 60_000,
+        // Bar-aligned deadline: end of the entry bar + `windowBars` more bars.
+        // This is the same anchor the observation sweep uses when extending,
+        // so the initial deadline and any continuation-gate extension are
+        // consistent. Without the bar-alignment a fill at 17:35:12 with
+        // windowBars=1 lands the deadline at 17:40:12 — still inside the entry
+        // bar — instead of the entry bar's close (17:40:00) plus one
+        // observation bar (17:45:00).
+        nextBarBoundaryClose(asOf, profile.observation.barIntervalMinutes).getTime()
+          + profile.observation.windowBars
+            * profile.observation.barIntervalMinutes
+            * 60_000,
       ).toISOString(),
       idempotencyKey: planId,
       createdAt: snapshot.asOf,
