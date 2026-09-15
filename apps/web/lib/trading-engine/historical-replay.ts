@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AnalysisInterval } from "@/lib/validations/analysis";
 import type { ForwardPerformanceBar } from "./forward-performance";
 import {
   deriveDefaultEntryPlanner,
@@ -7,7 +8,7 @@ import {
   getTorontoSessionDate,
   type SetupSignal,
 } from "./rules-analysis";
-import type { ReplayBacktestInput, ReplaySession, ReplaySignal } from "./backtesting";
+import { BacktestFillModelSchema, type ReplayBacktestInput, type ReplaySession, type ReplaySignal } from "./backtesting";
 import { STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import {
   DEFAULT_TRADING_PROFILE,
@@ -47,7 +48,7 @@ export interface HistoricalReplayInput {
   /** Maximum intraday bars to retain per symbol (default: 120, matching shadow analysis). */
   maxBars?: number;
   /** Bar interval to use; default `5m` mirrors the live decision cadence. */
-  interval?: string;
+  interval?: AnalysisInterval;
   /** Deterministic random seed for signal-id generation. */
   randomSeed: string;
   /** Wall-clock anchor for `asOf` and `universeSnapshotAt`. */
@@ -99,7 +100,7 @@ const LOOKBACK_RANGE_FOR_INTERVAL: Record<string, string> = {
   "1h": "730d",
 };
 
-function rangeForInterval(interval: string): string {
+function rangeForInterval(interval: AnalysisInterval): string {
   return LOOKBACK_RANGE_FOR_INTERVAL[interval] ?? "60d";
 }
 
@@ -234,7 +235,7 @@ async function loadSessionSymbolSignals(args: {
   symbol: string;
   dailyBars: Bar[];
   intradayBars: Bar[];
-  interval: string;
+  interval: AnalysisInterval;
   anchoredNow: Date;
   strategyVersionId: string;
   randomSeed: string;
@@ -321,7 +322,8 @@ async function loadSessionSymbolSignals(args: {
 
     for (const setup of triggered) {
       const triggerPrice = Number(setup.evidence.close ?? quote.price);
-      const stopPrice = Math.max(0.01, triggerPrice - (analysis.decisionEvidence.technicalFeatures?.atr14 ?? triggerPrice * 0.02));
+      const atr14 = Number(setup.evidence.atr14 ?? triggerPrice * 0.02);
+      const stopPrice = Math.max(0.01, triggerPrice - atr14);
       const risk = Math.max(0.01, triggerPrice - stopPrice);
       const targetPrice = triggerPrice + risk * profile.quality.minRewardRisk;
 
@@ -597,7 +599,7 @@ export async function loadHistoricalReplay(
       datasetVersion: `historical-${interval}-${input.now.toISOString().slice(0, 10)}-${input.randomSeed}`,
       engineVersion: "engine-v1",
       randomSeed: input.randomSeed,
-      fillModel: {},
+      fillModel: BacktestFillModelSchema.parse({}),
       benchmark: "EQUAL_WEIGHT_UNIVERSE",
     },
     sessions: replaySessions,

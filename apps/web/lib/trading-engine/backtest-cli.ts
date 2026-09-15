@@ -230,7 +230,7 @@ export function formatBacktestPretty(result: BacktestCliResult): string {
     for (const [symbol, info] of [...bySymbol.entries()].sort((a, b) => b[1].count - a[1].count)) {
       lines.push(`  ${pad(symbol, 9)} | ${pad(info.count, 11)} | ${info.reason}`);
     }
-    if (result.signals === undefined || (result.run.signalsCount === 0 && bySymbol.size > 0)) {
+    if (result.run.signalsCount === 0 && bySymbol.size > 0) {
       lines.push("");
       lines.push("  → 0 signals because every (session, symbol) pair was skipped before reaching the analyzer.");
       lines.push("    Common causes: profile mandate (price band, ADV, dollar volume), data fetch failures.");
@@ -543,7 +543,7 @@ export type ParsedBacktestCli =
 export function parseBacktestCliArgs(argv: readonly string[]): ParsedBacktestCli {
   const parsed = parseArgs(argv);
   if (parsed.kind === "help") return { kind: "help" };
-  if (parsed.kind === "error") return { kind: "error", message: parsed.message };
+  if (parsed.kind === "error") return { kind: "error", message: parsed.message ?? "Invalid arguments" };
   try {
     return { kind: "args", args: BacktestCliArgsSchema.parse(parsed.value) };
   } catch (error) {

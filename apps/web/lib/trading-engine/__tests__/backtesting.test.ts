@@ -141,6 +141,7 @@ function backtestInput(overrides: Partial<ReplayBacktestInput> = {}): ReplayBack
         commissionPerShare: "0.01",
         minimumCommission: "1.00",
       },
+      benchmark: "NONE",
     },
     sessions: [{ sessionId: "session-1", sessionDate: "2026-09-08", signals: [signal()] }],
     ...overrides,

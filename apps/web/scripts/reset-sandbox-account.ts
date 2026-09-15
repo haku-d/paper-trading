@@ -102,7 +102,9 @@ async function main(): Promise<void> {
     });
     const signalIds = planRows.map((p) => p.signalId).filter((id): id is string => Boolean(id));
     if (signalIds.length === 0) return { count: 0 };
-    return prisma.scannerDecisionRecord.deleteMany({ where: { signalId: { in: signalIds } } });
+    // ScannerDecision rows are keyed by profile/strategy/symbol/barTime and do not
+    // carry accountId or signalId, so account-scoped reset cannot safely target them.
+    return { count: 0 };
   });
   await del("RiskDecisionRecord", () =>
     prisma.riskDecisionRecord.deleteMany({ where: { accountId: account.id } }),

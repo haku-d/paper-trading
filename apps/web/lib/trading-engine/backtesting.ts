@@ -90,6 +90,7 @@ export const ReplayBacktestInputSchema = z.object({
 
 export type BacktestFillModel = z.infer<typeof BacktestFillModelSchema>;
 export type ReplaySignal = z.infer<typeof ReplaySignalSchema>;
+export type ReplaySession = z.infer<typeof ReplaySessionSchema>;
 export type ReplayBacktestInput = z.infer<typeof ReplayBacktestInputSchema>;
 
 export type BacktestTradeResult = {

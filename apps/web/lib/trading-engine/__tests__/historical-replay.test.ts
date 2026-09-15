@@ -73,7 +73,7 @@ function buildIntradayBars(symbol: string, sessionDate: string): Bar[] {
 }
 
 function buildDailyBars(_symbol: string = "SHOP.TO"): Bar[] {
-  const baseSeconds = Math.floor(new Date(`${symbol}-2026-06-01`).getTime() / 1000) / 1000;
+  const baseSeconds = Math.floor(new Date("2026-06-01T00:00:00.000Z").getTime() / 1000);
   const daySeconds = 24 * 60 * 60;
   return Array.from({ length: 30 }, (_, i) => ({
     time: Math.floor(baseSeconds) + i * daySeconds,
