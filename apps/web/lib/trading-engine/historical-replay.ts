@@ -284,7 +284,7 @@ async function loadSessionSymbolSignals(args: {
       return { sessionId: session.sessionId, symbol, signals: [], intradayBars, mandateFailureReason: failureReason };
     }
 
-    const planner = deriveDefaultEntryPlanner(intradayBars, quote);
+    const planner = deriveDefaultEntryPlanner(intradayBars, quote, backtestProfile);
     const analysis = generateRulesBasedStockAnalysisWithEvidence({
       symbol,
       quote: { ...quote, updatedAt: anchoredNow.toISOString() },

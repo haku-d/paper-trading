@@ -218,7 +218,7 @@ async function analyzeSymbol(
     news: news.slice(0, MAX_NEWS_FOR_RULES_ENGINE),
     interval: DECISION_BARS_INTERVAL,
     mandateInterval: DECISION_BARS_INTERVAL,
-    planner: deriveDefaultEntryPlanner(bars, quote),
+    planner: deriveDefaultEntryPlanner(bars, quote, profileSnapshot),
     hardGateContext: { isSandboxAccount: true },
     tradingProfile: profileSnapshot,
     now,

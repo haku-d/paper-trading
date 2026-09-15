@@ -612,7 +612,9 @@ function buildSimulatedEntryTrade(input: {
 
   const entry = decimal(Number(triggered.evidence.close ?? input.context.decisionBar.close));
   const atr = decimal(Number(triggered.evidence.atr14 ?? entry.mul(0.02).toNumber()));
-  const stop = Decimal.max(decimal("0.01"), entry.sub(atr));
+  const minimumStopRisk = decimal(input.replay.profile.quality.minStopCents).div(100);
+  const riskDistance = Decimal.max(atr, minimumStopRisk);
+  const stop = Decimal.max(decimal("0.01"), entry.sub(riskDistance));
   const riskPerShare = entry.sub(stop);
   if (entry.lte(0) || riskPerShare.lte(0)) return { rejectedReasonCodes: ["REPLAY_INVALID_ENTRY_OR_STOP"] };
   const target = entry.plus(riskPerShare.mul(input.replay.profile.quality.minRewardRisk));
@@ -771,7 +773,7 @@ export function buildDayReplayTimelineFromRules(
     }
 
     const quote = buildReplayQuoteFromContext(context);
-    const planner = deriveDefaultEntryPlanner(context.visibleIntradayBars, quote);
+    const planner = deriveDefaultEntryPlanner(context.visibleIntradayBars, quote, input.profile);
     const hasOpenPosition = positionState === "OPEN" || positionState === "PENDING_ENTRY";
     const decisionTimeMs = new Date(context.decisionBarTime).getTime();
     const hasDuplicateSignal = qualityPassedSignalTimes.has(decisionTimeMs);
@@ -819,7 +821,7 @@ export function buildDayReplayTimelineFromRules(
     let simulatedOrder: Record<string, string> | null = entryFillOrder;
     let rowUnrealizedPnl = decimal(0);
     let rowRealizedPnl = decimal(0);
-    let rowEquity = decimal(input.initialBalance);
+    let rowEquity = cashAvailable;
 
     if (!hasOpenPosition && rowDecision === "ENTER") {
       const entry = buildSimulatedEntryTrade({

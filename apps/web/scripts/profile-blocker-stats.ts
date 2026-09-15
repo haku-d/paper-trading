@@ -331,7 +331,7 @@ async function analyzeSymbol(
   const dailyBars = getCompletedDailyBarsForMandate(dailyResult.bars, quote.marketState, now);
   const cappedNews = news.slice(0, MAX_NEWS_FOR_RULES_ENGINE);
 
-  const derivedPlanner = deriveDefaultEntryPlanner(bars, quote);
+  const derivedPlanner = deriveDefaultEntryPlanner(bars, quote, profileSnapshot);
   const { analysis, decisionEvidence } = generateRulesBasedStockAnalysisWithEvidence({
     symbol,
     quote,

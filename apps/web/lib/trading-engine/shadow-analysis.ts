@@ -133,7 +133,7 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
       })).snapshot
     : undefined;
 
-  const derivedPlanner = input.planner ?? deriveDefaultEntryPlanner(bars, quote);
+  const derivedPlanner = input.planner ?? deriveDefaultEntryPlanner(bars, quote, tradingProfile);
 
   const { analysis, decisionEvidence } = generateRulesBasedStockAnalysisWithEvidence({
     symbol: input.symbol,

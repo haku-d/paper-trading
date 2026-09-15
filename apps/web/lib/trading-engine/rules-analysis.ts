@@ -188,24 +188,26 @@ function calculateAtr14(bars: Bar[]): number | null {
   return average(trueRanges.slice(-14));
 }
 
-export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote): EntryPlannerInput | undefined {
+export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote, profileInput?: TradingProfileSnapshot): EntryPlannerInput | undefined {
   const latest = bars.at(-1);
   const currentPrice = quote.price > 0 ? quote.price : latest?.close;
   if (!currentPrice || currentPrice <= 0 || bars.length < 15) return undefined;
 
+  const profile = resolveTradingProfileSnapshot(profileInput);
   const atr14 = calculateAtr14(bars);
   const atr = atr14 ?? currentPrice * 0.02;
   const entryPrice = currentPrice;
-  const stopLossPrice = Math.max(0.01, entryPrice - atr);
-  const risk = entryPrice - stopLossPrice;
-  const targetPrice = entryPrice + risk * 2;
+  const risk = Math.max(atr, profile.quality.minStopCents / 100);
+  const stopLossPrice = Math.max(0.01, entryPrice - risk);
+  const rewardRiskRatio = Math.max(2, profile.quality.minRewardRisk);
+  const targetPrice = entryPrice + risk * rewardRiskRatio;
 
   return {
     direction: "long",
     entryPrice,
     stopLossPrice,
     targetPrice,
-    riskRewardRatio: 2,
+    riskRewardRatio: rewardRiskRatio,
     targetProfitPercent: ((targetPrice - entryPrice) / entryPrice) * 100,
     maxLossPercent: ((entryPrice - stopLossPrice) / entryPrice) * 100,
   };
@@ -780,8 +782,8 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
   if (risk > 0 && reward / risk < profile.quality.minRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.rewardRiskBelow2R);
   // Absolute cents minimums reject minimum-tick brackets that satisfy the ratio gate but are too
   // tight to be tradeable (e.g. 1-tick risk on a $7 stock at tickSize=0.01).
-  if (risk > 0 && reward * 100 < profile.quality.minRewardCents) reasons.push(QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum);
-  if (risk > 0 && risk * 100 < profile.quality.minStopCents) reasons.push(QUALITY_REJECTION_REASONS.stopCentsBelowMinimum);
+  if (risk > 0 && reward * 100 + 1e-9 < profile.quality.minRewardCents) reasons.push(QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum);
+  if (risk > 0 && risk * 100 + 1e-9 < profile.quality.minStopCents) reasons.push(QUALITY_REJECTION_REASONS.stopCentsBelowMinimum);
   if (stopAtrMultiple < profile.quality.minStopAtrMultiple || stopAtrMultiple > profile.quality.maxStopAtrMultiple) reasons.push(QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange);
   if (chaseAtrMultiple > profile.quality.maxEntryChaseAtr) reasons.push(QUALITY_REJECTION_REASONS.entryChaseExceedsAtrLimit);
   if (Number.isFinite(resistanceHeadroom) && resistanceHeadroom < risk * profile.quality.minResistanceRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.resistanceHeadroomBelow2R);

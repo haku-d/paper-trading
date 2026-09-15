@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateTechnicalFeatures,
+  deriveDefaultEntryPlanner,
   detectSetups,
   generateRulesBasedStockAnalysis,
   generateRulesBasedStockAnalysisWithEvidence,
@@ -81,6 +82,20 @@ function makeTwoSessionBars(): Bar[] {
 }
 
 describe("rules-based trading analysis", () => {
+  it("derives default entry planner targets from the active profile reward/risk", () => {
+    const profile = makeTradingProfile({
+      quality: {
+        ...DEFAULT_TRADING_PROFILE.quality,
+        minRewardRisk: 2.5,
+        minStopCents: 50,
+      },
+    });
+    const planner = deriveDefaultEntryPlanner(makeMomentumBars(), quote, profile);
+
+    expect(planner?.riskRewardRatio).toBe(2.5);
+    expect((planner?.entryPrice ?? 0) - (planner?.stopLossPrice ?? 0)).toBeCloseTo(0.5);
+    expect(planner?.targetPrice).toBeCloseTo((planner?.entryPrice ?? 0) + ((planner?.entryPrice ?? 0) - (planner?.stopLossPrice ?? 0)) * 2.5);
+  });
   it("passes Momentum Scanner A when RVOL, VWAP, EMA stack, daily change, and volume rules align", () => {
     const bars = makeMomentumBars();
     const features = calculateTechnicalFeatures(bars, quote);
