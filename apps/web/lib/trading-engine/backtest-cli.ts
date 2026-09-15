@@ -60,6 +60,12 @@ export interface BacktestCliResult {
   forwardPerformance: ForwardPerformanceTable;
   trades: BacktestTradeResult[];
   perWindowMetrics?: BacktestCliWindowSummary[];
+  /** Why the loader skipped a (session, symbol) pair (mandate or fetch failure). */
+  skippedSymbols?: Array<{ sessionId: string; sessionDate: string; symbol: string; reason: string }>;
+  /** (session, symbol) pairs where analyzers ran but no setup passed the quality gate. */
+  rejectedSetups?: Array<{ sessionId: string; sessionDate: string; symbol: string; reason: string }>;
+  /** Per-symbol bar window actually loaded from Yahoo (first/last bar date). */
+  barCoverage?: Array<{ symbol: string; firstBarDate: string; lastBarDate: string }>;
 }
 
 export interface BacktestCliError {
@@ -207,6 +213,101 @@ export function formatBacktestPretty(result: BacktestCliResult): string {
     }
   }
 
+  // Surface skipped symbols so the user understands why signals = 0.
+  // Aggregate by (symbol, reason) to surface the dominant failure mode.
+  if (result.skippedSymbols && result.skippedSymbols.length > 0) {
+    const bySymbol = new Map<string, { count: number; reason: string }>();
+    for (const s of result.skippedSymbols) {
+      const existing = bySymbol.get(s.symbol);
+      if (existing) existing.count += 1;
+      else bySymbol.set(s.symbol, { count: 1, reason: s.reason });
+    }
+    lines.push("");
+    lines.push(`Skipped (${result.skippedSymbols.length} (session, symbol) pairs)`);
+    lines.push("--------");
+    lines.push("  Symbol    | Occurrences | Reason");
+    lines.push("  ----------+-------------+------------------------------------------");
+    for (const [symbol, info] of [...bySymbol.entries()].sort((a, b) => b[1].count - a[1].count)) {
+      lines.push(`  ${pad(symbol, 9)} | ${pad(info.count, 11)} | ${info.reason}`);
+    }
+    if (result.signals === undefined || (result.run.signalsCount === 0 && bySymbol.size > 0)) {
+      lines.push("");
+      lines.push("  → 0 signals because every (session, symbol) pair was skipped before reaching the analyzer.");
+      lines.push("    Common causes: profile mandate (price band, ADV, dollar volume), data fetch failures.");
+      lines.push("    Loosen the profile (e.g. raise maxPriceCad) or switch to symbols inside the mandate band.");
+    }
+  }
+
+  // Surface rejected setups (analyzer ran but no triggered setup, or setup was
+  // rejected by the quality gate). Aggregate by reason so the user can see
+  // which gate is preventing trades.
+  if (result.rejectedSetups && result.rejectedSetups.length > 0) {
+    const byReason = new Map<string, number>();
+    for (const r of result.rejectedSetups) {
+      byReason.set(r.reason, (byReason.get(r.reason) ?? 0) + 1);
+    }
+    lines.push("");
+    lines.push(`Rejected setups (${result.rejectedSetups.length} (session, symbol) pairs)`);
+    lines.push("------------------");
+    lines.push("  Occurrences | Reason");
+    lines.push("  ------------+------------------------------------------");
+    for (const [reason, count] of [...byReason.entries()].sort((a, b) => b[1] - a[1])) {
+      lines.push(`  ${pad(count, 11)} | ${reason}`);
+    }
+    if (result.run.signalsCount === 0 && result.rejectedSetups.length > 0) {
+      lines.push("");
+      lines.push("  → 0 signals because the analyzer ran on every (session, symbol) pair but no");
+      lines.push("    triggered setup passed the quality gate. Loosen profile.quality thresholds");
+      lines.push("    (e.g. lower minScore, relax minRewardRisk, expand entry window).");
+    }
+  }
+
+  // Date-range coverage check: flag when the requested window extends beyond
+  // the bars Yahoo actually returned. Catches the common "5m history is capped"
+  // surprise.
+  if (result.barCoverage && result.barCoverage.length > 0) {
+    const requestedFrom = result.run.dateRange.from;
+    const requestedTo = result.run.dateRange.to;
+    const gaps: Array<{ symbol: string; requested: string; actual: string }> = [];
+    for (const c of result.barCoverage) {
+      if (!c.firstBarDate || !c.lastBarDate) continue;
+      if (c.firstBarDate > requestedFrom || c.lastBarDate < requestedTo) {
+        gaps.push({ symbol: c.symbol, requested: `${requestedFrom}\u2013${requestedTo}`, actual: `${c.firstBarDate}\u2013${c.lastBarDate}` });
+      }
+    }
+    if (gaps.length > 0) {
+      const missingHead = gaps.filter((g) => g.actual > g.requested ? false : g.actual.split("\u2013")[0] > g.requested.split("\u2013")[0]);
+      const missingTail = gaps.filter((g) => {
+        const aParts = g.actual.split("\u2013");
+        const rParts = g.requested.split("\u2013");
+        return aParts[1] < rParts[1];
+      });
+      const strictlyMissing = gaps.filter((g) => !g.actual.includes(g.requested));
+      const shorterThanRequested = gaps.every((g) => {
+        const aRange = new Date(g.actual.split("\u2013")[1]).getTime() - new Date(g.actual.split("\u2013")[0]).getTime();
+        const rRange = new Date(g.requested.split("\u2013")[1]).getTime() - new Date(g.requested.split("\u2013")[0]).getTime();
+        return aRange < rRange;
+      });
+      lines.push("");
+      lines.push("Coverage (actual vs requested)");
+      lines.push("-------------------------");
+      lines.push("  Symbol    | Requested          | Bars cover");
+      lines.push("  ----------+--------------------+--------------------");
+      for (const g of gaps) {
+        lines.push(`  ${pad(g.symbol, 9)} | ${pad(g.requested, 18)} | ${g.actual}`);
+      }
+      lines.push("");
+      if (shorterThanRequested) {
+        lines.push("  → Requested window is wider than what the data source returned.");
+        lines.push("    Yahoo Finance's free 5m endpoint can return only a few days of intraday history");
+        lines.push("    regardless of the '60d' range marker. Switch to a longer interval (15m / 1h)");
+        lines.push("    for older dates, or shorten the --from / --to window.");
+      } else {
+        lines.push("  → Requested window is fully covered. No actual coverage gap detected.");
+      }
+    }
+  }
+
   return lines.join("\n");
 }
 
@@ -267,6 +368,10 @@ function buildResultFromSnapshot(args: {
   };
 
   const engineOutput = runEngine(input);
+  // Enrich skipped symbols with their session date for the CLI warning.
+  const sessionDateBySessionId = new Map<string, string>(
+    args.snapshot.replayInput.sessions.map((s) => [s.sessionId, s.sessionDate]),
+  );
   return {
     run: {
       profile: { id: args.snapshot.replayInput.profile.profileId, name: args.snapshot.replayInput.profile.name },
@@ -286,6 +391,19 @@ function buildResultFromSnapshot(args: {
     metrics: engineOutput.metrics,
     forwardPerformance: engineOutput.forwardPerformance,
     trades: engineOutput.trades,
+    skippedSymbols: args.snapshot.skippedSymbols.map((s) => ({
+      sessionId: s.sessionId,
+      sessionDate: sessionDateBySessionId.get(s.sessionId) ?? "",
+      symbol: s.symbol,
+      reason: s.reason,
+    })),
+    rejectedSetups: args.snapshot.rejectedSetups.map((s) => ({
+      sessionId: s.sessionId,
+      sessionDate: sessionDateBySessionId.get(s.sessionId) ?? "",
+      symbol: s.symbol,
+      reason: s.reason,
+    })),
+    barCoverage: args.snapshot.coverageBySymbol,
   };
 }
 

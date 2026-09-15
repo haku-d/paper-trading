@@ -229,13 +229,14 @@ function getRecentRange(bars: Bar[], lookback: number, excludeLatest = true): Ba
   return bars.slice(Math.max(0, bars.length - lookback - (excludeLatest ? 1 : 0)), end);
 }
 
-function getTorontoSessionDate(timestampSeconds: number): string {
+export function getTorontoSessionDate(timestampSeconds: number | Date): string {
+  const date = timestampSeconds instanceof Date ? timestampSeconds : new Date(timestampSeconds * 1000);
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date(timestampSeconds * 1000));
+  }).format(date);
 }
 
 function getPriorSessionLevels(bars: Bar[]): { high: number | null; low: number | null } {
@@ -537,6 +538,7 @@ function isValidBar(bar: Bar): boolean {
 export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: TechnicalFeatures | null): DataQualityDecision {
   const profile = resolveTradingProfileSnapshot(input.tradingProfile);
   const now = input.now ?? new Date();
+  const backtest = (input as { backtest?: boolean }).backtest === true;
   const quoteTime = Date.parse(input.quote.updatedAt);
   const latestBarTime = features ? features.latest.time * 1000 : NaN;
   const quoteAgeMs = Number.isFinite(quoteTime) ? now.getTime() - quoteTime : Number.POSITIVE_INFINITY;
@@ -550,7 +552,9 @@ export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: Te
     && input.quote.volume >= 0;
   const quoteFresh = quoteAgeMs >= 0 && quoteAgeMs <= profile.dataQuality.maxQuoteAgeMs;
   const barFresh = barAgeMs >= 0 && barAgeMs <= maxBarAgeMs;
-  const marketOpen = getXtseSession(now).isOpen;
+  // For backtests we skip the open-market check entirely: the historical bars
+  // cover a real trading session, but the wall-clock now may be after hours.
+  const marketOpen = backtest ? true : getXtseSession(now).isOpen;
   const quoteNearLatestClose = features
     ? Math.abs(input.quote.price - features.latest.close) / features.latest.close <= percentToRatio(profile.dataQuality.maxQuoteLatestCloseDivergencePct)
     : false;
@@ -730,7 +734,8 @@ function getSpreadBps(quote: Quote): number | null {
   return midpoint > 0 ? ((quote.askPrice - quote.bidPrice) / midpoint) * 10_000 : null;
 }
 
-function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE): boolean {
+function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE, backtest = false): boolean {
+  if (backtest) return true;
   return isXtseEntryWindowOpen(
     { now: () => now },
     {
@@ -747,7 +752,7 @@ function inputAllowsMissingSandboxSpread(profile: TradingProfileSnapshot, quote:
     && quote.askPrice == null;
 }
 
-function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE, hardGateContext?: HardGateContext): string[] {
+function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE, hardGateContext?: HardGateContext, backtest = false): string[] {
   const reasons: string[] = [];
   const spreadBps = getSpreadBps(quote);
 
@@ -755,7 +760,7 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
   if (spreadBps === null && !maySkipMissingSpread) reasons.push(QUALITY_REJECTION_REASONS.spreadUnavailable);
   else if (spreadBps !== null && spreadBps > profile.quality.maxCurrentSpreadBps) reasons.push(QUALITY_REJECTION_REASONS.spreadTooWide);
 
-  if (!isEntryWindowOpen(now, profile)) reasons.push(QUALITY_REJECTION_REASONS.entryWindowClosed);
+  if (!isEntryWindowOpen(now, profile, backtest)) reasons.push(QUALITY_REJECTION_REASONS.entryWindowClosed);
   if (!planner) return [...reasons, QUALITY_REJECTION_REASONS.plannerContextMissing];
   if (!features.atr14 || features.atr14 <= 0) return [...reasons, QUALITY_REJECTION_REASONS.atr14UnavailableForStopDistance];
 
@@ -799,7 +804,7 @@ export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: Te
   if (!scannerHits.some((hit) => hit.passed)) rejectedReasons.push(QUALITY_REJECTION_REASONS.noScannerPassed);
   if (!scoreCard) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreUnavailable);
   if (scoreCard && scoreCard.total < profile.quality.minScore) rejectedReasons.push(QUALITY_REJECTION_REASONS.scoreBelowThreshold);
-  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date(), profile, input.hardGateContext));
+  rejectedReasons.push(...evaluatePlannerQuality(input.planner, features, input.quote, input.now ?? new Date(), profile, input.hardGateContext, Boolean((input as { backtest?: boolean }).backtest)));
 
   return {
     passed: rejectedReasons.length === 0,

@@ -254,6 +254,50 @@ describe("historical-replay loader", () => {
     expect(snapshot.replayInput.sessions[0].signals).toEqual([]);
   });
 
+  it("filters bars per session date so each session sees only its own + prior history", async () => {
+    // Build two distinct dates' worth of bars in one bar set.
+    const sep8Start = Math.floor(new Date("2026-09-08T13:30:00.000Z").getTime() / 1000);
+    const sep11Start = Math.floor(new Date("2026-09-11T13:30:00.000Z").getTime() / 1000);
+    const step = 300;
+    const barsSep8: Bar[] = Array.from({ length: 10 }, (_, i) => ({
+      time: sep8Start + i * step, open: 10, high: 11, low: 9, close: 10 + i * 0.1, volume: 1000,
+    }));
+    const barsSep11: Bar[] = Array.from({ length: 10 }, (_, i) => ({
+      time: sep11Start + i * step, open: 20, high: 21, low: 19, close: 20 + i * 0.1, volume: 1000,
+    }));
+    const allIntraday = [...barsSep8, ...barsSep11].sort((a, b) => a.time - b.time);
+    service.getBars.mockImplementation(async (symbol: string, interval: string, _range: string) => {
+      const sessionDate = FIXED_NOW.toISOString().slice(0, 10);
+      if (interval === "1d") return { bars: buildDailyBars(), meta: { symbol } };
+      // The CLI test fixture uses Sep 8; return only that day's bars from the mock so per-day filtering is meaningful.
+      if (symbol === "A.TO") return { bars: allIntraday, meta: { symbol } };
+      return { bars: buildIntradayBars(symbol, sessionDate), meta: { symbol } };
+    });
+
+    const sessions = [
+      { sessionId: "s-2026-09-08", sessionDate: "2026-09-08", symbols: ["A.TO"] },
+      { sessionId: "s-2026-09-11", sessionDate: "2026-09-11", symbols: ["A.TO"] },
+    ];
+    const snapshot = await loadHistoricalReplay(
+      { profile: DEFAULT_TRADING_PROFILE, sessions, randomSeed: "seed-perday", now: FIXED_NOW },
+      deps,
+    );
+
+    // Both sessions processed.
+    expect(snapshot.replayInput.sessions).toHaveLength(2);
+    // Coverage reflects the full bar set rather than the last-120 slice.
+    const coverage = snapshot.coverageBySymbol.find((c) => c.symbol === "A.TO");
+    expect(coverage?.firstBarDate).toBe("2026-09-08");
+    expect(coverage?.lastBarDate).toBe("2026-09-11");
+    // Per-day slicing: Sep 8 session sees Sep 8 only (10 bars); Sep 11 session sees Sep 8 + Sep 11 (20 bars).
+    const mergedBars = snapshot.barsBySymbol["A.TO"];
+    expect(mergedBars.length).toBe(30);
+    // Verify date-ordered and covers both days.
+    const dates = new Set(mergedBars.map((b) => new Date(b.time * 1000).toISOString().slice(0, 10)));
+    expect(dates.has("2026-09-08")).toBe(true);
+    expect(dates.has("2026-09-11")).toBe(true);
+  });
+
   it("respects custom profile thresholds when deciding which setup fires", async () => {
     const strictProfile: TradingProfileSnapshot = {
       ...DEFAULT_TRADING_PROFILE,

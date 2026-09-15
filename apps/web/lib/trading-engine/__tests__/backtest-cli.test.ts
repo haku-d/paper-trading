@@ -435,6 +435,67 @@ describe("formatBacktestPretty / formatBacktestJson", () => {
     expect(text).toContain("train 2026-09-01 → 2026-09-02 → test 2026-09-03");
   });
 
+  it("renders skipped-symbols warning when zero signals emitted and skips aggregate by symbol", () => {
+    const withSkipped: BacktestCliResult = {
+      ...sampleResult,
+      run: { ...sampleResult.run, signalsCount: 0 },
+      skippedSymbols: [
+        { sessionId: "s-2026-09-07", sessionDate: "2026-09-07", symbol: "SHOP.TO", reason: "Price is outside CAD 3–30 mandate range" },
+        { sessionId: "s-2026-09-08", sessionDate: "2026-09-08", symbol: "SHOP.TO", reason: "Price is outside CAD 3–30 mandate range" },
+        { sessionId: "s-2026-09-09", sessionDate: "2026-09-09", symbol: "RY.TO", reason: "ADV20 is below 500K shares" },
+      ],
+    };
+    const text = formatBacktestPretty(withSkipped);
+    expect(text).toContain("Skipped (3 (session, symbol) pairs)");
+    expect(text).toContain("SHOP.TO");
+    expect(text).toContain("Price is outside CAD 3");
+    expect(text).toContain("0 signals because every");
+  });
+
+  it("renders coverage section regardless of direction", () => {
+    const withGap: BacktestCliResult = {
+      ...sampleResult,
+      run: { ...sampleResult.run, dateRange: { from: "2026-09-15", to: "2026-09-15" } },
+      barCoverage: [
+        { symbol: "SHOP.TO", firstBarDate: "2026-06-18", lastBarDate: "2026-09-14" },
+      ],
+    };
+    const text = formatBacktestPretty(withGap);
+    expect(text).toContain("Coverage (actual vs requested)");
+    expect(text).toContain("Requested window is fully covered");
+  });
+
+  it("flags Yahoo coverage gap when requested range exceeds actual data", () => {
+    const withGap: BacktestCliResult = {
+      ...sampleResult,
+      run: { ...sampleResult.run, dateRange: { from: "2026-08-01", to: "2026-09-30" } },
+      barCoverage: [
+        { symbol: "SHOP.TO", firstBarDate: "2026-09-11", lastBarDate: "2026-09-14" },
+      ],
+    };
+    const text = formatBacktestPretty(withGap);
+    expect(text).toContain("Coverage (actual vs requested)");
+    expect(text).toContain("Yahoo Finance's free 5m endpoint");
+    expect(text).toContain("2026-09-11\u20132026-09-14");
+  });
+
+  it("renders rejected-setups section aggregating by quality-gate reason", () => {
+    const withRejections: BacktestCliResult = {
+      ...sampleResult,
+      run: { ...sampleResult.run, signalsCount: 0 },
+      rejectedSetups: [
+        { sessionId: "s-2026-09-11", sessionDate: "2026-09-11", symbol: "ARG.TO", reason: "No triggered setup" },
+        { sessionId: "s-2026-09-11", sessionDate: "2026-09-11", symbol: "KEL.TO", reason: "No triggered setup" },
+        { sessionId: "s-2026-09-12", sessionDate: "2026-09-12", symbol: "T.TO", reason: "Score below threshold|Entry window is closed" },
+      ],
+    };
+    const text = formatBacktestPretty(withRejections);
+    expect(text).toContain("Rejected setups (3");
+    expect(text).toContain("No triggered setup");
+    expect(text).toContain("Score below threshold|Entry window is closed");
+    expect(text).toContain("0 signals because the analyzer ran on every");
+  });
+
   it("emits parseable JSON", () => {
     const json = formatBacktestJson(sampleResult);
     const parsed = JSON.parse(json) as BacktestCliResult;

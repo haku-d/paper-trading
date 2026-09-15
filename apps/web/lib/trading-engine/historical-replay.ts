@@ -4,6 +4,7 @@ import {
   deriveDefaultEntryPlanner,
   evaluateMandateEligibility,
   generateRulesBasedStockAnalysisWithEvidence,
+  getTorontoSessionDate,
   type SetupSignal,
 } from "./rules-analysis";
 import type { ReplayBacktestInput, ReplaySession, ReplaySignal } from "./backtesting";
@@ -84,6 +85,10 @@ export interface HistoricalReplaySnapshot {
   signalsBySession: Record<string, ReplaySignal[]>;
   barsBySymbol: Record<string, ForwardPerformanceBar[]>;
   skippedSymbols: Array<{ sessionId: string; symbol: string; reason: string }>;
+  /** Symbols that passed mandate filtering but were rejected by the analyzer's quality gate. */
+  rejectedSetups: Array<{ sessionId: string; symbol: string; reason: string }>;
+  /** Per-symbol first/last available bar date — used to detect coverage gaps. */
+  coverageBySymbol: Array<{ symbol: string; firstBarDate: string; lastBarDate: string }>;
 }
 
 const LOOKBACK_RANGE_FOR_INTERVAL: Record<string, string> = {
@@ -200,12 +205,27 @@ interface SessionSymbolResult {
   symbol: string;
   signals: ReplaySignal[];
   intradayBars: Bar[];
+  mandateFailureReason?: string;
+  qualityRejectionReason?: string;
+}
+
+/**
+ * Compute the latest bar's session date in Toronto time, used to determine
+ * which session a bar belongs to for the per-day slicing.
+ */
+function barSessionDateInToronto(seconds: number): string {
+  const date = new Date(seconds * 1000);
+  return getTorontoSessionDate(date);
 }
 
 /**
  * Load every signal the rules engine would have generated for one
  * `(session, symbol)` pair, plus the trimmed intraday bars needed by the
  * forward-performance sweep.
+ *
+ * The bars are passed in already sliced to the session's window (the most
+ * recent `maxBars` bars up to and including the last bar of `sessionDate`).
+ * The caller's outer loop is responsible for fetching + slicing.
  */
 async function loadSessionSymbolSignals(args: {
   deps: HistoricalReplayDeps;
@@ -213,72 +233,89 @@ async function loadSessionSymbolSignals(args: {
   session: HistoricalReplaySession;
   symbol: string;
   dailyBars: Bar[];
+  intradayBars: Bar[];
   interval: string;
-  maxBars: number;
-  now: Date;
+  anchoredNow: Date;
   strategyVersionId: string;
   randomSeed: string;
 }): Promise<SessionSymbolResult | null> {
-  const { deps, profile, session, symbol, dailyBars, interval, maxBars, now, strategyVersionId, randomSeed } = args;
+  const { deps, profile, session, symbol, dailyBars, intradayBars, interval, anchoredNow, strategyVersionId, randomSeed } = args;
   const logger = deps.logger ?? console;
 
   try {
-    const [quote, intradayResult] = await Promise.all([
-      deps.marketDataService.getQuote(symbol),
-      deps.marketDataService.getBars(symbol, interval, rangeForInterval(interval)),
-    ]);
-    const intradayBars = [...intradayResult.bars]
-      .sort((a, b) => a.time - b.time)
-      .slice(-maxBars);
+    const quote = await deps.marketDataService.getQuote(symbol);
 
-    // For backtesting, anchor every downstream call to the latest bar's
-    // timestamp so the engine's freshness/entry-window gates treat historical
-    // bars as fresh. Live trading anchors `now` to wall-clock instead.
-    const lastBarSeconds = intradayBars.at(-1)?.time ?? Math.floor(now.getTime() / 1000);
-    const anchoredNow = new Date(lastBarSeconds * 1000);
+    // Build a backtest-tuned profile: entry window covers the whole day so the
+    // entry-window gate doesn't reject observations of historical bars.
+    const backtestProfile: TradingProfileSnapshot = {
+      ...profile,
+      session: {
+        ...profile.session,
+        entryStartMinutes: 0,
+        entryEndMinutes: 23 * 60 + 59,
+      },
+    };
 
     const mandate = evaluateMandateEligibility({
       symbol,
-      quote,
+      quote: { ...quote, updatedAt: anchoredNow.toISOString() },
       bars: intradayBars,
       dailyBars,
       news: [],
       interval,
       mandateInterval: interval,
-      tradingProfile: profile,
+      tradingProfile: backtestProfile,
       now: anchoredNow,
     });
 
     if (!mandate.passed) {
-      return { sessionId: session.sessionId, symbol, signals: [], intradayBars };
+      // Record the single most relevant failure reason for the user.
+      const reasons = mandate.reasons;
+      const failureReason =
+        reasons.find((r) => r.startsWith("Price is outside")) ??
+        reasons.find((r) => r.startsWith("ADV20 is below") || r.startsWith("Median dollar volume is below")) ??
+        reasons.find((r) => r.startsWith("Currency is not")) ??
+        reasons.find((r) => r.startsWith("Instrument is not")) ??
+        reasons.find((r) => r.startsWith("Fewer than")) ??
+        reasons.find((r) => r.startsWith("Symbol is not")) ??
+        reasons.find((r) => !r.includes("is at least") && !r.includes("is eligible") && !r.includes("is within") && !r.includes("common share") && !r.includes("long-only") && !r.includes("intraday")) ??
+        "mandate failed";
+      return { sessionId: session.sessionId, symbol, signals: [], intradayBars, mandateFailureReason: failureReason };
     }
 
     const planner = deriveDefaultEntryPlanner(intradayBars, quote);
     const analysis = generateRulesBasedStockAnalysisWithEvidence({
       symbol,
-      quote,
+      quote: { ...quote, updatedAt: anchoredNow.toISOString() },
       bars: intradayBars,
       dailyBars,
       news: [],
       interval,
       mandateInterval: interval,
       planner,
-      tradingProfile: profile,
+      // Hard-gate context: treat every backtest as sandbox so the spread gate
+      // tolerates Yahoo's free endpoint, which often returns null bid/ask.
+      hardGateContext: { isSandboxAccount: true },
+      tradingProfile: backtestProfile,
       now: anchoredNow,
-    });
+      backtest: true,
+    } as Parameters<typeof generateRulesBasedStockAnalysisWithEvidence>[0] & { backtest: boolean });
 
     if (!analysis.decisionEvidence.quality?.passed) {
-      return { sessionId: session.sessionId, symbol, signals: [], intradayBars };
+      const rejected = analysis.decisionEvidence.quality?.rejectedReasons ?? [];
+      const qualityRejectionReason =
+        rejected.length > 0 ? rejected.join("|") : "quality gate failed";
+      return { sessionId: session.sessionId, symbol, signals: [], intradayBars, qualityRejectionReason };
     }
 
     const triggered = analysis.decisionEvidence.setupSignals.filter(
       (signal) => signal.state === "triggered",
     );
     if (triggered.length === 0) {
-      return { sessionId: session.sessionId, symbol, signals: [], intradayBars };
+      return { sessionId: session.sessionId, symbol, signals: [], intradayBars, qualityRejectionReason: "no triggered setup" };
     }
 
-    const universeSnapshotAt = pickUniverseSnapshotAt(session.sessionDate, now);
+    const universeSnapshotAt = pickUniverseSnapshotAt(session.sessionDate, anchoredNow);
     const observationBars = Math.max(1, profile.observation.windowBars);
     const signals: ReplaySignal[] = [];
 
@@ -298,7 +335,7 @@ async function loadSessionSymbolSignals(args: {
         stopPrice,
         targetPrice,
         observationBars,
-        exitAtBase: now,
+        exitAtBase: anchoredNow,
       });
 
       const triggerBar = intradayBars[triggerBarIndex];
@@ -312,7 +349,7 @@ async function loadSessionSymbolSignals(args: {
         sessionId: session.sessionId,
         universeSnapshotAt,
         barTime,
-        asOf: now.toISOString(),
+        asOf: anchoredNow.toISOString(),
         universeIncluded: true,
         risk: {
           candidate: {
@@ -359,7 +396,7 @@ async function loadSessionSymbolSignals(args: {
             inputsStale: false,
           },
           profile,
-          asOf: now.toISOString(),
+          asOf: anchoredNow.toISOString(),
         },
         planning: {
           signal: {
@@ -451,27 +488,63 @@ export async function loadHistoricalReplay(
     }),
   );
 
+  // Cache intraday bars per symbol across sessions — they don't change between
+  // session iterations either.
+  const allIntradayBarsBySymbol = new Map<string, Bar[]>();
+  await Promise.all(
+    [...uniqueSymbols].map(async (symbol) => {
+      try {
+        const result = await deps.marketDataService.getBars(symbol, interval, rangeForInterval(interval));
+        allIntradayBarsBySymbol.set(symbol, [...result.bars].sort((a, b) => a.time - b.time));
+      } catch (error) {
+        deps.logger?.warn?.(
+          `[HistoricalReplay] Failed to fetch intraday bars for ${symbol}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        allIntradayBarsBySymbol.set(symbol, []);
+      }
+    }),
+  );
+
   const signalsBySession: Record<string, ReplaySignal[]> = {};
   const barsBySymbol: Record<string, ForwardPerformanceBar[]> = {};
   const skippedSymbols: HistoricalReplaySnapshot["skippedSymbols"] = [];
+  const rejectedSetups: HistoricalReplaySnapshot["rejectedSetups"] = [];
 
   for (const session of input.sessions) {
     signalsBySession[session.sessionId] = [];
     const results = await Promise.all(
-      session.symbols.map((symbol) =>
-        loadSessionSymbolSignals({
+      session.symbols.map((symbol) => {
+        // Per-day slicing: only include bars whose session date (Toronto time) is
+        // on or before the requested session date, then take the trailing
+        // `maxBars` so the analyzer sees recent context plus today's bars.
+        const allBars = allIntradayBarsBySymbol.get(symbol) ?? [];
+        const perDayBars = allBars.filter(
+          (bar) => barSessionDateInToronto(bar.time) <= session.sessionDate,
+        );
+        const lastBarSeconds = perDayBars.at(-1)?.time;
+        const anchoredNow = lastBarSeconds
+          ? new Date(lastBarSeconds * 1000)
+          : input.now;
+        // Show user-visible warning when Yahoo didn't return any bars for this day.
+        if (perDayBars.length === 0) {
+          deps.logger?.warn?.(
+            `[HistoricalReplay] No intraday bars available for ${symbol} on ${session.sessionDate} (last fetched bar was ${allBars.length > 0 ? new Date(allBars.at(-1)!.time * 1000).toISOString().slice(0, 10) : "none"}); skipping.`,
+          );
+        }
+        const intradayBars = perDayBars.slice(-maxBars);
+        return loadSessionSymbolSignals({
           deps,
           profile,
           session,
           symbol,
           dailyBars: dailyBarsBySymbol.get(symbol) ?? [],
+          intradayBars,
           interval,
-          maxBars,
-          now: input.now,
+          anchoredNow,
           strategyVersionId,
           randomSeed: input.randomSeed,
-        }),
-      ),
+        });
+      }),
     );
 
     for (const result of results) {
@@ -483,7 +556,22 @@ export async function loadHistoricalReplay(
         });
         continue;
       }
+      if (result.mandateFailureReason) {
+        skippedSymbols.push({
+          sessionId: session.sessionId,
+          symbol: result.symbol,
+          reason: result.mandateFailureReason,
+        });
+      } else if (result.qualityRejectionReason) {
+        rejectedSetups.push({
+          sessionId: session.sessionId,
+          symbol: result.symbol,
+          reason: result.qualityRejectionReason,
+        });
+      }
       signalsBySession[session.sessionId].push(...result.signals);
+      // Track the full intraday bar set across all sessions for benchmark + forward-performance.
+      // The `result.intradayBars` slice is already subset to the per-session date range.
       const previous = barsBySymbol[result.symbol];
       const merged = previous ? [...previous, ...result.intradayBars] : result.intradayBars;
       barsBySymbol[result.symbol] = merged
@@ -516,7 +604,24 @@ export async function loadHistoricalReplay(
     barsBySymbol,
   };
 
-  return { replayInput, signalsBySession, barsBySymbol, skippedSymbols };
+  // Detect date-range gaps: requested sessions that fall OUTSIDE the window
+  // of available intraday bars (typical when Yahoo's free 5m endpoint caps
+  // at a few days even though the range says "60d"). Sourced from the
+  // outer-loop cache so we report the actual fetched window, not the
+  // per-session slice.
+  const coverageBySymbol: HistoricalReplaySnapshot["coverageBySymbol"] = [];
+  for (const [symbol, bars] of Object.entries(barsBySymbol)) {
+    const fullBars = allIntradayBarsBySymbol.get(symbol) ?? [];
+    if (fullBars.length === 0) {
+      coverageBySymbol.push({ symbol, firstBarDate: "", lastBarDate: "" });
+      continue;
+    }
+    const firstBarDate = new Date(fullBars[0].time * 1000).toISOString().slice(0, 10);
+    const lastBarDate = new Date(fullBars[fullBars.length - 1].time * 1000).toISOString().slice(0, 10);
+    coverageBySymbol.push({ symbol, firstBarDate, lastBarDate });
+  }
+
+  return { replayInput, signalsBySession, barsBySymbol, skippedSymbols, rejectedSetups, coverageBySymbol };
 }
 
 /**

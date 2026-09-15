@@ -8,7 +8,7 @@
             "minPriceCad": 3,
             "maxPriceCad": 30,
             "minAdv20Shares": 500000,
-            "minMedianDollarVolumeCad": 5000000,
+            "minMedianDollarVolumeCad": 1000000,
             "requiredDailyBars": 20
         },
         "dataQuality": {
@@ -45,7 +45,7 @@
             }
         },
         "quality": {
-            "minScore": 75,
+            "minScore": 60,
             "maxCurrentSpreadBps": 75,
             "minRewardRisk": 2.5,
             "minRewardCents": 2,

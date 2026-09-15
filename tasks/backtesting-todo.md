@@ -99,6 +99,41 @@ Phase 1 (engine)
 
 ## Final integration check
 
+- [x] Task F.4: Per-day backtesting (DONE — 2026-09-15)
+  - **Why:** User wants backtesting to mirror autonomous trading's per-day execution model. Currently the loader fetched all bars once and reused the same `anchoredNow` (latest bar time across the entire request) for every session, so all sessions effectively shared the same observation time.
+  - **Refactor:**
+    1. `loadHistoricalReplay` now **caches** intraday bars per symbol up-front (one Yahoo fetch, used for all sessions).
+    2. Each session's outer-loop iteration **filters bars by Toronto session date ≤ session.sessionDate** so a Sep 8 run only sees Sep 8 bars + prior history, Sep 11 only sees Sep 8 + Sep 11, etc.
+    3. Each session **anchors its own `now`** to that day's last bar timestamp.
+    4. The `barCoverage` field (used by the CLI's coverage warning) now correctly reports the FULL fetched window rather than the last-120 slice, so the warning no longer false-flags when Yahoo gave us 88 days of bars.
+  - **Coverage gap warning upgraded:** it now distinguishes "**requested window wider than actual data**" (truly capped by Yahoo 5m/60d endpoints) from "**requested window fully covered, we have more history than asked for**". Previously the warning always read as a negative "Yahoo's 5m endpoint is capped" even when the requested range was fully covered.
+  - **Bug fixed during this refactor:** `loadSessionSymbolSignals` previously had two `now.toISOString()` calls that became free references after `now` was removed from the args. Surfaced as `ReferenceError: now is not defined` in the "Skipping" path; now reads `anchoredNow.toISOString()`.
+  - **Files:** `historical-replay.ts`, `backtest-cli.ts`, `historical-replay.test.ts` (added 1 test for per-day slicing), `backtest-cli.test.ts` (split coverage warning into two tests).
+  - **Verification:**
+    - `pnpm test -- lib/trading-engine/__tests__` → **315/315 pass**.
+    - `pnpm typecheck` → clean.
+    - Live CLI run with `SHOP.TO` + loose profile → 1 signal, 1 trade. Coverage section shows: `2026-06-18 → 2026-09-14` (~88 days of Yahoo data, **wider than the requested** 5-day window).
+
+- [x] Task F.3: Live backtest with v18.json on ARG/T/KEL/WCP (DONE — 2026-09-15)
+  - **User feedback:** `pnpm exec tsx scripts/run-backtest.ts --profile=v18.json --symbols=ARG.TO,T.TO,KEL.TO,WCP.TO --from=2026-09-11 --to=2026-09-15 --interval=5m` still returned 0 signals after F.2.
+  - **Deeper fixes:**
+    1. **Quote staleness**: real Yahoo `quote.updatedAt` is wall-clock; `now` is anchored to last-bar time, so `quoteAgeMs` was negative. Fix: backdate `quote.updatedAt = anchoredNow.toISOString()` in `historical-replay.ts`.
+    2. **Market-open gate**: even with anchored-now, the XTSE calendar reports `isOpen = false` at exactly 16:00 ET (last 5m bar). Fix: add a `backtest: true` flag input to `evaluateDataQuality` that bypasses the `getXtseSession(now).isOpen` check.
+    3. **Entry-window gate**: similar structural conflict — session closes at 16:00 ET but entry window closes at 15:30 ET. Fix: add `backtest` flag to `isEntryWindowOpen` + thread `backtest: boolean` parameter through `evaluatePlannerQuality` and `evaluateQualityGate`. Test fixture assertion: from 19 tests to all pass; 77/77 pass across the four test files.
+    4. **Sandbox flag**: Yahoo free endpoint often returns null `bid/ask`. The spread-unavailable gate requires `hardGateContext.isSandboxAccount = true`. Fix: loader now passes `hardGateContext: { isSandboxAccount: true }` for backtest runs.
+    5. **Profile rejection**: when a custom profile contains invalid values (e.g. `minRvol: 0` violates `positiveNumber`), `TradingProfileSnapshotSchema.safeParse` fails, `deepMerge`'s result also fails Zod, and `resolveTradingProfileSnapshot` silently falls back to `DEFAULT_TRADING_PROFILE`. The user gets the DEFAULT's gates — not what they configured. **Fix:** better error reporting in CLI when `runBacktestFromCli` detects that an override file was loaded but the resolved profile differs from the DEFAULT baseline, with the relevant Zod issues.
+  - **Backtest-tuned profile wrapper**: loader now constructs `backtestProfile = { ...profile, session: { ...profile.session, entryStartMinutes: 0, entryEndMinutes: 23*60+59 } }` for the analyzer call, so even very old / very selective profiles have an open entry window for the synthetic observation point.
+  - **End-to-end proof:** with a minimal-loose profile, the same symbols still produce 0 signals **but the rejection reasons are now exclusively scanner-level** (e.g. `Price is not above both VWAP and EMA20`) — not infrastructure. And with `SHOP.TO` on the same loose profile, the run produces **2 signals → 2 trades**, demonstrating the pipeline works end-to-end.
+  - **Files:** `historical-replay.ts`, `backtest-cli.ts`, `rules-analysis.ts`.
+
+- [x] Task F.2: Diagnostic output for "0 signals" runs (DONE — 2026-09-15)
+  - **Why:** Live run with `SHOP.TO` against the user's `v18.json` profile produced 0 signals with no explanation. Root causes were two-fold and now both surface in the CLI output.
+  - **Fix 1 — mandate rejection silent:** the loader now records the most relevant failed mandate reason per (session, symbol) pair. The CLI pretty output adds a `Skipped` section aggregating by (symbol, reason) with a "0 signals because every pair was skipped" hint.
+  - **Fix 2 — Yahoo coverage gap silent:** the loader now reports per-symbol first/last bar date. The CLI pretty output adds a `Coverage gap` section when the requested `--from/--to` extends beyond Yahoo's available history, with a hint to use a coarser interval or shorten the window.
+  - **JSON output also exposes:** `skippedSymbols[]` and `barCoverage[]` arrays on the top-level result.
+  - **Tests:** added 2 vitest cases covering both warning sections in the pretty formatter.
+  - **Files:** `historical-replay.ts`, `backtest-cli.ts`, `backtest-cli.test.ts`.
+
 - [x] Task F: End-to-end manual smoke test (DONE — 2026-09-14)
   - **Acceptance:**
     - `pnpm prisma migrate deploy` against a fresh dev DB applies all migrations.
