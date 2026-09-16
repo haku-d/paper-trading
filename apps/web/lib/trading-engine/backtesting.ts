@@ -12,6 +12,7 @@ import { evaluateRiskDecision } from "./risk-evaluation";
 import { RiskEvaluationInputSchema } from "./risk-policy";
 import { buildDeterministicTradePlan, TradePlanningInputSchema } from "./trade-planning";
 import { TradingProfileSnapshotSchema } from "./trading-profile";
+import { DEFAULT_COMMISSION_PER_SHARE, DEFAULT_MIN_COMMISSION } from "@/lib/trading/fill-engine";
 
 const decimalString = z.string().regex(/^-?\d+(?:\.\d+)?$/, "Expected a decimal string");
 const positiveDecimalString = decimalString.refine((value) => new Decimal(value).gt(0), "Expected a positive decimal string");
@@ -22,8 +23,8 @@ export const BacktestFillModelSchema = z.object({
   slippageBps: z.number().finite().nonnegative().default(5),
   latencyMs: z.number().int().nonnegative().default(0),
   maxParticipationPct: z.number().finite().positive().max(100).default(2),
-  commissionPerShare: nonNegativeDecimalString.default("0.01"),
-  minimumCommission: nonNegativeDecimalString.default("1.00"),
+  commissionPerShare: nonNegativeDecimalString.default(DEFAULT_COMMISSION_PER_SHARE.toString()),
+  minimumCommission: nonNegativeDecimalString.default(DEFAULT_MIN_COMMISSION.toString()),
 }).strict();
 
 /**

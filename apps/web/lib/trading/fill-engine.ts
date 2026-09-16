@@ -58,8 +58,8 @@ const DEFAULT_MAX_VOLUME_PARTICIPATION_PCT = 2;
  * source of truth in production — these defaults only apply if the order
  * monitor hasn't pushed a fresh config yet.
  */
-const DEFAULT_COMMISSION_PER_SHARE = new Decimal("0");
-const DEFAULT_MIN_COMMISSION = new Decimal("0");
+export const DEFAULT_COMMISSION_PER_SHARE = new Decimal("0");
+export const DEFAULT_MIN_COMMISSION = new Decimal("0");
 const SIMULATED_DECISION_TO_SUBMISSION_LATENCY_MS = 250;
 
 function isBuySide(side: OrderSide): boolean {

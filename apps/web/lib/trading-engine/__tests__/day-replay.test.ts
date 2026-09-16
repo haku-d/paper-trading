@@ -77,6 +77,8 @@ describe("day replay contracts", () => {
 
     expect(parsed.interval).toBe("5m");
     expect(parsed.fillModel.spreadBps).toBe(10);
+    expect(parsed.fillModel.commissionPerShare).toBe("0");
+    expect(parsed.fillModel.minimumCommission).toBe("0");
     expect(parsed.dailyBars).toEqual([]);
   });
 
@@ -469,8 +471,8 @@ describe("buildDayReplayTimelineFromRules", () => {
         slippageBps: 100,
         latencyMs: 0,
         maxParticipationPct: 2,
-        commissionPerShare: "0.01",
-        minimumCommission: "1.00",
+        commissionPerShare: "0.00",
+        minimumCommission: "0.00",
       },
       intradayBars: bars,
     }, { analyze: analyze as never });
@@ -523,8 +525,8 @@ describe("buildDayReplayTimelineFromRules", () => {
         slippageBps: 5,
         latencyMs: 0,
         maxParticipationPct: 50,
-        commissionPerShare: "0.01",
-        minimumCommission: "1.00",
+        commissionPerShare: "0.00",
+        minimumCommission: "0.00",
       },
       intradayBars: bars,
     }, { analyze: analyze as never });
