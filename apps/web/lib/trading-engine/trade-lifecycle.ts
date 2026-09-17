@@ -418,7 +418,8 @@ export async function exitTradeEpisode(input: {
     | "window_expired"
     | "gate_failed_clauses"
     | "gate_max_extensions"
-    | "gate_data_unavailable";
+    | "gate_data_unavailable"
+    | "profit_protection";
   now?: Date;
 }): Promise<{ closed: boolean; canceledOrderIds: string[] }> {
   const now = input.now ?? new Date();

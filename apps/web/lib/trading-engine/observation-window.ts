@@ -10,6 +10,7 @@ import {
   type ContinuationGateConfig,
   type GateBar,
 } from "./continuation-gate";
+import type { TradingProfileSnapshot } from "./trading-profile";
 
 /**
  * Round a timestamp up to the close of the bar it falls in. Bar boundaries
@@ -36,6 +37,8 @@ export function nextBarBoundaryClose(
   return new Date(bucketStart + intervalMs);
 }
 
+type ProfitProtectionConfig = NonNullable<TradingProfileSnapshot["observation"]["profitProtection"]>;
+
 export interface ObservationWindowSweepInput {
   accountId?: string;
   now?: Date;
@@ -50,6 +53,8 @@ export interface ObservationWindowSweepInput {
    * itself does not look up profiles.
    */
   gateConfig?: ContinuationGateConfig | null;
+  /** Profit-protection config from the active trading profile. */
+  profitProtectionConfig?: ProfitProtectionConfig | null;
   /** Window size in bars for the deadline extension (from the active profile). */
   windowBars?: number;
   /** Bar interval in minutes for the deadline extension (from the active profile). */
@@ -86,6 +91,7 @@ export interface ObservationWindowSweepResult {
  *   - "gate_failed_clauses"       — gate enabled, at least one clause failed
  *   - "gate_max_extensions"       — gate enabled, deadline extended `maxExtensions` times already
  *   - "gate_data_unavailable"     — gate enabled, bars missing at evaluation time
+ *   - "profit_protection"         — MFE retraced past the configured protection threshold
  *
  * Idempotent: re-running the sweep is safe because (a) `Order.upsert` on
  * `clientOrderId` prevents duplicate orders, (b) `exitTradeEpisode`
@@ -123,7 +129,56 @@ export async function runObservationWindowSweep(
 
   for (const episode of episodes) {
     try {
-      // ── Step 0: continuation gate (if enabled) ────────────────────────
+      // ── Step 0: profit protection / continuation gate (if enabled) ────
+      const profitProtectionDecision = await evaluateProfitProtectionForEpisode(
+        episode,
+        input.profitProtectionConfig,
+        input.barIntervalMinutes ?? 5,
+        now,
+      );
+      if (profitProtectionDecision.kind === "CLOSE") {
+        const exitOrderId = await placeWindowExpiredExitOrder({
+          accountId: episode.accountId,
+          planId: episode.planId,
+          tradeId: episode.id,
+          symbol: episode.symbol,
+          now,
+        });
+        if (exitOrderId) exitOrderIds.push(exitOrderId);
+
+        const closed = await exitTradeEpisode({
+          tradeId: episode.id,
+          exitReason: profitProtectionDecision.exitReason,
+          now,
+        });
+        if (!closed.closed) continue;
+
+        const reservation = await prisma.riskReservation.findFirst({
+          where: { riskDecision: { tradePlan: { id: episode.planId } } },
+          select: {
+            id: true,
+            accountId: true,
+            sessionId: true,
+            riskAmount: true,
+            cashAmount: true,
+            status: true,
+          },
+        });
+        if (reservation && reservation.status === "CONSUMED" && reservation.sessionId) {
+          await releaseRiskReservation({
+            reservationId: reservation.id,
+            accountId: reservation.accountId,
+            sessionId: reservation.sessionId,
+            riskAmount: reservation.riskAmount,
+            cashAmount: reservation.cashAmount,
+            reason: `trade-${profitProtectionDecision.exitReason}`,
+            now,
+          });
+        }
+        sweptTradeIds.push(episode.id);
+        continue;
+      }
+
       const gateDecision = await evaluateGateForEpisode(
         episode,
         input.gateConfig,
@@ -233,10 +288,12 @@ interface EpisodeForGate {
   lastGateEvaluationAt: Date | null;
 }
 
+type SweepExitReason = "gate_failed_clauses" | "gate_max_extensions" | "gate_data_unavailable" | "profit_protection";
+
 type GateDecisionResult =
   | { kind: "SKIP" } // gate disabled or inputs missing — fall through to standard exit
   | { kind: "EXTEND"; windowBars: number; barIntervalMinutes: number }
-  | { kind: "CLOSE"; exitReason: "gate_failed_clauses" | "gate_max_extensions" | "gate_data_unavailable" };
+  | { kind: "CLOSE"; exitReason: SweepExitReason };
 
 /**
  * Evaluate the continuation gate for one episode. Returns SKIP if the gate is
@@ -251,6 +308,80 @@ type GateDecisionResult =
  *
  * Never throws; bar-fetch failures become `gate_data_unavailable`.
  */
+async function evaluateProfitProtectionForEpisode(
+  episode: EpisodeForGate,
+  config: ProfitProtectionConfig | null | undefined,
+  barIntervalMinutes: number,
+  now: Date,
+): Promise<{ kind: "SKIP" } | { kind: "CLOSE"; exitReason: "profit_protection" }> {
+  if (!config?.enabled) return { kind: "SKIP" };
+
+  const extensionsUsed = episode.continuationExtensionsUsed ?? 0;
+  if (config.requireContinuationExtension && extensionsUsed <= 0) return { kind: "SKIP" };
+  if (extensionsUsed < (config.minContinuationExtensions ?? (config.requireContinuationExtension ? 1 : 0))) return { kind: "SKIP" };
+
+  const entryLeg = await prisma.tradeOrderLeg.findFirst({
+    where: { tradeId: episode.id, role: "ENTRY" },
+    select: { order: { select: { filledAvgPrice: true, filledAt: true } } },
+  });
+  const entryFilledAt = entryLeg?.order?.filledAt ?? episode.openedAt;
+  const entryFillPrice = entryLeg?.order?.filledAvgPrice;
+  if (!entryFilledAt || !entryFillPrice) return { kind: "SKIP" };
+
+  const position = await prisma.position.findUnique({
+    where: { accountId_symbol: { accountId: episode.accountId, symbol: episode.symbol } },
+    select: { quantity: true, reservedQty: true },
+  });
+  const openQty = position ? new Decimal(position.quantity).sub(new Decimal(position.reservedQty ?? 0)) : new Decimal(0);
+  if (openQty.lte(0)) return { kind: "SKIP" };
+
+  let bars: GateBar[] = [];
+  try {
+    const result = await marketDataService.getBars(episode.symbol, `${barIntervalMinutes}m`, "5d");
+    bars = result.bars.map((b) => ({
+      time: b.time,
+      open: b.open,
+      high: b.high,
+      low: b.low,
+      close: b.close,
+      volume: b.volume,
+    }));
+  } catch (error) {
+    console.error(`[ObservationWindowSweep] Profit-protection bar fetch failed for ${episode.symbol}:`, error);
+    return { kind: "SKIP" };
+  }
+
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const entrySeconds = Math.floor(entryFilledAt.getTime() / 1000);
+  const sinceEntry = bars.filter((bar) => bar.time >= entrySeconds && bar.time <= nowSeconds);
+  if (sinceEntry.length === 0) return { kind: "SKIP" };
+
+  const entry = new Decimal(entryFillPrice);
+  if (entry.lte(0)) return { kind: "SKIP" };
+  const latest = sinceEntry[sinceEntry.length - 1];
+  const maxHigh = sinceEntry.reduce((high, bar) => Math.max(high, bar.high), Number.NEGATIVE_INFINITY);
+  const mfe = Decimal.max(new Decimal(0), new Decimal(maxHigh).sub(entry).mul(openQty));
+  const unrealized = new Decimal(latest.close).sub(entry).mul(openQty);
+  const basisValue = entry.mul(openQty);
+  if (mfe.lte(0) || unrealized.lte(0) || basisValue.lte(0)) return { kind: "SKIP" };
+
+  const mfeBps = mfe.div(basisValue).mul(10_000);
+  if (mfeBps.lt(config.minMfeBps)) return { kind: "SKIP" };
+
+  const retracementPct = mfe.sub(unrealized).div(mfe).mul(100);
+  if (retracementPct.lt(config.maxRetracementPct)) return { kind: "SKIP" };
+
+  console.log("[ObservationWindowSweep] Profit protection triggered", {
+    tradeId: episode.id,
+    symbol: episode.symbol,
+    mfeBps: mfeBps.toDecimalPlaces(0).toFixed(0),
+    retracementPct: retracementPct.toDecimalPlaces(1).toFixed(1),
+    extensionsUsed,
+    now: now.toISOString(),
+  });
+  return { kind: "CLOSE", exitReason: "profit_protection" };
+}
+
 async function evaluateGateForEpisode(
   episode: EpisodeForGate,
   gateConfig: ContinuationGateConfig | null | undefined,

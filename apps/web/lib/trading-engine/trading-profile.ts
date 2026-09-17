@@ -60,6 +60,13 @@ export const TradingProfileSnapshotSchema = z.object({
     minResistanceRewardRisk: positiveNumber,
     minBarVolumeSma: nonNegativeNumber,
     maxAtrClosePct: positiveNumber,
+    earlyEntry: z.object({
+      enabled: z.boolean(),
+      maxScoreShortfall: z.number().int().min(0).max(20),
+      allowedSetups: z.array(z.enum(["breakout", "breakout_retest", "vwap_reclaim", "pullback_in_trend", "range_break_compression"])),
+      requireAnyScannerPassed: z.boolean(),
+      riskMultiplier: positiveNumber.max(1),
+    }).strict().optional(),
   }),
   session: z.object({
     entryStartMinutes: z.number().int().min(0).max(24 * 60 - 1),
@@ -69,6 +76,13 @@ export const TradingProfileSnapshotSchema = z.object({
     windowBars: z.number().int().positive(),
     barIntervalMinutes: z.number().int().positive(),
     maxWindowMinutes: z.number().int().positive().optional(),
+    profitProtection: z.object({
+      enabled: z.boolean(),
+      minMfeBps: z.number().nonnegative(),
+      maxRetracementPct: positiveNumber.max(100),
+      requireContinuationExtension: z.boolean(),
+      minContinuationExtensions: z.number().int().nonnegative().optional(),
+    }).strict().optional(),
     continuationGate: z.object({
       enabled: z.boolean(),
       maxExtensions: z.number().int().nonnegative(),
@@ -217,6 +231,13 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     minResistanceRewardRisk: 2,
     minBarVolumeSma: 100_000,
     maxAtrClosePct: 8,
+    earlyEntry: {
+      enabled: false,
+      maxScoreShortfall: 0,
+      allowedSetups: [],
+      requireAnyScannerPassed: true,
+      riskMultiplier: 0.5,
+    },
   },
   session: {
     entryStartMinutes: 9 * 60 + 40,
@@ -226,6 +247,13 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     windowBars: 3,
     barIntervalMinutes: 5,
     maxWindowMinutes: 240,
+    profitProtection: {
+      enabled: false,
+      minMfeBps: 50,
+      maxRetracementPct: 45,
+      requireContinuationExtension: true,
+      minContinuationExtensions: 1,
+    },
     continuationGate: {
       enabled: false,
       maxExtensions: 1,

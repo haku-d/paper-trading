@@ -653,4 +653,98 @@ describe("autonomous paper engine checkpoint", () => {
       }),
     );
   });
+
+  it("executes an early-entry override from analysis with reduced risk", async () => {
+    const profile = {
+      ...DEFAULT_TRADING_PROFILE,
+      quality: {
+        ...DEFAULT_TRADING_PROFILE.quality,
+        minScore: 65,
+        earlyEntry: {
+          enabled: true,
+          maxScoreShortfall: 3,
+          allowedSetups: ["vwap_reclaim" as const],
+          requireAnyScannerPassed: false,
+          riskMultiplier: 0.5,
+        },
+      },
+      risk: {
+        ...DEFAULT_TRADING_PROFILE.risk,
+        riskPerTradePct: 1,
+      },
+    };
+
+    const result = await executeAutonomousPaperEntryFromAnalysis({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      analysisId: "analysis-early-1",
+      decisionEvidence: {
+        mandate: { passed: true, reasons: [], evidence: {} },
+        dataQuality: { passed: true, reasons: [], evidence: {} },
+        scannerHits: [{ scanner: "momentum", passed: false, reasons: [], evidence: {} }],
+        setupSignals: [
+          {
+            setup: "vwap_reclaim",
+            state: "triggered",
+            reasons: ["Price reclaimed VWAP from below"],
+            evidence: { atr14: 0.3, close: 12.6 },
+          },
+        ],
+        quality: {
+          passed: false,
+          rejectedReasons: [
+            "No scanner passed",
+            "Score is below the configured passing threshold",
+            "No planner context was provided for reward/risk hard-gate validation",
+          ],
+          scoreCard: { total: 63, max: 100, factors: [] },
+        },
+      },
+      quote: {
+        symbol: "SHOP.TO",
+        shortName: "Shopify",
+        longName: "Shopify Inc.",
+        price: 12.59,
+        previousClose: 12.0,
+        change: 0.59,
+        changePercent: 4.9,
+        open: 12.0,
+        high: 12.7,
+        low: 11.9,
+        volume: 2_000_000,
+        currency: "CAD",
+        exchange: "TSX",
+        exchangeName: "Toronto Stock Exchange",
+        marketState: "REGULAR",
+        updatedAt: asOf.toISOString(),
+      },
+      bars: [
+        {
+          time: Math.floor(asOf.getTime() / 1000),
+          open: 12.5,
+          high: 12.7,
+          low: 12.4,
+          close: 12.6,
+          volume: 300_000,
+        },
+      ],
+      tradingProfile: profile,
+      asOf,
+      enabled: true,
+    });
+
+    expect(result).toEqual(expect.objectContaining({ outcome: "ENTRY_CREATED" }));
+    expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        approvedQty: "1666",
+        riskAmount: "499.8000",
+        inputSnapshot: expect.objectContaining({
+          profile: expect.objectContaining({
+            risk: expect.objectContaining({ riskPerTradePct: 0.5 }),
+          }),
+        }),
+      }),
+    }));
+  });
 });

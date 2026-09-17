@@ -55,7 +55,16 @@
             "maxEntryChaseAtr": 0.5,
             "minResistanceRewardRisk": 2,
             "minBarVolumeSma": 200000,
-            "maxAtrClosePct": 8
+            "maxAtrClosePct": 8,
+            "earlyEntry": {
+                "enabled": true,
+                "maxScoreShortfall": 3,
+                "allowedSetups": [
+                    "vwap_reclaim"
+                ],
+                "requireAnyScannerPassed": false,
+                "riskMultiplier": 0.5
+            }
         },
         "session": {
             "entryStartMinutes": 580,
@@ -65,9 +74,16 @@
             "windowBars": 3,
             "barIntervalMinutes": 5,
             "maxWindowMinutes": 240,
+            "profitProtection": {
+                "enabled": true,
+                "minMfeBps": 50,
+                "maxRetracementPct": 45,
+                "requireContinuationExtension": true,
+                "minContinuationExtensions": 3
+            },
             "continuationGate": {
                 "enabled": true,
-                "maxExtensions": 1,
+                "maxExtensions": 3,
                 "emaPeriod": 20,
                 "priorWindowBars": 3,
                 "clauses": {

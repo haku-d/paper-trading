@@ -6,6 +6,7 @@ import {
 } from "@/lib/validations/analysis";
 import {
   deriveDefaultEntryPlanner,
+  evaluateEarlyEntryOverride,
   generateRulesBasedStockAnalysisWithEvidence,
 } from "./rules-analysis";
 import {
@@ -168,6 +169,9 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
   const asOf = evaluatedAt;
   const session = getXtseSession(asOf);
 
+  const earlyEntry = evaluateEarlyEntryOverride(decisionEvidence, tradingProfile);
+  const autonomousEntryEligible = Boolean(decisionEvidence.quality?.passed || earlyEntry.allowed);
+
   let autonomousEntry: AutonomousPaperLifecycleResult | null = null;
   if (
     input.autonomousPaperEngine &&
@@ -175,7 +179,7 @@ export async function runShadowAnalysisForSymbol(input: ShadowAnalysisInput) {
     tradingProfile &&
     persistedAnalysis?.id &&
     analysis.recommendation === "bullish" &&
-    decisionEvidence.quality?.passed
+    autonomousEntryEligible
   ) {
     if (!session.isOpen) {
       console.log(

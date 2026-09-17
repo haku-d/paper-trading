@@ -27,6 +27,7 @@ import type { Quote } from "@/lib/market-data/types";
 
 const TODAY_TRADES_POPUP_FEATURES = "width=1100,height=720,resizable=yes,scrollbars=yes";
 const TODAY_TRADES_POPUP_NAME = "alpha-trader-today-trades";
+const EMPTY_TODAY_TRADES: TodayTradesResponse["trades"] = [];
 
 type WorkerStatus = {
   running: boolean;
@@ -289,7 +290,7 @@ export function TradePageClient() {
   const portfolio = portfolioData?.portfolio;
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null;
   const userTimeZone = profileData?.user.timezone ?? null;
-  const todayTrades = todayTradesData?.trades ?? [];
+  const todayTrades = todayTradesData?.trades ?? EMPTY_TODAY_TRADES;
   const todaySummary = todayTradesData?.summary ?? { total: 0, holding: 0, wins: 0, losses: 0, winRate: 0, totalPnl: "0.0000" };
   const todayPnl = Number(todaySummary.totalPnl);
   const todayPnlBase = portfolio?.initialBalance ?? 0;
@@ -319,6 +320,8 @@ export function TradePageClient() {
       for (const symbol of subscribedSymbols) {
         if (prev[symbol]) next[symbol] = prev[symbol];
       }
+
+      if (Object.keys(prev).length === Object.keys(next).length) return prev;
       return next;
     });
   }, [subscribedSymbols]);

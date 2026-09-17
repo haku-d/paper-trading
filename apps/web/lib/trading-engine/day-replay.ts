@@ -9,11 +9,12 @@ import {
   deriveDefaultEntryPlanner,
   generateRulesBasedStockAnalysisWithEvidence,
   QUALITY_REJECTION_REASONS,
+  evaluateEarlyEntryOverride,
   type RulesBasedAnalysisInput,
   type RulesBasedDecisionEvidence,
 } from "./rules-analysis";
 import { buildDeterministicTradePlan } from "./trade-planning";
-import { TradingProfileSnapshotSchema, type TradingProfileSnapshot } from "./trading-profile";
+import { DEFAULT_TRADING_PROFILE, TradingProfileSnapshotSchema, type TradingProfileSnapshot } from "./trading-profile";
 import type { Bar, Quote } from "@/lib/market-data/types";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
@@ -163,6 +164,7 @@ export interface DayReplayDecisionClassification {
   watchingSetups: string[];
   scannerPassed: string[];
   qualityPassed: boolean;
+  entryRiskMultiplier: number;
 }
 
 export type DayReplayRulesAnalyzer = (input: RulesBasedAnalysisInput) => ReturnType<typeof generateRulesBasedStockAnalysisWithEvidence>;
@@ -231,7 +233,7 @@ export function buildPointInTimeBarContext(input: {
   };
 }
 
-export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvidence | null | undefined): DayReplayDecisionClassification {
+export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvidence | null | undefined, profile: TradingProfileSnapshot = DEFAULT_TRADING_PROFILE): DayReplayDecisionClassification {
   if (!evidence) {
     return {
       decision: "WAIT",
@@ -240,6 +242,7 @@ export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvide
       watchingSetups: [],
       scannerPassed: [],
       qualityPassed: false,
+      entryRiskMultiplier: 1,
     };
   }
 
@@ -262,10 +265,24 @@ export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvide
       watchingSetups,
       scannerPassed,
       qualityPassed,
+      entryRiskMultiplier: 1,
     };
   }
 
   const rejectedReasons = evidence.quality?.rejectedReasons ?? [];
+  const earlyEntry = evaluateEarlyEntryOverride(evidence, profile);
+  if (earlyEntry.allowed) {
+    return {
+      decision: "ENTER",
+      reasons: [earlyEntry.reason ?? "Early-entry override passed"],
+      triggeredSetups,
+      watchingSetups,
+      scannerPassed,
+      qualityPassed,
+      entryRiskMultiplier: earlyEntry.riskMultiplier,
+    };
+  }
+
   const passiveReasons = new Set<string>([
     QUALITY_REJECTION_REASONS.noTriggeredSetup,
     QUALITY_REJECTION_REASONS.noScannerPassed,
@@ -280,6 +297,7 @@ export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvide
       watchingSetups,
       scannerPassed,
       qualityPassed,
+      entryRiskMultiplier: 1,
     };
   }
 
@@ -291,6 +309,7 @@ export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvide
       watchingSetups,
       scannerPassed,
       qualityPassed,
+      entryRiskMultiplier: 1,
     };
   }
 
@@ -301,6 +320,7 @@ export function classifyRulesEvidenceForReplay(evidence: RulesBasedDecisionEvide
     watchingSetups,
     scannerPassed,
     qualityPassed,
+    entryRiskMultiplier: 1,
   };
 }
 
@@ -374,6 +394,38 @@ function markOpenTradeToMarket(trade: SimulatedReplayTrade, bar: Bar): { trade: 
   };
 }
 
+function buildProfitProtectionExit(input: {
+  trade: SimulatedReplayTrade;
+  bar: Bar;
+  profile: TradingProfileSnapshot;
+}): { decision: "EXIT_TIME"; exitReason: "time"; priceBasis: Decimal; detail: string } | null {
+  const config = input.profile.observation.profitProtection;
+  if (!config?.enabled) return null;
+  const extensionsUsed = input.trade.continuationExtensionsUsed ?? 0;
+  if (config.requireContinuationExtension && extensionsUsed <= 0) return null;
+  if (extensionsUsed < (config.minContinuationExtensions ?? (config.requireContinuationExtension ? 1 : 0))) return null;
+
+  const entryFill = decimal(input.trade.entryFillPrice ?? input.trade.entryPrice);
+  const quantity = decimal(input.trade.filledQty ?? input.trade.quantity);
+  const mfe = decimal(input.trade.mfe ?? "0");
+  const unrealized = decimal(input.trade.unrealizedPnl ?? "0");
+  const basisValue = entryFill.mul(quantity);
+  if (entryFill.lte(0) || quantity.lte(0) || basisValue.lte(0) || mfe.lte(0) || unrealized.lte(0)) return null;
+
+  const mfeBps = mfe.div(basisValue).mul(10_000);
+  if (mfeBps.lt(config.minMfeBps)) return null;
+
+  const retracementPct = mfe.sub(unrealized).div(mfe).mul(100);
+  if (retracementPct.lt(config.maxRetracementPct)) return null;
+
+  return {
+    decision: "EXIT_TIME",
+    exitReason: "time",
+    priceBasis: decimal(input.bar.close),
+    detail: `Profit protection exit: MFE retraced ${retracementPct.toDecimalPlaces(1).toFixed(1)}% after ${mfeBps.toDecimalPlaces(0).toFixed(0)} bps favorable excursion`,
+  };
+}
+
 function buildExitDecision(input: {
   trade: SimulatedReplayTrade;
   bar: Bar;
@@ -405,6 +457,13 @@ function buildExitDecision(input: {
   if (barTimeMs >= timeExitAtMs) {
     return { decision: "EXIT_EOD", exitReason: "eod", priceBasis: decimal(input.bar.close), detail: "End-of-day forced exit time reached" };
   }
+
+  const profitProtectionExit = buildProfitProtectionExit({
+    trade: input.trade,
+    bar: input.bar,
+    profile: input.profile,
+  });
+  if (profitProtectionExit) return profitProtectionExit;
 
   const deadline = input.trade.observationDeadline ?? input.trade.plan?.observationDeadline;
   if (!deadline || barTimeMs < new Date(deadline).getTime()) return null;
@@ -606,6 +665,7 @@ function buildSimulatedEntryTrade(input: {
   decisionEvidence: RulesBasedDecisionEvidence;
   cashAvailable: Decimal;
   openPositionCount: number;
+  entryRiskMultiplier?: number;
 }): { trade: SimulatedReplayTrade } | { rejectedReasonCodes: string[] } {
   const triggered = input.decisionEvidence.setupSignals.find((signal) => signal.state === "triggered");
   if (!triggered) return { rejectedReasonCodes: ["REPLAY_NO_TRIGGERED_SETUP"] };
@@ -622,6 +682,16 @@ function buildSimulatedEntryTrade(input: {
     ? input.context.visibleIntradayBars.reduce((sum, bar) => sum + bar.volume, 0) / input.context.visibleIntradayBars.length
     : 0;
   const score = input.decisionEvidence.quality?.scoreCard?.total ?? 100;
+
+  const riskProfile = input.entryRiskMultiplier && input.entryRiskMultiplier !== 1
+    ? {
+      ...input.replay.profile,
+      risk: {
+        ...input.replay.profile.risk,
+        riskPerTradePct: input.replay.profile.risk.riskPerTradePct * input.entryRiskMultiplier,
+      },
+    }
+    : input.replay.profile;
 
   const riskDecision = evaluateRiskDecision({
     candidate: {
@@ -667,7 +737,7 @@ function buildSimulatedEntryTrade(input: {
       killSwitchActive: false,
       inputsStale: false,
     },
-    profile: input.replay.profile,
+    profile: riskProfile,
     asOf: input.context.decisionBarTime,
   });
 
@@ -797,7 +867,7 @@ export function buildDayReplayTimelineFromRules(
       tradingProfile: input.profile,
       now: new Date(context.decisionBarTime),
     });
-    const classification = classifyRulesEvidenceForReplay(decisionEvidence);
+    const classification = classifyRulesEvidenceForReplay(decisionEvidence, input.profile);
     if (classification.decision === "ENTER" && !hasOpenPosition && !hasDuplicateSignal && !isInCooldown) {
       qualityPassedSignalTimes.add(decisionTimeMs);
     }
@@ -830,6 +900,7 @@ export function buildDayReplayTimelineFromRules(
         decisionEvidence,
         cashAvailable,
         openPositionCount,
+        entryRiskMultiplier: classification.entryRiskMultiplier,
       });
       if ("rejectedReasonCodes" in entry) {
         rowDecision = "REJECT";

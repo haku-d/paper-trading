@@ -14,6 +14,8 @@ import {
 import { useMarketStream } from "@/hooks/use-market-stream";
 import type { Quote } from "@/lib/market-data/types";
 
+const EMPTY_TODAY_TRADES: TodayTradesResponse["trades"] = [];
+
 const fetcher = async <T,>(url: string): Promise<T> => {
   const res = await fetch(url);
   const json = await res.json();
@@ -38,7 +40,7 @@ export function TodayTradesWindow() {
     { refreshInterval: 60_000 },
   );
 
-  const trades = tradesData?.trades ?? [];
+  const trades = tradesData?.trades ?? EMPTY_TODAY_TRADES;
   const summary = tradesData?.summary ?? {
     total: 0,
     holding: 0,
@@ -65,6 +67,8 @@ export function TodayTradesWindow() {
       for (const symbol of subscribedSymbols) {
         if (prev[symbol]) next[symbol] = prev[symbol];
       }
+
+      if (Object.keys(prev).length === Object.keys(next).length) return prev;
       return next;
     });
   }, [subscribedSymbols]);

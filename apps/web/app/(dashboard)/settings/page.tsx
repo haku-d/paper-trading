@@ -1294,6 +1294,63 @@ function TradingProfileForm({
             <ProfileNumberField id="profile-resistance-rr" label="Minimum resistance reward/risk" value={draftProfile.quality.minResistanceRewardRisk} suffix="R" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minResistanceRewardRisk: value } }))} />
             <ProfileNumberField id="profile-bar-liquidity" label="Minimum bar liquidity" value={draftProfile.quality.minBarVolumeSma} suffix="shares" min={0} step={1000} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, minBarVolumeSma: value } }))} />
             <ProfileNumberField id="profile-quality-max-atr" label="Maximum ATR / close" value={draftProfile.quality.maxAtrClosePct} suffix="%" min={0.1} step={0.1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, maxAtrClosePct: value } }))} />
+            <div className="space-y-2 rounded-lg border bg-card p-3 sm:col-span-2 lg:col-span-3">
+              <div className="flex items-start gap-3">
+                <input
+                  id="profile-early-entry-enabled"
+                  type="checkbox"
+                  checked={draftProfile.quality.earlyEntry?.enabled ?? false}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, earlyEntry: { ...(profile.quality.earlyEntry ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!), enabled: event.target.checked } } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="profile-early-entry-enabled" className="text-xs font-medium">Enable early-entry override</Label>
+                  <p className="text-xs text-muted-foreground">Allow selected triggered setups to enter when they narrowly miss the normal passing score, using reduced risk sizing.</p>
+                </div>
+              </div>
+            </div>
+            <ProfileNumberField id="profile-early-entry-shortfall" label="Max score shortfall" value={draftProfile.quality.earlyEntry?.maxScoreShortfall ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!.maxScoreShortfall} suffix="points" helper="How far below the passing score an early-entry candidate may be." min={0} max={20} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, earlyEntry: { ...(profile.quality.earlyEntry ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!), maxScoreShortfall: value } } }))} />
+            <ProfileNumberField id="profile-early-entry-risk" label="Early-entry risk" value={draftProfile.quality.earlyEntry?.riskMultiplier ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!.riskMultiplier} suffix="× normal" helper="0.5 means half the normal risk per trade." min={0.01} max={1} step={0.05} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, earlyEntry: { ...(profile.quality.earlyEntry ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!), riskMultiplier: value } } }))} />
+            <div className="space-y-2 rounded-lg border bg-card p-3 sm:col-span-2 lg:col-span-3">
+              <p className="text-xs font-medium text-muted-foreground">Early-entry setup whitelist</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {([
+                  ["vwap_reclaim", "VWAP reclaim"],
+                  ["pullback_in_trend", "Trend pullback"],
+                  ["range_break_compression", "Range break"],
+                  ["breakout", "Breakout"],
+                  ["breakout_retest", "Breakout retest"],
+                ] as const).map(([setup, label]) => (
+                  <label key={setup} className="flex items-start gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={(draftProfile.quality.earlyEntry?.allowedSetups ?? []).includes(setup)}
+                      disabled={disabled}
+                      onChange={(event) => updateDraft((profile) => {
+                        const current = profile.quality.earlyEntry ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!;
+                        const allowedSetups = event.target.checked
+                          ? Array.from(new Set([...current.allowedSetups, setup]))
+                          : current.allowedSetups.filter((candidate) => candidate !== setup);
+                        return { ...profile, quality: { ...profile.quality, earlyEntry: { ...current, allowedSetups } } };
+                      })}
+                      className="mt-0.5 size-4 rounded border-input accent-primary"
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+              <label className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={draftProfile.quality.earlyEntry?.requireAnyScannerPassed ?? true}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, quality: { ...profile.quality, earlyEntry: { ...(profile.quality.earlyEntry ?? DEFAULT_TRADING_PROFILE.quality.earlyEntry!), requireAnyScannerPassed: event.target.checked } } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <span><span className="font-medium">Require scanner pass</span><br /><span className="text-muted-foreground">When off, a whitelisted setup can qualify without a passing scanner if other early-entry checks pass.</span></span>
+              </label>
+            </div>
           </SettingsGroup>
 
           <SettingsGroup title="Risk controls" description="Portfolio and execution limits applied before an autonomous paper order can be created.">
@@ -1318,6 +1375,40 @@ function TradingProfileForm({
           <SettingsGroup title="Observation window" description="Maximum hold time before an open trade is force-closed. The continuation gate below is an opt-in overlay.">
             <ProfileNumberField id="profile-window-bars" label="Window size" value={draftProfile.observation.windowBars} suffix="bars" helper="Bars after the entry bar close before the engine force-closes the position." min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, windowBars: value } }))} />
             <ProfileNumberField id="profile-bar-interval" label="Bar interval" value={draftProfile.observation.barIntervalMinutes} suffix="minutes" min={1} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, barIntervalMinutes: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Profit protection" description="Optional exit overlay that closes extended winners after they retrace from maximum favorable excursion.">
+            <div className="space-y-2 rounded-lg border bg-card p-3 sm:col-span-2 lg:col-span-3">
+              <div className="flex items-start gap-3">
+                <input
+                  id="profile-profit-protection-enabled"
+                  type="checkbox"
+                  checked={draftProfile.observation.profitProtection?.enabled ?? false}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, profitProtection: { ...(profile.observation.profitProtection ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!), enabled: event.target.checked } } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="profile-profit-protection-enabled" className="text-xs font-medium">Enable profit protection</Label>
+                  <p className="text-xs text-muted-foreground">When on, the engine exits profitable extended trades once current unrealized P&amp;L gives back too much from MFE.</p>
+                </div>
+              </div>
+            </div>
+            <ProfileNumberField id="profile-profit-min-mfe" label="Minimum MFE" value={draftProfile.observation.profitProtection?.minMfeBps ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!.minMfeBps} suffix="bps" helper="Profit protection activates only after this favorable excursion. 50 bps = 0.50%." min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, profitProtection: { ...(profile.observation.profitProtection ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!), minMfeBps: value } } }))} />
+            <ProfileNumberField id="profile-profit-retracement" label="Max MFE retracement" value={draftProfile.observation.profitProtection?.maxRetracementPct ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!.maxRetracementPct} suffix="%" helper="Exit when unrealized P&L gives back this percent of best open profit." min={1} max={100} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, profitProtection: { ...(profile.observation.profitProtection ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!), maxRetracementPct: value } } }))} />
+            <ProfileNumberField id="profile-profit-min-extensions" label="Min gate extensions" value={draftProfile.observation.profitProtection?.minContinuationExtensions ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!.minContinuationExtensions ?? 1} suffix="extensions" helper="Wait for this many continuation extensions before profit protection can close the trade." min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, profitProtection: { ...(profile.observation.profitProtection ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!), minContinuationExtensions: value } } }))} />
+            <div className="space-y-2 rounded-lg border bg-card p-3">
+              <label className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={draftProfile.observation.profitProtection?.requireContinuationExtension ?? true}
+                  disabled={disabled}
+                  onChange={(event) => updateDraft((profile) => ({ ...profile, observation: { ...profile.observation, profitProtection: { ...(profile.observation.profitProtection ?? DEFAULT_TRADING_PROFILE.observation.profitProtection!), requireContinuationExtension: event.target.checked } } }))}
+                  className="mt-0.5 size-4 rounded border-input accent-primary"
+                />
+                <span><span className="font-medium">Require continuation extension</span><br /><span className="text-muted-foreground">Only protect trades that the continuation gate has already extended.</span></span>
+              </label>
+            </div>
           </SettingsGroup>
 
           <SettingsGroup title="Continuation gate" description="Opt-in overlay that extends the observation window when momentum is continuing. Default: off. Run the replay evaluator before flipping on.">

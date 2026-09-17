@@ -54,20 +54,21 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
         }
 
         await reconcileAutonomousPaperFills({ accountId });
-        // Resolve the gate config defensively: if the lookup fails (no active
-        // profile, missing account, transient DB error), fall back to null so
-        // the sweep skips the gate rather than blocking the whole poll cycle.
-        let gateConfig: Awaited<ReturnType<typeof loadGateConfig>> = null;
+        // Resolve observation settings defensively: if the lookup fails (no
+        // active profile, missing account, transient DB error), fall back to
+        // default timing and skip optional overlays for this poll cycle.
+        let observationConfig: Awaited<ReturnType<typeof loadObservationConfig>> = null;
         try {
-          gateConfig = await loadGateConfig(accountId);
+          observationConfig = await loadObservationConfig(accountId);
         } catch (err) {
-          console.error("[OrderMonitor] Failed to load continuation-gate config:", err);
+          console.error("[OrderMonitor] Failed to load observation config:", err);
         }
         await runObservationWindowSweep({
           accountId,
-          gateConfig,
-          windowBars: DEFAULT_TRADING_PROFILE.observation.windowBars,
-          barIntervalMinutes: DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
+          gateConfig: observationConfig?.continuationGate ?? null,
+          profitProtectionConfig: observationConfig?.profitProtection ?? null,
+          windowBars: observationConfig?.windowBars ?? DEFAULT_TRADING_PROFILE.observation.windowBars,
+          barIntervalMinutes: observationConfig?.barIntervalMinutes ?? DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
         });
         await orderDispatcher.processPendingNewOrders({ accountId });
         await fillEngine.processPendingOrders(accountId);
@@ -107,7 +108,7 @@ export function stopOrderMonitor(): void {
  * acceptable overhead. Caching across polls would risk stale config after an
  * operator flips `enabled` mid-session.
  */
-async function loadGateConfig(accountId: string | undefined) {
+async function loadObservationConfig(accountId: string | undefined) {
   if (!accountId) return null;
   const account = await prisma.account.findUnique({
     where: { id: accountId },
@@ -120,7 +121,7 @@ async function loadGateConfig(accountId: string | undefined) {
   });
   if (!profile?.activeVersion) return null;
   const resolved = resolveTradingProfileSnapshot(profile.activeVersion.config);
-  return resolved.observation.continuationGate;
+  return resolved.observation;
 }
 
 /**

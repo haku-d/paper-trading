@@ -219,6 +219,41 @@ describe("classifyRulesEvidenceForReplay", () => {
     });
   });
 
+  it("allows configured early-entry setups near the quality threshold", () => {
+    const classified = classifyRulesEvidenceForReplay(evidence({
+      scannerHits: [{ scanner: "momentum", passed: false, reasons: [], evidence: {} }],
+      setupSignals: [{ setup: "vwap_reclaim", state: "triggered", reasons: [], evidence: {} }],
+      quality: {
+        passed: false,
+        rejectedReasons: [
+          QUALITY_REJECTION_REASONS.noScannerPassed,
+          QUALITY_REJECTION_REASONS.scoreBelowThreshold,
+          QUALITY_REJECTION_REASONS.plannerContextMissing,
+        ],
+        scoreCard: { total: 63, max: 100, factors: [] },
+      },
+    }), {
+      ...DEFAULT_TRADING_PROFILE,
+      quality: {
+        ...DEFAULT_TRADING_PROFILE.quality,
+        minScore: 65,
+        earlyEntry: {
+          enabled: true,
+          maxScoreShortfall: 3,
+          allowedSetups: ["vwap_reclaim"],
+          requireAnyScannerPassed: false,
+          riskMultiplier: 0.5,
+        },
+      },
+    });
+
+    expect(classified).toMatchObject({
+      decision: "ENTER",
+      triggeredSetups: ["vwap_reclaim"],
+      entryRiskMultiplier: 0.5,
+    });
+  });
+
   it("classifies no scanner/setup as WAIT", () => {
     expect(classifyRulesEvidenceForReplay(evidence()).decision).toBe("WAIT");
     expect(classifyRulesEvidenceForReplay(null).decision).toBe("WAIT");
@@ -796,6 +831,54 @@ describe("buildDayReplayTimelineFromRules", () => {
     expect(timeline[4].trade).toMatchObject({ exitReason: "time" });
     expect(timeline[4].reasons[0]).toContain("continuation gate: gate_failed_clauses");
     expect(timeline[4].reasons[0]).toContain("profitThresholdBps");
+  });
+
+  it("exits a profitable extended trade when MFE retraces past profit protection", () => {
+    const analyze = alwaysTriggeringAnalyze();
+    const profile = {
+      ...DEFAULT_TRADING_PROFILE,
+      observation: {
+        ...DEFAULT_TRADING_PROFILE.observation,
+        windowBars: 1,
+        profitProtection: {
+          enabled: true,
+          minMfeBps: 50,
+          maxRetracementPct: 45,
+          requireContinuationExtension: true,
+        },
+        continuationGate: {
+          ...DEFAULT_TRADING_PROFILE.observation.continuationGate,
+          enabled: true,
+          maxExtensions: 3,
+          clauses: {
+            priceAboveVwap: false,
+            priceAboveEma20: false,
+            noLowerLow: false,
+            healthyVolume: false,
+            profitThresholdBps: 0,
+          },
+        },
+      },
+    };
+    const bars = makeBars(1_789_479_000, [10, 10.1, 10.2, 10.3, 10.15]);
+    bars[1] = { ...bars[1], open: 10.1, high: 10.2, low: 10.05, close: 10.1 };
+    bars[2] = { ...bars[2], high: 10.25, low: 10.1, close: 10.2 };
+    bars[3] = { ...bars[3], high: 10.35, low: 10.2, close: 10.3 };
+    bars[4] = { ...bars[4], high: 10.2, low: 10.1, close: 10.15 };
+
+    const timeline = buildDayReplayTimelineFromRules({
+      profile,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      interval: "5m",
+      initialBalance: "100000.0000",
+      fillModel: { spreadBps: 0, slippageBps: 0, latencyMs: 0, maxParticipationPct: 100, commissionPerShare: "0.00", minimumCommission: "0.00" },
+      intradayBars: bars,
+    }, { analyze: analyze as never });
+
+    expect(timeline[2].reasons[0]).toBe("Continuation gate extended observation window");
+    expect(timeline[4]).toMatchObject({ decision: "EXIT_TIME", positionState: "CLOSED" });
+    expect(timeline[4].reasons[0]).toContain("Profit protection exit");
   });
 
   it("exits at the profile day-end forced exit before a later observation deadline", () => {

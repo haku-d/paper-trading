@@ -120,6 +120,43 @@ export interface RulesBasedAnalysisResult {
   decisionEvidence: RulesBasedDecisionEvidence;
 }
 
+export interface EarlyEntryOverrideDecision {
+  allowed: boolean;
+  reason: string | null;
+  riskMultiplier: number;
+}
+
+export function evaluateEarlyEntryOverride(evidence: RulesBasedDecisionEvidence | null | undefined, profileInput?: TradingProfileSnapshot): EarlyEntryOverrideDecision {
+  const profile = resolveTradingProfileSnapshot(profileInput);
+  const config = profile.quality.earlyEntry;
+  const triggeredSetups = evidence?.setupSignals.filter((signal) => signal.state === "triggered").map((signal) => signal.setup) ?? [];
+  const scannerPassed = evidence?.scannerHits.filter((hit) => hit.passed).map((hit) => hit.scanner) ?? [];
+  const rejectedReasons = evidence?.quality?.rejectedReasons ?? [];
+  const score = evidence?.quality?.scoreCard?.total;
+  const allowedRejectReasons = new Set<string>([
+    QUALITY_REJECTION_REASONS.noScannerPassed,
+    QUALITY_REJECTION_REASONS.scoreBelowThreshold,
+    QUALITY_REJECTION_REASONS.plannerContextMissing,
+  ]);
+  const allowedSetups = new Set<SetupName>(config?.allowedSetups ?? []);
+
+  const allowed = Boolean(
+    config?.enabled &&
+    triggeredSetups.some((setup) => allowedSetups.has(setup)) &&
+    typeof score === "number" &&
+    score >= profile.quality.minScore - config.maxScoreShortfall &&
+    (!config.requireAnyScannerPassed || scannerPassed.length > 0) &&
+    rejectedReasons.length > 0 &&
+    rejectedReasons.every((reason) => allowedRejectReasons.has(reason)),
+  );
+
+  return {
+    allowed,
+    reason: allowed ? `Early-entry override passed within ${config?.maxScoreShortfall ?? 0} score points of threshold` : null,
+    riskMultiplier: allowed ? config?.riskMultiplier ?? 1 : 1,
+  };
+}
+
 export interface TechnicalFeatures {
   latest: Bar;
   previous: Bar | null;

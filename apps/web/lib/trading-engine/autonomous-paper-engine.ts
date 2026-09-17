@@ -16,7 +16,7 @@ import {
   journalTradeRejected,
   type calculateTradeJournalMetrics,
 } from "./journal";
-import { type SetupName, type RulesBasedDecisionEvidence } from "./rules-analysis";
+import { evaluateEarlyEntryOverride, type SetupName, type RulesBasedDecisionEvidence } from "./rules-analysis";
 import { type EntryPlannerInput } from "@/lib/validations/analysis";
 import { type TradingProfileSnapshot } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
@@ -729,6 +729,10 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
   const triggeredSignal = input.decisionEvidence.setupSignals.find((s) => s.state === "triggered");
   if (!triggeredSignal) return null;
 
+  const qualityPassed = Boolean(input.decisionEvidence.quality?.passed);
+  const earlyEntry = evaluateEarlyEntryOverride(input.decisionEvidence, input.tradingProfile);
+  if (!qualityPassed && !earlyEntry.allowed) return null;
+
   const setupNameMap: Record<SetupName, "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK"> = {
     breakout: "BREAKOUT",
     breakout_retest: "BREAKOUT_RETEST",
@@ -781,6 +785,16 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
     ? dailyBars.slice(-20).reduce((sum, b) => sum + b.volume, 0) / Math.min(dailyBars.length, 20)
     : input.quote.volume || 1_000_000;
 
+  const riskProfile = earlyEntry.allowed && earlyEntry.riskMultiplier !== 1
+    ? {
+      ...input.tradingProfile,
+      risk: {
+        ...input.tradingProfile.risk,
+        riskPerTradePct: input.tradingProfile.risk.riskPerTradePct * earlyEntry.riskMultiplier,
+      },
+    }
+    : input.tradingProfile;
+
   const riskInput: RiskEvaluationInput = {
     candidate: {
       analysisId: input.analysisId,
@@ -790,7 +804,7 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
       strategyVersion: "rules-mvp-1",
       profileVersionId: input.tradingProfile.profileVersionId,
       barTime: asOf.toISOString(),
-      qualityPassed: true,
+      qualityPassed: true as const,
       score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
     },
     account: {
@@ -825,7 +839,7 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
       killSwitchActive: false,
       inputsStale: false,
     },
-    profile: input.tradingProfile,
+    profile: riskProfile,
     asOf: asOf.toISOString(),
   };
 
