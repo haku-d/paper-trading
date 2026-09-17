@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getMostActiveSymbols, getNews, screenSymbols } from "../yahoo-finance";
+import {
+  computeMarketState,
+  getMarketClock,
+  getMostActiveSymbols,
+  getNews,
+  screenSymbols,
+  type YahooChartMeta,
+} from "../yahoo-finance";
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -290,6 +297,138 @@ describe("yahoo-finance", () => {
       const [fallbackUrl] = fetchMock.mock.calls[1] as [string];
       expect(primaryUrl.startsWith("https://query1.finance.yahoo.com/")).toBe(true);
       expect(fallbackUrl.startsWith("https://query2.finance.yahoo.com/")).toBe(true);
+    });
+  });
+
+  describe("computeMarketState", () => {
+    // NYSE windows for a fictional trading day anchored at unix second 1_700_000_000
+    // (≈ 2023-11-14 22:13:20 UTC, 5:13 PM ET — well after post-market end).
+    const baseStart = 1_700_000_000;
+    const period = {
+      pre: { start: baseStart - 5 * 3600, end: baseStart - 1 * 3600 }, // 5h..8h before
+      regular: { start: baseStart - 1 * 3600, end: baseStart + 3600 }, // 1h before..1h after
+      post: { start: baseStart + 3600, end: baseStart + 4 * 3600 }, // 1h..4h after
+    };
+    const meta: YahooChartMeta = {
+      symbol: "TEST",
+      currentTradingPeriod: period,
+    };
+
+    it("returns REGULAR when 'now' is inside the regular window", () => {
+      // 30 minutes into regular hours.
+      expect(computeMarketState(meta, (period.regular.start + 1800) * 1000)).toBe("REGULAR");
+    });
+
+    it("returns PRE when 'now' is inside the pre-market window", () => {
+      // 1 minute into pre-market.
+      expect(computeMarketState(meta, (period.pre.start + 60) * 1000)).toBe("PRE");
+    });
+
+    it("returns POST when 'now' is inside the post-market window", () => {
+      // 1 minute into post-market.
+      expect(computeMarketState(meta, (period.post.start + 60) * 1000)).toBe("POST");
+    });
+
+    it("returns CLOSED when 'now' is before pre-market", () => {
+      expect(computeMarketState(meta, (period.pre.start - 3600) * 1000)).toBe("CLOSED");
+    });
+
+    it("returns CLOSED when 'now' is after post-market", () => {
+      expect(computeMarketState(meta, (period.post.end + 3600) * 1000)).toBe("CLOSED");
+    });
+
+    it("checks POST before PRE so post-market always wins when the test order matters", () => {
+      // Post-market runs 1h..12h after the anchor and pre-market resumes
+      // 12h..16h after. At "now" = +6h only POST matches, so we expect POST
+      // — verifying the priority of the check order when multiple windows
+      // could plausibly match (e.g. with overlapping or stale data).
+      const period = {
+        pre: { start: baseStart + 12 * 3600, end: baseStart + 16 * 3600 },
+        regular: { start: baseStart + 30 * 3600, end: baseStart + 38 * 3600 },
+        post: { start: baseStart + 3600, end: baseStart + 12 * 3600 },
+      };
+      expect(
+        computeMarketState(
+          { symbol: "T", currentTradingPeriod: period },
+          (baseStart + 6 * 3600) * 1000,
+        ),
+      ).toBe("POST");
+    });
+
+    it("falls back to the deprecated marketState field when no trading windows are present", () => {
+      expect(computeMarketState({ symbol: "T", marketState: "PRE" })).toBe("PRE");
+      expect(computeMarketState({ symbol: "T", marketState: "REGULAR" })).toBe("REGULAR");
+    });
+
+    it("defaults to CLOSED when no trading windows or legacy field are present", () => {
+      expect(computeMarketState({ symbol: "T" })).toBe("CLOSED");
+    });
+
+    it("does not trust the legacy marketState when fresh windows disagree", () => {
+      // Yahoo once shipped a stale 'marketState' on cached responses. Our
+      // computed state should still reflect the supplied windows.
+      expect(
+        computeMarketState(
+          { symbol: "T", marketState: "CLOSED", currentTradingPeriod: period },
+          (period.regular.start + 60) * 1000,
+        ),
+      ).toBe("REGULAR");
+    });
+  });
+
+  describe("getMarketClock", () => {
+    function chartResponse(meta: YahooChartMeta) {
+      return {
+        chart: {
+          result: [{ meta, indicators: { quote: [] } }],
+          error: null,
+        },
+      };
+    }
+
+    it("derives state from currentTradingPeriod instead of the missing marketState field", async () => {
+      const nowSec = 1_700_000_000;
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse(
+          chartResponse({
+            symbol: "^GSPC",
+            exchangeTimezoneName: "America/New_York",
+            timezone: "EDT",
+            currentTradingPeriod: {
+              pre: { start: nowSec - 5 * 3600, end: nowSec - 3600 },
+              regular: { start: nowSec - 3600, end: nowSec + 3600 },
+              post: { start: nowSec + 3600, end: nowSec + 4 * 3600 },
+            },
+          }),
+        ),
+      );
+      vi.spyOn(Date, "now").mockReturnValue((nowSec + 60) * 1000);
+
+      const clock = await getMarketClock();
+
+      expect(clock).toMatchObject({
+        isOpen: true,
+        state: "REGULAR",
+        timezone: "America/New_York",
+      });
+      expect(typeof clock.currentTime).toBe("string");
+
+      vi.restoreAllMocks();
+    });
+
+    it("returns CLOSED with a safe timezone when no meta is returned at all", async () => {
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ chart: { result: [], error: null } }),
+      );
+
+      const clock = await getMarketClock();
+
+      expect(clock).toEqual({
+        isOpen: false,
+        state: "CLOSED",
+        timezone: "America/New_York",
+        currentTime: clock.currentTime,
+      });
     });
   });
 });

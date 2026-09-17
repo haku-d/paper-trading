@@ -1,0 +1,108 @@
+{
+    "profile": {
+        "profileId": "cmtx2b6tj0003f0v8up0qbea4",
+        "profileVersionId": "v29-local-momentum-rvol-0-8",
+        "schemaVersion": "trading-profile.v1",
+        "name": "Default TSX intraday paper profile v29",
+        "mandate": {
+            "minPriceCad": 1,
+            "maxPriceCad": 30,
+            "minAdv20Shares": 300000,
+            "minMedianDollarVolumeCad": 2000000,
+            "requiredDailyBars": 20
+        },
+        "dataQuality": {
+            "maxQuoteAgeMs": 60000,
+            "barStaleMultiplier": 3,
+            "maxQuoteLatestCloseDivergencePct": 10,
+            "allowMissingSpreadInSandbox": true
+        },
+        "scanners": {
+            "momentum": {
+                "minRvol": 0.8,
+                "minDailyChangePct": 0.3,
+                "minQuoteVolumeShares": 25000
+            },
+            "breakoutCandidate": {
+                "resistanceAtrTolerance": 0.5,
+                "minHeadroomPct": 0.8,
+                "minRvol": 0.8,
+                "maxAtrClosePct": 6
+            }
+        },
+        "setups": {
+            "breakout": {
+                "minCloseLocation": 0.65
+            },
+            "breakoutRetest": {
+                "retestAtrTolerance": 0.25
+            },
+            "pullbackInTrend": {
+                "emaAtrTolerance": 0.6
+            },
+            "rangeBreakCompression": {
+                "maxCompressionPct": 3
+            }
+        },
+        "quality": {
+            "minScore": 60,
+            "maxCurrentSpreadBps": 75,
+            "minRewardRisk": 2.5,
+            "minRewardCents": 2,
+            "minStopCents": 2,
+            "minStopAtrMultiple": 0.5,
+            "maxStopAtrMultiple": 2,
+            "maxEntryChaseAtr": 0.5,
+            "minResistanceRewardRisk": 2,
+            "minBarVolumeSma": 200000,
+            "maxAtrClosePct": 8
+        },
+        "session": {
+            "entryStartMinutes": 580,
+            "entryEndMinutes": 930
+        },
+        "observation": {
+            "windowBars": 3,
+            "barIntervalMinutes": 5,
+            "maxWindowMinutes": 240,
+            "continuationGate": {
+                "enabled": true,
+                "maxExtensions": 1,
+                "emaPeriod": 20,
+                "priorWindowBars": 3,
+                "clauses": {
+                    "priceAboveVwap": true,
+                    "priceAboveEma20": true,
+                    "noLowerLow": true,
+                    "healthyVolume": true,
+                    "profitThresholdBps": 25
+                }
+            }
+        },
+        "risk": {
+            "riskPerTradePct": 0.75,
+            "maxOpenRiskPct": 1.5,
+            "maxDailyLossPct": 1.5,
+            "maxDrawdownPct": 5,
+            "maxPositions": 2,
+            "maxSymbolExposurePct": 35,
+            "maxGrossExposurePct": 100,
+            "maxLiquidityParticipationPct": 2,
+            "maxSectorExposurePct": 50,
+            "maxEntryGapBps": 100,
+            "maxSlippageBps": 35
+        }
+    },
+    "version": {
+        "id": "v29-local-momentum-rvol-0-8",
+        "number": 29,
+        "status": "ACTIVE",
+        "createdAt": "2026-09-16T00:00:00.000Z",
+        "activatedAt": "2026-09-16T00:00:00.000Z",
+        "archivedAt": null
+    },
+    "account": {
+        "id": "cmtx28pmy0002f05s5e3m6phs",
+        "mode": "SANDBOX"
+    }
+}

@@ -12,6 +12,8 @@ vi.mock("@/lib/market-data/market-data-service", () => ({
     getMostActiveSymbols: vi.fn(),
     getDayGainersSymbols: vi.fn(),
     screenSymbols: vi.fn(),
+    getQuote: vi.fn(),
+    getBars: vi.fn(),
   },
 }));
 
@@ -19,6 +21,7 @@ import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import {
   getDayGainersMarketSymbols,
+  getMandateEligibleMarketSymbols,
   getMostActiveMarketSymbols,
   screenMarketSymbols,
 } from "@/lib/trading-engine/market-active-symbols";
@@ -32,7 +35,57 @@ const marketDataMock = marketDataService as unknown as {
   getMostActiveSymbols: ReturnType<typeof vi.fn>;
   getDayGainersSymbols: ReturnType<typeof vi.fn>;
   screenSymbols: ReturnType<typeof vi.fn>;
+  getQuote: ReturnType<typeof vi.fn>;
+  getBars: ReturnType<typeof vi.fn>;
 };
+
+function makeCandidate(symbol: string, price = 10, volume = 1_000_000) {
+  return {
+    symbol,
+    shortName: symbol,
+    exchange: "TOR",
+    quoteType: "EQUITY",
+    volume,
+    regularMarketPrice: price,
+    regularMarketChange: 0,
+    regularMarketChangePercent: 0,
+    averageDailyVolume3Month: volume,
+    currency: "CAD",
+  };
+}
+
+function makeQuote(symbol: string, price = 10) {
+  return {
+    symbol,
+    shortName: symbol,
+    longName: symbol,
+    price,
+    previousClose: price,
+    change: 0,
+    changePercent: 0,
+    open: price,
+    high: price,
+    low: price,
+    volume: 1_000_000,
+    currency: "CAD",
+    exchange: "TOR",
+    exchangeName: "Toronto",
+    marketState: "REGULAR" as const,
+    instrumentType: "EQUITY",
+    updatedAt: "2026-09-16T15:00:00.000Z",
+  };
+}
+
+function makeDailyBars(close = 10, volume = 500_000, length = 20) {
+  return Array.from({ length }, (_, index) => ({
+    time: 1_700_000_000 + index * 86_400,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume,
+  }));
+}
 
 describe("getMostActiveMarketSymbols", () => {
   beforeEach(() => {
@@ -259,5 +312,61 @@ describe("screenMarketSymbols", () => {
       priceMin: DEFAULT_TRADING_PROFILE.mandate.minPriceCad,
       priceMax: DEFAULT_TRADING_PROFILE.mandate.maxPriceCad,
     });
+  });
+});
+
+describe("getMandateEligibleMarketSymbols", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("filters screened symbols through the full active profile mandate", async () => {
+    prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1" });
+    prismaMock.tradingProfile.findFirst.mockResolvedValue({
+      activeVersion: { config: DEFAULT_TRADING_PROFILE },
+    });
+    marketDataMock.screenSymbols.mockResolvedValue([
+      makeCandidate("PASS.TO", 10),
+      makeCandidate("THIN.TO", 10),
+      makeCandidate("VENTURE.V", 10),
+      makeCandidate("EXPENSIVE.TO", 100),
+    ]);
+    marketDataMock.getQuote.mockImplementation(async (symbol: string) => makeQuote(symbol, symbol === "EXPENSIVE.TO" ? 100 : 10));
+    marketDataMock.getBars.mockImplementation(async (symbol: string) => ({
+      bars: makeDailyBars(10, symbol === "THIN.TO" ? 100_000 : 500_000),
+    }));
+
+    const symbols = await getMandateEligibleMarketSymbols({
+      userId: "user-1",
+      accountId: "acct-1",
+      limit: 10,
+    });
+
+    expect(symbols).toEqual(["PASS.TO"]);
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 80,
+      priceMin: DEFAULT_TRADING_PROFILE.mandate.minPriceCad,
+      priceMax: DEFAULT_TRADING_PROFILE.mandate.maxPriceCad,
+    });
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("PASS.TO");
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("THIN.TO");
+    expect(marketDataMock.getQuote).not.toHaveBeenCalledWith("VENTURE.V");
+  });
+
+  it("falls back to TSX common-share filtering when no profile is available", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    prismaMock.account.findFirst.mockResolvedValue(null);
+    marketDataMock.screenSymbols.mockResolvedValue([
+      makeCandidate("A.TO", 10),
+      makeCandidate("B.V", 10),
+      makeCandidate("C.TO", 12),
+    ]);
+
+    const symbols = await getMandateEligibleMarketSymbols({ userId: "user-1", limit: 10 });
+
+    expect(symbols).toEqual(["A.TO", "C.TO"]);
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalled();
   });
 });

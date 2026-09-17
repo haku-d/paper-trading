@@ -45,6 +45,11 @@ export interface YahooChartMeta {
   trailingPE?: number;
   shortName?: string;
   longName?: string;
+  /**
+   * Server-reported market state ("REGULAR" | "PRE" | "POST" | "CLOSED" | …).
+   * Deprecated by Yahoo's chart API — most responses no longer include it, so
+   * we compute the state ourselves from `currentTradingPeriod` instead.
+   */
   marketState?: string;
   preMarketPrice?: number;
   preMarketChange?: number;
@@ -55,6 +60,22 @@ export interface YahooChartMeta {
   dataGranularity?: string;
   range?: string;
   instrumentType?: string;
+  /**
+   * Unix seconds at which the most recent regular-market tick landed. Useful
+   * to detect stale data and to compute market state from periods.
+   */
+  regularMarketTime?: number;
+  /**
+   * Trading windows for the most recent session. Yahoo returns absolute unix
+   * seconds for each window in the exchange's local time, so we can compute
+   * whether "now" falls inside pre / regular / post without trusting the
+   * (frequently missing) `marketState` string.
+   */
+  currentTradingPeriod?: {
+    pre?: { start: number; end: number; timezone?: string; gmtoffset?: number };
+    regular?: { start: number; end: number; timezone?: string; gmtoffset?: number };
+    post?: { start: number; end: number; timezone?: string; gmtoffset?: number };
+  };
 }
 
 interface YahooChartQuoteIndicator {
@@ -175,6 +196,44 @@ export async function fetchChart(
 // Meta → Quote mapper
 // ─────────────────────────────────────────────────────
 
+/**
+ * Derive the current market state from Yahoo's `currentTradingPeriod` windows
+ * (pre / regular / post) using a caller-supplied "now" timestamp. The chart
+ * API used to expose `meta.marketState` but stopped populating it for most
+ * symbols in 2025; without this helper the clock and per-quote `marketState`
+ * would always fall back to "CLOSED" and miss the entire pre/regular/post
+ * distinction. We deliberately prefer our own computation so we don't trust
+ * a stale `marketState` if Yahoo ever ships one again.
+ */
+export function computeMarketState(
+  meta: YahooChartMeta,
+  nowMs: number = Date.now(),
+): MarketState {
+  const period = meta.currentTradingPeriod;
+  if (!period) {
+    // No windows to compare against — fall back to the deprecated field if
+    // Yahoo ever ships it; otherwise stay conservative.
+    const legacy = meta.marketState as MarketState | undefined;
+    return legacy ?? "CLOSED";
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+
+  // POST overlaps the overnight rollover into the next day, so we test POST
+  // first to avoid incorrectly labelling late-night post-market as "next
+  // day's pre-market". Real same-day windows never overlap.
+  if (period.post && nowSec >= period.post.start && nowSec < period.post.end) {
+    return "POST";
+  }
+  if (period.regular && nowSec >= period.regular.start && nowSec < period.regular.end) {
+    return "REGULAR";
+  }
+  if (period.pre && nowSec >= period.pre.start && nowSec < period.pre.end) {
+    return "PRE";
+  }
+  return "CLOSED";
+}
+
 function metaToQuote(meta: YahooChartMeta): Quote {
   const price = meta.regularMarketPrice ?? 0;
   const previousClose = meta.previousClose ?? meta.chartPreviousClose ?? 0;
@@ -188,7 +247,7 @@ function metaToQuote(meta: YahooChartMeta): Quote {
       ? meta.regularMarketChangePercent
       : computedChangePercent;
 
-  const marketState = (meta.marketState as MarketState | undefined) ?? "CLOSED";
+  const marketState = computeMarketState(meta);
 
   return {
     symbol: meta.symbol,
@@ -560,9 +619,19 @@ export async function getMarketClock(
   const data = await fetchChart(symbol, "1d", "1d");
 
   const meta = data.chart.result?.[0]?.meta;
-  const marketState = (meta?.marketState as MarketState | undefined) ?? "CLOSED";
+  if (!meta) {
+    // Without meta we can't even anchor a timezone — fall back to a safe
+    // "closed" answer rather than fabricating a state from nothing.
+    return {
+      isOpen: false,
+      state: "CLOSED",
+      timezone: "America/New_York",
+      currentTime: new Date().toISOString(),
+    };
+  }
+  const marketState = computeMarketState(meta);
   const timezone =
-    meta?.exchangeTimezoneName ?? meta?.timezone ?? "America/New_York";
+    meta.exchangeTimezoneName ?? meta.timezone ?? "America/New_York";
 
   return {
     isOpen: marketState === "REGULAR",

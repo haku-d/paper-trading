@@ -6,8 +6,8 @@
  *
  * Usage:
  *   pnpm exec tsx scripts/live-scan-gainers.ts \
- *     --userId <id> --accountId <id> \
- *     [--interval-seconds 60] [--limit 30] [--max-ticks N] [--universe gainers]
+ *     [--profile DEFAULT|apps/web/trading-profile/v29.json | --userId <id> --accountId <id>] \
+ *     [--interval-seconds 60] [--limit 30] [--max-ticks N] [--universe mandate]
  *
  * Stop with Ctrl-C, or pass --max-ticks N to stop after N cycles.
  */
@@ -31,16 +31,19 @@ import {
   resolveTradingProfileSnapshot,
   type TradingProfileSnapshot,
 } from "../lib/trading-engine/trading-profile";
+import { resolveReplayProfile } from "../lib/trading-engine/day-replay-cli";
 import {
   getDayGainersMarketSymbols,
+  getMandateEligibleMarketSymbols,
   getMostActiveMarketSymbols,
 } from "../lib/trading-engine/market-active-symbols";
 
-type Universe = "most-active" | "gainers";
+type Universe = "most-active" | "gainers" | "mandate";
 
 type CliArgs = {
   userId: string;
   accountId: string;
+  profile: string | null;
   intervalSeconds: number;
   limit: number;
   maxTicks: number | null;
@@ -79,11 +82,12 @@ function usage(): string {
     "Usage: pnpm exec tsx scripts/live-scan-gainers.ts [options]",
     "",
     "Options:",
-    "  --userId <id>              Account owner",
-    "  --accountId <id>           Account id",
+    "  --profile <ref>            DEFAULT or profile JSON path; skips DB profile lookup",
+    "  --userId <id>              Account owner (required when --profile is omitted)",
+    "  --accountId <id>           Account id (required when --profile is omitted)",
     "  --interval-seconds <n>     Seconds between scans (default 60)",
     "  --limit <n>                Number of symbols to scan (default 30)",
-    "  --universe <id>            most-active | gainers (default gainers)",
+    "  --universe <id>            most-active | gainers | mandate (default mandate)",
     "  --max-ticks <n>            Stop after N cycles (default: run forever)",
     "  --help                     Show this help",
   ].join("\n");
@@ -93,31 +97,40 @@ function parseArgs(argv: readonly string[]): CliArgs {
   const args: CliArgs = {
     userId: "",
     accountId: "",
+    profile: null,
     intervalSeconds: 60,
     limit: 30,
     maxTicks: null,
-    universe: "gainers",
+    universe: "mandate",
   };
   for (let i = 2; i < argv.length; i += 1) {
-    const arg = argv[i];
+    const rawArg = argv[i];
+    const eq = rawArg.indexOf("=");
+    const arg = eq > 2 ? rawArg.slice(0, eq) : rawArg;
+    const inlineValue = eq > 2 ? rawArg.slice(eq + 1) : undefined;
+    const readValue = (fallback: string) => inlineValue ?? String(argv[++i] ?? fallback);
+
     switch (arg) {
+      case "--profile":
+        args.profile = readValue("");
+        break;
       case "--userId":
-        args.userId = String(argv[++i] ?? "");
+        args.userId = readValue("");
         break;
       case "--accountId":
-        args.accountId = String(argv[++i] ?? "");
+        args.accountId = readValue("");
         break;
       case "--interval-seconds":
-        args.intervalSeconds = Number(argv[++i] ?? 60);
+        args.intervalSeconds = Number(readValue("60"));
         break;
       case "--limit":
-        args.limit = Number(argv[++i] ?? 30);
+        args.limit = Number(readValue("30"));
         break;
       case "--max-ticks":
-        args.maxTicks = Number(argv[++i] ?? 0) || null;
+        args.maxTicks = Number(readValue("0")) || null;
         break;
       case "--universe":
-        args.universe = String(argv[++i] ?? "gainers") as Universe;
+        args.universe = readValue("gainers") as Universe;
         break;
       case "--help":
       case "-h":
@@ -126,13 +139,16 @@ function parseArgs(argv: readonly string[]): CliArgs {
         throw new Error(`Unknown argument: ${arg}\n\n${usage()}`);
     }
   }
-  if (!args.userId || !args.accountId) {
-    throw new Error("Missing required --userId / --accountId.\n\n" + usage());
+  if (!args.profile && (!args.userId || !args.accountId)) {
+    throw new Error("Provide --profile or both --userId / --accountId.\n\n" + usage());
+  }
+  if (args.profile !== null && args.profile.trim().length === 0) {
+    throw new Error("--profile requires DEFAULT or a profile JSON path.\n\n" + usage());
   }
   if (!Number.isFinite(args.intervalSeconds) || args.intervalSeconds < 5) {
     throw new Error("--interval-seconds must be >= 5 (avoids API rate-limits)");
   }
-  if (args.universe !== "most-active" && args.universe !== "gainers") {
+  if (args.universe !== "most-active" && args.universe !== "gainers" && args.universe !== "mandate") {
     throw new Error(`Invalid --universe: ${args.universe}`);
   }
   return args;
@@ -236,7 +252,10 @@ async function analyzeSymbol(
   };
 }
 
-async function loadProfile(userId: string, accountId: string): Promise<TradingProfileSnapshot | null> {
+async function loadProfile(args: CliArgs): Promise<TradingProfileSnapshot | null> {
+  if (args.profile) return resolveReplayProfile(args.profile);
+
+  const { userId, accountId } = args;
   const profile = await prisma.tradingProfile.findFirst({
     where: { userId, accountId },
     include: { activeVersion: true },
@@ -245,10 +264,18 @@ async function loadProfile(userId: string, accountId: string): Promise<TradingPr
   return resolveTradingProfileSnapshot(profile.activeVersion.config as never);
 }
 
-async function fetchUniverse(limit: number, universe: Universe): Promise<string[]> {
-  return universe === "gainers"
-    ? getDayGainersMarketSymbols(limit)
-    : getMostActiveMarketSymbols(limit);
+async function fetchUniverse(args: CliArgs, profileSnapshot: TradingProfileSnapshot): Promise<string[]> {
+  if (args.universe === "gainers") return getDayGainersMarketSymbols(args.limit);
+  if (args.universe === "mandate") {
+    return getMandateEligibleMarketSymbols({
+      userId: args.userId,
+      accountId: args.accountId || null,
+      limit: args.limit,
+      sortBy: "dayvolume",
+      profile: profileSnapshot,
+    });
+  }
+  return getMostActiveMarketSymbols(args.limit);
 }
 
 function printTickHeader(args: CliArgs, tick: number, universeSize: number) {
@@ -352,7 +379,7 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv);
   installShutdown();
 
-  const profileSnapshot = await loadProfile(args.userId, args.accountId);
+  const profileSnapshot = await loadProfile(args);
   if (!profileSnapshot) {
     throw new Error(
       `No active trading profile for userId=${args.userId} accountId=${args.accountId}. ` +
@@ -370,7 +397,7 @@ async function main(): Promise<void> {
     if (args.maxTicks !== null && tick >= args.maxTicks) break;
     tick += 1;
     try {
-      const symbols = await fetchUniverse(args.limit, args.universe);
+      const symbols = await fetchUniverse(args, profileSnapshot);
       const states: SymbolState[] = [];
       for (const symbol of symbols) {
         try {

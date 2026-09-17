@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   CheckCircle2,
   CircleDollarSign,
+  ExternalLink,
   ListChecks,
   Play,
   Power,
@@ -19,8 +20,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { TodayTradesTable, type TodayTradesResponse } from "./TodayTradesTable";
+import { useMarketStream } from "@/hooks/use-market-stream";
+import type { Quote } from "@/lib/market-data/types";
+
+const TODAY_TRADES_POPUP_FEATURES = "width=1100,height=720,resizable=yes,scrollbars=yes";
+const TODAY_TRADES_POPUP_NAME = "alpha-trader-today-trades";
 
 type WorkerStatus = {
   running: boolean;
@@ -73,34 +79,6 @@ type ActivityResponse = {
   events: EngineEvent[];
 };
 
-type TodayTradeStatus = "OPEN" | "CLOSED" | "CANCELED" | "FAULTED";
-
-type TodayTrade = {
-  id: string;
-  symbol: string;
-  status: TodayTradeStatus;
-  openedAt: string | null;
-  closedAt: string | null;
-  entryPrice: string | null;
-  exitPrice: string | null;
-  qty: string | null;
-  realizedPnl: string | null;
-};
-
-type TodayTradesSummary = {
-  total: number;
-  holding: number;
-  wins: number;
-  losses: number;
-  winRate: number;
-  totalPnl: string;
-};
-
-type TodayTradesResponse = {
-  trades: TodayTrade[];
-  summary: TodayTradesSummary;
-};
-
 const SCAN_CYCLE_GAP_MS = 45_000;
 
 function sortEventsByGeneratedAtDesc(events: EngineEvent[]) {
@@ -146,55 +124,6 @@ function fmtTime(value: string): string {
 
 function formatScore(score: number | null): string {
   return score == null ? "Score unavailable" : `Score ${score}/100`;
-}
-
-function fmtPrice(value: string | null | undefined): string {
-  if (value == null) return "—";
-  const n = Number(value);
-  if (Number.isNaN(n)) return "—";
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
-}
-
-function fmtPnl(value: string | null | undefined): string {
-  if (value == null) return "—";
-  const n = Number(value);
-  if (Number.isNaN(n)) return "—";
-  const formatted = n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
-  return n > 0 ? `+${formatted}` : formatted;
-}
-
-function pnlClassName(value: string | null | undefined): string | undefined {
-  if (value == null) return undefined;
-  const n = Number(value);
-  if (Number.isNaN(n) || n === 0) return undefined;
-  return n > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400";
-}
-
-function fmtDateTime(value: string, timeZone?: string | null): string {
-  const date = new Date(value);
-  const options: Intl.DateTimeFormatOptions = {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    month: "short",
-    day: "numeric",
-  };
-  if (timeZone) options.timeZone = timeZone;
-  return date.toLocaleString("en-US", options);
-}
-
-function tradeStatusBadge(trade: TodayTrade) {
-  if (trade.status === "OPEN") {
-    return <Badge variant="secondary">Holding</Badge>;
-  }
-  if (trade.status === "CLOSED") {
-    if (trade.realizedPnl == null) return <Badge variant="outline">Closed</Badge>;
-    const pnl = Number(trade.realizedPnl);
-    if (!Number.isNaN(pnl) && pnl > 0) return <Badge variant="success">Win</Badge>;
-    return <Badge variant="destructive">Lose</Badge>;
-  }
-  if (trade.status === "CANCELED") return <Badge variant="outline">Canceled</Badge>;
-  return <Badge variant="destructive">Faulted</Badge>;
 }
 
 function MetricCard({ title, value, description, icon: Icon, valueClassName }: {
@@ -372,6 +301,35 @@ export function TradePageClient() {
   const workerAction = worker?.running ? "stop" : "start";
   const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start autonomous";
 
+  // Subscribe to the real-time market stream for every symbol represented in
+  // today's trades so the "Current price" column ticks live for every row
+  // (matching `QuoteRow`), including just-closed positions that the operator
+  // is still watching. The stream sends an initial snapshot immediately and
+  // reconnects with backoff on drop.
+  const subscribedSymbols = React.useMemo(
+    () => Array.from(new Set(todayTrades.map((trade) => trade.symbol))),
+    [todayTrades],
+  );
+  const [currentQuotes, setCurrentQuotes] = React.useState<Record<string, Quote>>({});
+  React.useEffect(() => {
+    // Drop quotes for symbols that have aged off the table entirely so the
+    // column can fall back to "—" once a symbol disappears from today's list.
+    setCurrentQuotes((prev) => {
+      const next: Record<string, Quote> = {};
+      for (const symbol of subscribedSymbols) {
+        if (prev[symbol]) next[symbol] = prev[symbol];
+      }
+      return next;
+    });
+  }, [subscribedSymbols]);
+  useMarketStream({
+    symbols: subscribedSymbols,
+    enabled: subscribedSymbols.length > 0,
+    onQuote: (quote) => {
+      setCurrentQuotes((prev) => ({ ...prev, [quote.symbol]: quote }));
+    },
+  });
+
   React.useEffect(() => {
     const source = new EventSource("/api/v1/trade/activity/stream");
 
@@ -436,6 +394,22 @@ export function TradePageClient() {
       toast.error(error instanceof Error ? error.message : "Worker update failed");
     } finally {
       setUpdatingWorker(null);
+    }
+  }
+
+  function openTodayTradesWindow() {
+    const popup = window.open("/trade/today", TODAY_TRADES_POPUP_NAME, TODAY_TRADES_POPUP_FEATURES);
+    if (popup) {
+      popup.focus();
+      return;
+    }
+    // Popup was blocked by the browser. Fall back to a regular new tab so the
+    // operator still gets the focused view, and surface the cause in the toast.
+    const fallback = window.open("/trade/today", "_blank", "noopener,noreferrer");
+    if (fallback) {
+      toast.warning("Popup blocked — opened today’s trades in a new tab instead.");
+    } else {
+      toast.error("Could not open today’s trades window. Allow pop-ups and try again.");
     }
   }
 
@@ -540,7 +514,18 @@ export function TradePageClient() {
                   <CardTitle className="text-base font-semibold">Today’s trades</CardTitle>
                   <CardDescription>Episodes opened or closed since midnight, server time.</CardDescription>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={openTodayTradesWindow}
+                    aria-label="Pop out today’s trades into a separate window"
+                    title="Pop out today’s trades"
+                  >
+                    <ExternalLink className="size-4" />
+                    Pop out
+                  </Button>
                   <Badge variant="secondary">{todaySummary.total} total</Badge>
                   <Badge variant="outline">{todaySummary.holding} holding</Badge>
                   <Badge variant="success">{todaySummary.wins} win</Badge>
@@ -549,52 +534,12 @@ export function TradePageClient() {
               </div>
             </CardHeader>
             <CardContent>
-              {todayTradesLoading ? (
-                <div className="space-y-2">
-                  {Array.from({ length: 5 }).map((_, index) => <Skeleton key={index} className="h-10 w-full" />)}
-                </div>
-              ) : todayTrades.length === 0 ? (
-                <div className="flex min-h-32 flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center">
-                  <ListChecks className="size-6 text-muted-foreground" />
-                  <p className="mt-2 text-sm font-semibold">No trades yet today</p>
-                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                    Once the autonomous engine opens or closes an episode, it will show up here with entry/exit prices and P/L.
-                  </p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Symbol</TableHead>
-                      <TableHead>Entry time</TableHead>
-                      <TableHead>Exit time</TableHead>
-                      <TableHead className="text-right">Entry price</TableHead>
-                      <TableHead className="text-right">Exit price</TableHead>
-                      <TableHead className="text-right">P/L</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {todayTrades.map((trade) => (
-                      <TableRow key={trade.id}>
-                        <TableCell className="font-mono font-semibold">{trade.symbol}</TableCell>
-                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                          {trade.openedAt ? fmtDateTime(trade.openedAt, userTimeZone) : "—"}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                          {trade.closedAt ? fmtDateTime(trade.closedAt, userTimeZone) : "—"}
-                        </TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">{fmtPrice(trade.entryPrice)}</TableCell>
-                        <TableCell className="text-right text-xs tabular-nums">{trade.status === "OPEN" ? "—" : fmtPrice(trade.exitPrice)}</TableCell>
-                        <TableCell className={cn("text-right text-xs tabular-nums font-semibold", pnlClassName(trade.realizedPnl))}>
-                          {fmtPnl(trade.realizedPnl)}
-                        </TableCell>
-                        <TableCell>{tradeStatusBadge(trade)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <TodayTradesTable
+                trades={todayTrades}
+                loading={todayTradesLoading}
+                userTimeZone={userTimeZone}
+                currentQuotes={currentQuotes}
+              />
             </CardContent>
           </Card>
         </div>
