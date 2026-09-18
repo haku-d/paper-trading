@@ -180,6 +180,8 @@ describe("autonomous fill reconciliation", () => {
 
     await expect(reconcileAutonomousPaperFills({ accountId: "account-1" })).resolves.toBe(1);
 
+    expect(mocks.attributeFillToTrade).toHaveBeenCalledWith({ fill: targetFill });
+    expect(mocks.attributeFillToTrade.mock.invocationCallOrder[0]).toBeLessThan(mocks.closeAutonomousPaperTrade.mock.invocationCallOrder[0]);
     expect(mocks.closeAutonomousPaperTrade).toHaveBeenCalledWith(expect.objectContaining({
       tradeId: "trade-1",
       filledExitOrderId: "target-order-1",

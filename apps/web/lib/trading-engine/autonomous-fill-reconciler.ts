@@ -150,6 +150,9 @@ async function reconcileFill(fill: FillWithOrder): Promise<boolean> {
     return attributeFillToTrade({ fill });
   }
 
+  const attributed = await attributeFillToTrade({ fill });
+  if (!attributed) return false;
+
   const closeResult = await closeAutonomousPaperTrade({
     tradeId: trade.id,
     filledExitOrderId: fill.orderId,
@@ -185,7 +188,7 @@ async function reconcileFill(fill: FillWithOrder): Promise<boolean> {
     }
   }
 
-  return attributeFillToTrade({ fill });
+  return true;
 }
 
 function isExitRole(role: OrderLegRole): boolean {
