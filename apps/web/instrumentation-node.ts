@@ -4,6 +4,8 @@ import { startLiveAccountSyncer, stopLiveAccountSyncer } from "./lib/trading/liv
 import { startOrderMonitor, stopOrderMonitor } from "./lib/trading/order-monitor";
 
 function inProcessWorkerDisabled() {
+  if (process.env.VERCEL === "1") return true;
+
   const value = process.env.TRADING_DISABLE_IN_PROCESS_WORKER;
   return value === "1" || value?.toLowerCase() === "true";
 }

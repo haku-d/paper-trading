@@ -26,6 +26,43 @@ export type OrderMonitorOptions = {
   accountId?: string;
 };
 
+export async function runOrderMonitorTick(options: OrderMonitorOptions = {}): Promise<boolean> {
+  const { accountId } = options;
+  const marketOpen = isXtseMarketOpen();
+  if (!marketOpen) return false;
+
+  try {
+    const commissionConfig = await loadCommissionConfig(accountId);
+    if (commissionConfig) {
+      fillEngine.setCommissionConfig(commissionConfig);
+    }
+  } catch (err) {
+    console.error("[OrderMonitor] Failed to load commission config:", err);
+  }
+
+  await reconcileAutonomousPaperFills({ accountId });
+
+  let observationConfig: Awaited<ReturnType<typeof loadObservationConfig>> = null;
+  try {
+    observationConfig = await loadObservationConfig(accountId);
+  } catch (err) {
+    console.error("[OrderMonitor] Failed to load observation config:", err);
+  }
+
+  await runObservationWindowSweep({
+    accountId,
+    gateConfig: observationConfig?.continuationGate ?? null,
+    profitProtectionConfig: observationConfig?.profitProtection ?? null,
+    windowBars: observationConfig?.windowBars ?? DEFAULT_TRADING_PROFILE.observation.windowBars,
+    barIntervalMinutes: observationConfig?.barIntervalMinutes ?? DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
+  });
+  await orderDispatcher.processPendingNewOrders({ accountId });
+  await fillEngine.processPendingOrders(accountId);
+  await fillEngine.expireDayOrders(accountId);
+
+  return true;
+}
+
 export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
   if (_interval) return; // already running (module hot-reload guard)
 
@@ -35,45 +72,7 @@ export function startOrderMonitor(options: OrderMonitorOptions = {}): void {
   _interval = setInterval(async () => {
     _pollCount += 1;
     try {
-      // Skip the heavy poll work when the XTSE session is closed (after hours,
-      // weekends, holidays). The heartbeat below still logs every ~60s so the
-      // monitor's liveness is observable even when no work is being done.
-      // Matches the pattern used by `equity-snapshotter.ts`.
-      const marketOpen = isXtseMarketOpen();
-      if (marketOpen) {
-        // Refresh the fill engine's commission config from the active profile so
-        // that simulate-commission rate follows the user's `risk.commissionPerShare`
-        // / `risk.commissionMin` settings. Defaults to free (0/0) on any lookup miss.
-        try {
-          const commissionConfig = await loadCommissionConfig(accountId);
-          if (commissionConfig) {
-            fillEngine.setCommissionConfig(commissionConfig);
-          }
-        } catch (err) {
-          console.error("[OrderMonitor] Failed to load commission config:", err);
-        }
-
-        await reconcileAutonomousPaperFills({ accountId });
-        // Resolve observation settings defensively: if the lookup fails (no
-        // active profile, missing account, transient DB error), fall back to
-        // default timing and skip optional overlays for this poll cycle.
-        let observationConfig: Awaited<ReturnType<typeof loadObservationConfig>> = null;
-        try {
-          observationConfig = await loadObservationConfig(accountId);
-        } catch (err) {
-          console.error("[OrderMonitor] Failed to load observation config:", err);
-        }
-        await runObservationWindowSweep({
-          accountId,
-          gateConfig: observationConfig?.continuationGate ?? null,
-          profitProtectionConfig: observationConfig?.profitProtection ?? null,
-          windowBars: observationConfig?.windowBars ?? DEFAULT_TRADING_PROFILE.observation.windowBars,
-          barIntervalMinutes: observationConfig?.barIntervalMinutes ?? DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
-        });
-        await orderDispatcher.processPendingNewOrders({ accountId });
-        await fillEngine.processPendingOrders(accountId);
-        await fillEngine.expireDayOrders(accountId);
-      }
+      const marketOpen = await runOrderMonitorTick(options);
       if (_pollCount % HEARTBEAT_EVERY_N_POLLS === 0) {
         console.log("[OrderMonitor] Heartbeat", {
           pollCount: _pollCount,

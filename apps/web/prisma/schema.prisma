@@ -31,6 +31,7 @@ model User {
   watchlists    Watchlist[]
   priceAlerts   PriceAlert[]
   analyses      TradingEngineAnalysis[]
+  scheduledTasks ScheduledTask[]
   tradingProfiles TradingProfile[]
   universeSnapshots UniverseSnapshot[]
   strategyRuns      StrategyRun[]
@@ -174,6 +175,7 @@ model Account {
   snapTradeCxn    SnapTradeConnection? @relation(fields: [snapTradeCxnId], references: [id])
   apiKeys         ApiKey[]
   analyses        TradingEngineAnalysis[]
+  scheduledTasks  ScheduledTask[]
   tradingProfiles TradingProfile[]
   universeSnapshots UniverseSnapshot[]
   strategyRuns      StrategyRun[]
@@ -187,6 +189,38 @@ model Account {
   dailyRiskStates   DailyRiskState[]
   killSwitches      EngineKillSwitch[]
 
+}
+
+model ScheduledTask {
+  id           String    @id @default(cuid())
+  type         String
+  status       String    @default("scheduled")
+  enabled      Boolean   @default(true)
+  userId       String
+  accountId    String?
+  payload      Json?
+  runAt        DateTime
+  intervalMs   Int?
+  lockedAt     DateTime?
+  lockedBy     String?
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(3)
+  lastError    String?
+  lastRunAt    DateTime?
+  nextRunAt    DateTime?
+  singletonKey String?   @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAt])
+  @@index([enabled, status, runAt])
+  @@index([userId])
+  @@index([accountId])
+  @@index([type])
+  @@index([lockedAt])
 }
 
 // ─────────────────────────────────────────────────────

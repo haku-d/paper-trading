@@ -1,6 +1,12 @@
 import { startEquitySnapshotter, stopEquitySnapshotter } from "../lib/trading/equity-snapshotter";
 import { startLiveAccountSyncer, stopLiveAccountSyncer } from "../lib/trading/live-account-syncer";
 import { startOrderMonitor, stopOrderMonitor } from "../lib/trading/order-monitor";
+import { reconcileScheduledAccountTasks } from "@/lib/scheduler/account-tasks";
+import {
+  getTaskSchedulerRuntimeStatus,
+  startTaskScheduler,
+  stopTaskScheduler,
+} from "./task-scheduler";
 import {
   getWatchlistScannerStatus,
   startWatchlistScanner,
@@ -110,10 +116,36 @@ export function getExecutionPlaneWorkerStatus() {
   };
 }
 
+function createWorkerId() {
+  return ["execution-plane", process.env.HOSTNAME, String(process.pid)]
+    .filter(Boolean)
+    .join("-");
+}
+
 export async function runExecutionPlaneWorker(
   config: ExecutionPlaneWorkerConfig = DEFAULT_CONFIG,
 ): Promise<void> {
-  startExecutionPlaneWorker(config);
+  running = true;
+  startedAt = new Date().toISOString();
+  stoppedAt = null;
+  activeConfig = config;
+
+  console.log("[ExecutionPlaneWorker] Starting scheduled execution plane");
+
+  await reconcileScheduledAccountTasks({
+    orderDispatch: config.orderDispatch,
+    equitySnapshots: config.equitySnapshots,
+    liveAccountSync: config.liveAccountSync,
+    shadowScanner: config.shadowScanner,
+    autonomousPaperEngine: config.autonomousPaperEngine,
+  });
+
+  startTaskScheduler({
+    workerId: createWorkerId(),
+    pollIntervalMs: 5_000,
+    claimLimit: 10,
+    staleLockMs: 5 * 60_000,
+  });
 
   const keepAlive = setInterval(() => undefined, 60_000);
 
@@ -122,11 +154,19 @@ export async function runExecutionPlaneWorker(
       process.off("SIGINT", shutdown);
       process.off("SIGTERM", shutdown);
       clearInterval(keepAlive);
-      stopExecutionPlaneWorker();
-      resolve();
+      void stopTaskScheduler().finally(() => {
+        running = false;
+        stoppedAt = new Date().toISOString();
+        activeConfig = null;
+        resolve();
+      });
     };
 
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
   });
+}
+
+export async function getExecutionPlaneSchedulerStatus() {
+  return getTaskSchedulerRuntimeStatus();
 }

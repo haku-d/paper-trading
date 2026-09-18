@@ -9,6 +9,22 @@ function isLiveAccountSyncDisabled(): boolean {
   return value === "1" || value?.toLowerCase() === "true";
 }
 
+export async function syncLiveAccount(input: { userId: string; accountId: string }): Promise<void> {
+  const account = await prisma.account.findFirst({
+    where: {
+      id: input.accountId,
+      userId: input.userId,
+      mode: "LIVE",
+      active: true,
+    },
+    include: { snapTradeCxn: true },
+  });
+
+  if (!account?.snapTradeCxn) return;
+
+  await snapTradeService.syncAccount(account.userId, account.id);
+}
+
 async function syncAllLiveAccounts(): Promise<void> {
   const liveAccounts = await prisma.account.findMany({
     where: { mode: "LIVE", active: true },
@@ -22,7 +38,7 @@ async function syncAllLiveAccounts(): Promise<void> {
   await Promise.allSettled(
     liveAccounts.map((acct) => {
       if (!acct.snapTradeCxn) return Promise.resolve();
-      return snapTradeService.syncAccount(acct.userId, acct.id);
+      return syncLiveAccount({ userId: acct.userId, accountId: acct.id });
     }),
   );
 }
