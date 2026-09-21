@@ -17,6 +17,35 @@ import {
 import { type Quote, type Bar, type BarMeta, type WatchlistSummary } from "@/lib/market-data/types";
 import { type ChartRange } from "@/components/market/CandlestickChart";
 import { cn } from "@/lib/utils";
+import { useChartSettings, type ChartSettings } from "@/hooks/use-chart-settings";
+
+const MARKETS_CHART_SETTINGS_KEY = "chart-settings:markets";
+const MARKETS_AVAILABLE_RANGES: readonly ChartRange[] = [
+  "1h",
+  "1d",
+  "5d",
+  "1mo",
+  "3mo",
+  "ytd",
+  "6mo",
+  "1y",
+  "2y",
+];
+const MARKETS_AVAILABLE_INTERVALS: readonly string[] = [
+  "1m",
+  "2m",
+  "5m",
+  "15m",
+  "30m",
+  "60m",
+  "90m",
+  "1h",
+  "1d",
+  "5d",
+  "1wk",
+  "1mo",
+  "3mo",
+];
 
 // Dynamic import to avoid SSR issues with lightweight-charts
 const CandlestickChart = dynamic(
@@ -42,6 +71,17 @@ const RANGE_TO_INTERVAL: Record<ChartRange, string> = {
 function getMarketDataRange(range: ChartRange) {
   return range === "1h" ? "1d" : range;
 }
+
+const DEFAULT_MARKETS_CHART_SETTINGS: ChartSettings = {
+  selectedRange: "1y",
+  selectedInterval: RANGE_TO_INTERVAL["1y"],
+  showVolume: true,
+  showMovingAverage: true,
+  showCandlePatterns: false,
+  showContinuationCandlePatterns: false,
+  enabledCandlePatternIds: [],
+  movingAveragePeriods: [20],
+};
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -166,7 +206,16 @@ export function SymbolDetailClient({
   symbol,
   initialQuote,
 }: SymbolDetailClientProps) {
-  const [range, setRange] = React.useState<ChartRange>("1y");
+  const { settings: chartSettings, updateSettings: updateChartSettings } = useChartSettings({
+    storageKey: MARKETS_CHART_SETTINGS_KEY,
+    defaults: DEFAULT_MARKETS_CHART_SETTINGS,
+    availableRanges: MARKETS_AVAILABLE_RANGES,
+    availableIntervals: MARKETS_AVAILABLE_INTERVALS,
+  });
+  const range = chartSettings.selectedRange;
+  const setRange = (nextRange: ChartRange) => {
+    updateChartSettings({ selectedRange: nextRange, selectedInterval: RANGE_TO_INTERVAL[nextRange] });
+  };
   const [watchlistOpen, setWatchlistOpen] = React.useState(false);
 
   const interval = RANGE_TO_INTERVAL[range];
@@ -288,7 +337,21 @@ export function SymbolDetailClient({
             interval={interval}
             currency={quote?.currency}
             selectedRange={range}
+            showVolume={chartSettings.showVolume}
+            showMovingAverage={chartSettings.showMovingAverage}
+            showCandlePatterns={chartSettings.showCandlePatterns}
+            showContinuationCandlePatterns={chartSettings.showContinuationCandlePatterns}
+            enabledCandlePatternIds={chartSettings.enabledCandlePatternIds}
+            movingAveragePeriods={chartSettings.movingAveragePeriods}
             onRangeChange={setRange}
+            onShowVolumeChange={(value) => updateChartSettings({ showVolume: value })}
+            onShowMovingAverageChange={(value) => updateChartSettings({ showMovingAverage: value })}
+            onShowCandlePatternsChange={(value) => updateChartSettings({ showCandlePatterns: value })}
+            onShowContinuationCandlePatternsChange={(value) =>
+              updateChartSettings({ showContinuationCandlePatterns: value })
+            }
+            onEnabledCandlePatternIdsChange={(ids) => updateChartSettings({ enabledCandlePatternIds: ids })}
+            onMovingAveragePeriodsChange={(periods) => updateChartSettings({ movingAveragePeriods: periods })}
           />
         )}
       </div>

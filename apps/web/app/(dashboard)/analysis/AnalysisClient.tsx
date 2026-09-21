@@ -2,13 +2,10 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { AlertCircle, BarChart2, GripHorizontal, Loader2, Plus, Star } from "lucide-react";
-import { AnalysisNewsList } from "@/components/analysis/AnalysisNewsList";
-import { AnalysisResultCard } from "@/components/analysis/AnalysisResultCard";
 import { EntryPlanner } from "@/components/analysis/EntryPlanner";
 import { SymbolSearch } from "@/components/market/SymbolSearch";
 import { OrderBlotter } from "@/components/trading/OrderBlotter";
@@ -35,9 +32,13 @@ import {
   type WatchlistSummary,
 } from "@/lib/market-data/types";
 import { type ChartRange } from "@/components/market/CandlestickChart";
+import { type CandlePatternId } from "@/lib/trading-engine/candlestick-patterns";
 import { calculateAtrRiskReward, calculateRiskReward, type RiskRewardCalculation } from "@/lib/analysis/risk-reward";
 import { calculateTechnicalFeatures } from "@/lib/trading-engine/rules-analysis";
 import { type AnalyzeStockResponse, type AnalyzeStockSuccess } from "@/lib/analysis/types";
+import { useChartSettings, type ChartSettings } from "@/hooks/use-chart-settings";
+
+const ANALYSIS_CHART_SETTINGS_KEY = "chart-settings:analysis";
 
 const CandlestickChart = dynamic(
   () =>
@@ -106,6 +107,17 @@ interface AnalysisErrorState {
   message: string;
   settingsUrl?: string;
 }
+
+const DEFAULT_ANALYSIS_CHART_SETTINGS: ChartSettings<AnalysisChartRange> = {
+  selectedRange: "1mo",
+  selectedInterval: getDefaultAnalysisInterval("1mo"),
+  showVolume: true,
+  showMovingAverage: true,
+  showCandlePatterns: false,
+  showContinuationCandlePatterns: false,
+  enabledCandlePatternIds: [],
+  movingAveragePeriods: [20],
+};
 
 interface DailyOhlc {
   open?: number;
@@ -371,10 +383,12 @@ function ChartPanel({
   quote,
   range,
   interval,
+  chartSettings,
   isLoading,
   error,
   onRangeChange,
   onIntervalChange,
+  onChartSettingsChange,
   onHoverBarChange,
 }: {
   symbol: string;
@@ -382,10 +396,12 @@ function ChartPanel({
   quote?: Quote;
   range: AnalysisChartRange;
   interval: AnalysisChartInterval;
+  chartSettings: ChartSettings;
   isLoading: boolean;
   error?: Error;
   onRangeChange: (range: ChartRange) => void;
   onIntervalChange: (interval: AnalysisChartInterval) => void;
+  onChartSettingsChange: (partial: Partial<ChartSettings<AnalysisChartRange>>) => void;
   onHoverBarChange: (bar: Bar | null) => void;
 }) {
   if (isLoading && bars.length === 0) {
@@ -432,8 +448,22 @@ function ChartPanel({
         selectedInterval={interval}
         availableIntervals={ANALYSIS_RANGE_TO_INTERVALS[range]}
         showIntervalControls
+        showVolume={chartSettings.showVolume}
+        showMovingAverage={chartSettings.showMovingAverage}
+        showCandlePatterns={chartSettings.showCandlePatterns}
+        showContinuationCandlePatterns={chartSettings.showContinuationCandlePatterns}
+        enabledCandlePatternIds={chartSettings.enabledCandlePatternIds}
+        movingAveragePeriods={chartSettings.movingAveragePeriods}
         onRangeChange={onRangeChange}
         onIntervalChange={(nextInterval) => onIntervalChange(nextInterval as AnalysisChartInterval)}
+        onShowVolumeChange={(value) => onChartSettingsChange({ showVolume: value })}
+        onShowMovingAverageChange={(value) => onChartSettingsChange({ showMovingAverage: value })}
+        onShowCandlePatternsChange={(value) => onChartSettingsChange({ showCandlePatterns: value })}
+        onShowContinuationCandlePatternsChange={(value) =>
+          onChartSettingsChange({ showContinuationCandlePatterns: value })
+        }
+        onEnabledCandlePatternIdsChange={(ids) => onChartSettingsChange({ enabledCandlePatternIds: ids })}
+        onMovingAveragePeriodsChange={(periods) => onChartSettingsChange({ movingAveragePeriods: periods })}
         onHoverBarChange={onHoverBarChange}
         className="min-h-0 w-full flex-1"
       />
@@ -660,87 +690,6 @@ function WatchlistRow({
   );
 }
 
-function EntryPlannerColumn({
-  selectedSymbol,
-  plannerCalculation,
-  isAnalyzing,
-  analysisError,
-  analysisResult,
-  news,
-  newsLoading,
-  newsError,
-  onAnalyze,
-}: {
-  selectedSymbol: string | null;
-  plannerCalculation: RiskRewardCalculation | null;
-  isAnalyzing: boolean;
-  analysisError: AnalysisErrorState | null;
-  analysisResult: AnalyzeStockResponse | null;
-  news: NewsItem[];
-  newsLoading: boolean;
-  newsError?: Error;
-  onAnalyze: (calculation: RiskRewardCalculation) => void;
-}) {
-  return (
-    <aside className="min-h-0 border-l bg-card/30">
-      <div className="flex h-full min-h-0 flex-col overflow-y-auto p-4 scrollbar-none">
-        <div className="space-y-4">
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <Button
-                type="button"
-                className="w-full"
-                disabled={!selectedSymbol || !plannerCalculation || isAnalyzing}
-                onClick={() => {
-                  if (!plannerCalculation) return;
-                  onAnalyze(plannerCalculation);
-                }}
-              >
-                {isAnalyzing ? "Analyzing..." : "Analyze"}
-              </Button>
-              {!plannerCalculation ? (
-                <p className="text-xs text-muted-foreground" role="status">
-                  Waiting for a valid trade plan. Open the entry planner to adjust the defaults.
-                </p>
-              ) : null}
-            </CardContent>
-          </Card>
-
-          {analysisError ? (
-            <Card className="border-destructive/30">
-              <CardContent className="space-y-3 p-4 text-sm" role="status">
-                <div className="flex gap-2 text-muted-foreground">
-                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-                  <p>{analysisError.message}</p>
-                </div>
-                {analysisError.settingsUrl ? (
-                  <Link
-                    href={analysisError.settingsUrl}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Open AI settings
-                  </Link>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {analysisResult ? <AnalysisResultCard analysis={analysisResult} /> : null}
-
-          {selectedSymbol ? (
-            <AnalysisNewsList
-              symbol={selectedSymbol}
-              news={news}
-              isLoading={newsLoading}
-              error={newsError}
-            />
-          ) : null}
-        </div>
-      </div>
-    </aside>
-  );
-}
-
 function AnalysisLoadingDialog({ open, symbol }: { open: boolean; symbol: string | null }) {
   return (
     <Dialog open={open}>
@@ -770,8 +719,27 @@ function AnalysisLoadingDialog({ open, symbol }: { open: boolean; symbol: string
 export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const router = useRouter();
   const [selectedSymbol, setSelectedSymbol] = React.useState(initialSymbol);
-  const [range, setRange] = React.useState<AnalysisChartRange>("1mo");
-  const [interval, setInterval] = React.useState<AnalysisChartInterval>(() => getDefaultAnalysisInterval("1mo"));
+  const { settings: chartSettings, updateSettings: updateChartSettings } = useChartSettings<AnalysisChartRange>({
+    storageKey: ANALYSIS_CHART_SETTINGS_KEY,
+    defaults: DEFAULT_ANALYSIS_CHART_SETTINGS,
+    availableRanges: ANALYSIS_RANGES,
+    availableIntervals: Object.values(ANALYSIS_RANGE_TO_INTERVALS).flat() as readonly string[],
+  });
+  const range = chartSettings.selectedRange;
+  const interval = getCompatibleAnalysisInterval(range, chartSettings.selectedInterval as AnalysisChartInterval);
+  const setRange = (nextRange: AnalysisChartRange) => {
+    const compatibleInterval = getCompatibleAnalysisInterval(nextRange, interval);
+    updateChartSettings({ selectedRange: nextRange, selectedInterval: compatibleInterval });
+  };
+  const setInterval = (
+    nextInterval: AnalysisChartInterval | ((current: AnalysisChartInterval) => AnalysisChartInterval),
+  ) => {
+    const resolved =
+      typeof nextInterval === "function"
+        ? nextInterval(interval)
+        : nextInterval;
+    updateChartSettings({ selectedInterval: resolved });
+  };
   const [analysisResult, setAnalysisResult] = React.useState<AnalyzeStockResponse | null>(null);
   const [analysisError, setAnalysisError] = React.useState<AnalysisErrorState | null>(null);
   const [plannerCalculation, setPlannerCalculation] = React.useState<RiskRewardCalculation | null>(null);
@@ -1039,7 +1007,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     <div className="h-full min-h-0 overflow-hidden rounded-xl border bg-background">
       <AnalysisLoadingDialog open={isAnalyzing} symbol={selectedSymbol} />
 
-      <div className="grid h-full min-h-0 grid-cols-[18rem_minmax(0,1fr)_24rem]">
+      <div className="grid h-full min-h-0 grid-cols-[18rem_minmax(0,1fr)]">
         <WatchlistSidebar
           selectedSymbol={selectedSymbol}
           activeWatchlist={activeWatchlist}
@@ -1081,12 +1049,12 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
                   quote={quote}
                   range={range}
                   interval={interval}
+                  chartSettings={chartSettings}
                   isLoading={barsLoading}
                   error={barsError}
                   onRangeChange={(nextRange) => {
                     if (!isAnalysisRange(nextRange)) return;
                     setRange(nextRange);
-                    setInterval((currentInterval) => getCompatibleAnalysisInterval(nextRange, currentInterval));
                     setAnalysisResult(null);
                     setAnalysisError(null);
                     setHoveredBar(null);
@@ -1097,6 +1065,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
                     setAnalysisError(null);
                     setHoveredBar(null);
                   }}
+                  onChartSettingsChange={updateChartSettings}
                   onHoverBarChange={setHoveredBar}
                 />
               </section>
@@ -1127,18 +1096,6 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
             </>
           )}
         </main>
-
-        <EntryPlannerColumn
-          selectedSymbol={selectedSymbol}
-          plannerCalculation={activePlannerCalculation}
-          isAnalyzing={isAnalyzing}
-          analysisError={analysisError}
-          analysisResult={analysisResult}
-          news={newsData?.news ?? []}
-          newsLoading={newsLoading}
-          newsError={newsError}
-          onAnalyze={handleAnalyze}
-        />
       </div>
     </div>
   );

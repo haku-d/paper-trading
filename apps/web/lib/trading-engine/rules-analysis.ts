@@ -5,6 +5,7 @@ import {
   resolveTradingProfileSnapshot,
   type TradingProfileSnapshot,
 } from "./trading-profile";
+import { detectCandlestickPatterns, type CandlePatternSignal } from "./candlestick-patterns";
 import { getXtseSession, isXtseEntryWindowOpen } from "./xtse-calendar";
 
 export type ScannerName = "momentum" | "breakout_candidate";
@@ -27,6 +28,18 @@ export interface SetupSignal {
   state: "triggered" | "watching" | "invalidated";
   reasons: string[];
   evidence: Record<string, number | boolean | string | null>;
+}
+
+export interface CandlestickPatternEvidence {
+  signals: CandlePatternSignal[];
+  latestBullishPattern: string | null;
+  latestBearishPattern: string | null;
+  latestBullishContinuationPattern: string | null;
+  latestBearishContinuationPattern: string | null;
+  confirmedBullishCount: number;
+  bullishContinuationCount: number;
+  bearishWarningCount: number;
+  bearishContinuationWarningCount: number;
 }
 
 export interface RulesBasedAnalysisInput {
@@ -112,6 +125,7 @@ export interface RulesBasedDecisionEvidence {
   dataQuality: DataQualityDecision | null;
   scannerHits: ScannerHit[];
   setupSignals: SetupSignal[];
+  candlePatterns?: CandlestickPatternEvidence;
   quality: QualityDecision | null;
 }
 
@@ -475,7 +489,64 @@ export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: 
   };
 }
 
-export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRADING_PROFILE): SetupSignal[] {
+function buildCandlestickPatternEvidence(bars: Bar[]): CandlestickPatternEvidence {
+  const signals = detectCandlestickPatterns(bars);
+  const latestTime = bars.at(-1)?.time ?? null;
+  const actionableBullish = signals.filter((signal) => signal.direction === "bullish" && signal.role === "entry" && signal.strength !== "watch");
+  const bullishContinuations = actionableBullish.filter((signal) => signal.family === "continuation");
+  const bearishWarnings = signals.filter((signal) => signal.direction === "bearish" && (signal.role === "exit" || signal.role === "warning"));
+  const bearishContinuationWarnings = bearishWarnings.filter((signal) => signal.family === "continuation");
+  const isLatestPattern = (signal: CandlePatternSignal) => latestTime !== null && (signal.time === latestTime || signal.confirmationTime === latestTime);
+  const latestBullish = actionableBullish.findLast(isLatestPattern) ?? null;
+  const latestBearish = bearishWarnings.findLast(isLatestPattern) ?? null;
+  const latestBullishContinuation = bullishContinuations.findLast(isLatestPattern) ?? null;
+  const latestBearishContinuation = bearishContinuationWarnings.findLast(isLatestPattern) ?? null;
+
+  return {
+    signals,
+    latestBullishPattern: latestBullish?.label ?? null,
+    latestBearishPattern: latestBearish?.label ?? null,
+    latestBullishContinuationPattern: latestBullishContinuation?.label ?? null,
+    latestBearishContinuationPattern: latestBearishContinuation?.label ?? null,
+    confirmedBullishCount: actionableBullish.length,
+    bullishContinuationCount: bullishContinuations.length,
+    bearishWarningCount: bearishWarnings.length,
+    bearishContinuationWarningCount: bearishContinuationWarnings.length,
+  };
+}
+
+function latestBullishPatternSupport(candlePatterns?: CandlestickPatternEvidence): CandlePatternSignal | null {
+  if (!candlePatterns?.latestBullishPattern) return null;
+
+  const latestTime = candlePatterns.signals.at(-1)?.time;
+  return candlePatterns.signals.findLast(
+    (signal) =>
+      signal.time === latestTime &&
+      signal.direction === "bullish" &&
+      signal.role === "entry" &&
+      signal.strength !== "watch",
+  ) ?? null;
+}
+
+function addCandlePatternSupport(signal: SetupSignal, pattern: CandlePatternSignal | null): SetupSignal {
+  if (!pattern || !["pullback_in_trend", "vwap_reclaim", "breakout_retest"].includes(signal.setup)) {
+    return signal;
+  }
+
+  return {
+    ...signal,
+    reasons: [...signal.reasons, `${pattern.label} adds bullish ${pattern.family} confirmation but does not trigger the setup by itself`],
+    evidence: {
+      ...signal.evidence,
+      candlePattern: pattern.label,
+      candlePatternFamily: pattern.family,
+      candlePatternStrength: pattern.strength,
+      candlePatternConfidence: pattern.confidence,
+    },
+  };
+}
+
+export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): SetupSignal[] {
   const latest = features.latest;
   const previous = features.previous;
   const atr = features.atr14 ?? latest.close * 0.02;
@@ -486,7 +557,8 @@ export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRAD
   const nearEma20 = Math.abs(latest.low - features.ema20) <= atr * profile.setups.pullbackInTrend.emaAtrTolerance;
   const compression = features.compressionPercent !== null && features.compressionPercent <= profile.setups.rangeBreakCompression.maxCompressionPct;
 
-  return [
+  const bullishPattern = latestBullishPatternSupport(candlePatterns);
+  const signals: SetupSignal[] = [
     {
       setup: "breakout",
       state: brokePriorHigh && bullishCandle && strongClose ? "triggered" : latest.close >= features.priorHigh - atr * 0.3 ? "watching" : "invalidated",
@@ -538,6 +610,8 @@ export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRAD
       },
     },
   ];
+
+  return signals.map((signal) => addCandlePatternSupport(signal, bullishPattern));
 }
 
 function getIntervalMs(interval: AnalysisInterval | undefined): number {
@@ -697,7 +771,7 @@ function boundedScore(score: number, max: number): number {
   return Math.max(0, Math.min(max, round(score, 0)));
 }
 
-export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[], profile = DEFAULT_TRADING_PROFILE): ScoreCard | null {
+export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[], profile = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): ScoreCard | null {
   const triggered = setupSignals.filter((signal) => signal.state === "triggered");
   if (triggered.length === 0) return null;
 
@@ -706,6 +780,10 @@ export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: Sc
     ? (features.latest.close - features.latest.low) / (features.latest.high - features.latest.low)
     : 0;
   const resistanceHeadroomPercent = getNearestResistanceHeadroomPercent(features) ?? 2;
+  const bullishPattern = latestBullishPatternSupport(candlePatterns);
+  const candlePatternScore = bullishPattern
+    ? bullishPattern.strength === "strong" ? 5 : 3
+    : 0;
 
   const factors: ScoreFactor[] = [
     {
@@ -734,8 +812,12 @@ export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: Sc
     {
       name: "Trigger quality",
       max: 15,
-      score: boundedScore(closeLocation * 10 + (features.latest.close > features.priorHigh ? 5 : 0), 15),
-      reasons: ["Scores close location and prior-high breakout confirmation."],
+      score: boundedScore(closeLocation * 8 + (features.latest.close > features.priorHigh ? 4 : 0) + candlePatternScore, 15),
+      reasons: [
+        bullishPattern
+          ? `Scores close location, prior-high breakout confirmation, and ${bullishPattern.label} ${bullishPattern.family} candle confirmation.`
+          : "Scores close location and prior-high breakout confirmation.",
+      ],
     },
     {
       name: "Liquidity/executability",
@@ -828,9 +910,9 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
   return reasons;
 }
 
-export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: TechnicalFeatures, dataQuality: DataQualityDecision, mandate: MandateDecision, scannerHits: ScannerHit[], setupSignals: SetupSignal[]): QualityDecision {
+export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: TechnicalFeatures, dataQuality: DataQualityDecision, mandate: MandateDecision, scannerHits: ScannerHit[], setupSignals: SetupSignal[], candlePatterns?: CandlestickPatternEvidence): QualityDecision {
   const profile = resolveTradingProfileSnapshot(input.tradingProfile);
-  const scoreCard = scoreTriggeredSetup(features, scannerHits, setupSignals, profile);
+  const scoreCard = scoreTriggeredSetup(features, scannerHits, setupSignals, profile, candlePatterns);
   const rejectedReasons: string[] = [];
 
   if (!mandate.passed) rejectedReasons.push(QUALITY_REJECTION_REASONS.mandateUniverseEligibilityFailed);
@@ -944,6 +1026,7 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
         dataQuality: null,
         scannerHits: [],
         setupSignals: [],
+        candlePatterns: undefined,
         quality: null,
       },
     };
@@ -952,8 +1035,9 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
   const mandate = evaluateMandateEligibility({ ...input, tradingProfile: profile });
   const dataQuality = evaluateDataQuality({ ...input, tradingProfile: profile }, features);
   const scannerHits = [runMomentumScanner(features, input.quote, profile), runBreakoutCandidateScanner(features, input.quote, profile)];
-  const setupSignals = detectSetups(features, profile);
-  const quality = evaluateQualityGate(input, features, dataQuality, mandate, scannerHits, setupSignals);
+  const candlePatterns = buildCandlestickPatternEvidence(input.bars);
+  const setupSignals = detectSetups(features, profile, candlePatterns);
+  const quality = evaluateQualityGate(input, features, dataQuality, mandate, scannerHits, setupSignals, candlePatterns);
   const passedScanners = scannerHits.filter((hit) => hit.passed);
   const triggeredSetups = setupSignals.filter((signal) => signal.state === "triggered");
   const recommendation = chooseRecommendation(scannerHits, setupSignals, dataQuality, mandate, quality);
@@ -985,6 +1069,9 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
       `DATA ${dataQuality.passed ? "PASS" : "FAIL"}: ${dataQuality.reasons.join("; ")}.`,
       ...scannerHits.map((hit) => `${hit.passed ? "PASS" : "FAIL"} ${hit.scanner}: ${hit.reasons.join("; ")}.`),
       ...setupSignals.map((signal) => `${signal.state.toUpperCase()} ${formatSetupName(signal.setup)}: ${signal.reasons.join("; ")}.`),
+      ...(candlePatterns.signals.length > 0
+        ? [`CANDLE PATTERNS: ${candlePatterns.signals.map((signal) => `${signal.label} ${signal.strength} ${signal.direction} ${signal.family}`).join("; ")}.`]
+        : []),
       ...(quality.scoreCard ? quality.scoreCard.factors.map((factor) => `SCORE ${factor.name}: ${factor.score}/${factor.max} — ${factor.reasons.join("; ")}.`) : []),
     ],
       newsSummary: buildNewsSummary(input.news),
@@ -1010,6 +1097,7 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
       ...(!mandate.passed ? ["Mandate eligibility failed; do not use this output as a trade decision."] : []),
       ...(!dataQuality.passed ? ["Data quality failed; do not use this output as a trade decision."] : []),
       ...(!quality.passed ? ["Quality gate did not approve this setup for trading." ] : []),
+      ...(candlePatterns.latestBearishContinuationPattern ? [`${candlePatterns.latestBearishContinuationPattern} is a bearish continuation warning; avoid treating long setups as approved without independent gates.`] : []),
       "Rules are evaluated from the supplied bars and quote only; stale or incomplete data can invalidate the result.",
       "The current MVP scanner is long-biased and does not evaluate short setups.",
       "Markets can move against any setup; use predefined invalidation levels.",
@@ -1021,6 +1109,7 @@ export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAna
       dataQuality,
       scannerHits,
       setupSignals,
+      candlePatterns,
       quality,
     },
   };

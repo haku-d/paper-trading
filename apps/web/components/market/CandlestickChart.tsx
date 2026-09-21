@@ -3,12 +3,15 @@
 import * as React from "react";
 import {
   createChart,
+  createSeriesMarkers,
   CandlestickSeries,
   HistogramSeries,
   LineSeries,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type MouseEventParams,
+  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { ChevronDownIcon } from "lucide-react";
@@ -25,6 +28,16 @@ import {
 import { cn } from "@/lib/utils";
 import { useMarketStream } from "@/hooks/use-market-stream";
 import { type Bar, type Quote } from "@/lib/market-data/types";
+import { detectCandlestickPatterns, type CandlePatternId } from "@/lib/trading-engine/candlestick-patterns";
+import { detectTradeCandidateSignals } from "@/lib/trading-engine/trade-candidate-markers";
+import {
+  DEFAULT_CANDLE_PATTERN_MARKER_IDS,
+  DEFAULT_CONTINUATION_CANDLE_PATTERN_MARKER_IDS,
+  DEFAULT_REVERSAL_CANDLE_PATTERN_MARKER_IDS,
+  createCandlestickPatternMarkers,
+  normalizeCandlePatternMarkerIds,
+} from "./candlestick-pattern-markers";
+import { createTradeCandidateChartMarkers } from "./trade-candidate-markers";
 
 const PERIODS = [
   { label: "1H", range: "1h" },
@@ -55,6 +68,7 @@ const DEFAULT_INTERVAL_OPTIONS = [
   { label: "3mo", value: "3mo" },
 ] as const;
 const DEFAULT_SHOW_MOVING_AVERAGE = true;
+const DEFAULT_SHOW_CANDLE_PATTERNS = false;
 const DEFAULT_MOVING_AVERAGE_PERIODS = [20];
 const MOVING_AVERAGE_PERIOD_OPTIONS = [10, 20, 50, 100, 200];
 const MOVING_AVERAGE_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#f472b6", "#eab308"];
@@ -270,6 +284,9 @@ interface CandlestickChartProps {
   autoSize?: boolean;
   showVolume?: boolean;
   showMovingAverage?: boolean;
+  showCandlePatterns?: boolean;
+  showContinuationCandlePatterns?: boolean;
+  enabledCandlePatternIds?: readonly CandlePatternId[];
   movingAveragePeriod?: number;
   movingAveragePeriods?: number[];
   showIndicatorControls?: boolean;
@@ -282,6 +299,9 @@ interface CandlestickChartProps {
   onIntervalChange?: (interval: string) => void;
   onShowVolumeChange?: (showVolume: boolean) => void;
   onShowMovingAverageChange?: (showMovingAverage: boolean) => void;
+  onShowCandlePatternsChange?: (show: boolean) => void;
+  onShowContinuationCandlePatternsChange?: (show: boolean) => void;
+  onEnabledCandlePatternIdsChange?: (ids: CandlePatternId[]) => void;
   onMovingAveragePeriodChange?: (period: number) => void;
   onMovingAveragePeriodsChange?: (periods: number[]) => void;
   onHoverBarChange?: (bar: Bar | null) => void;
@@ -298,6 +318,9 @@ export function CandlestickChart({
   autoSize = false,
   showVolume,
   showMovingAverage,
+  showCandlePatterns,
+  showContinuationCandlePatterns,
+  enabledCandlePatternIds,
   movingAveragePeriod,
   movingAveragePeriods,
   showIndicatorControls = true,
@@ -310,6 +333,9 @@ export function CandlestickChart({
   onIntervalChange,
   onShowVolumeChange,
   onShowMovingAverageChange,
+  onShowCandlePatternsChange,
+  onShowContinuationCandlePatternsChange,
+  onEnabledCandlePatternIdsChange,
   onMovingAveragePeriodChange,
   onMovingAveragePeriodsChange,
   onHoverBarChange,
@@ -319,10 +345,20 @@ export function CandlestickChart({
   const chartRef = React.useRef<IChartApi | null>(null);
   const seriesRef = React.useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = React.useRef<ISeriesApi<"Histogram"> | null>(null);
+  const candlePatternMarkersRef = React.useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const movingAverageSeriesRefs = React.useRef<Map<number, ISeriesApi<"Line">>>(new Map());
   const [internalShowVolume, setInternalShowVolume] = React.useState(showVolume ?? DEFAULT_SHOW_VOLUME);
   const [internalShowMovingAverage, setInternalShowMovingAverage] = React.useState(
     showMovingAverage ?? DEFAULT_SHOW_MOVING_AVERAGE
+  );
+  const [internalShowCandlePatterns, setInternalShowCandlePatterns] = React.useState(
+    showCandlePatterns ?? DEFAULT_SHOW_CANDLE_PATTERNS
+  );
+  const [internalShowContinuationCandlePatterns, setInternalShowContinuationCandlePatterns] = React.useState(
+    showContinuationCandlePatterns ?? DEFAULT_SHOW_CANDLE_PATTERNS
+  );
+  const [internalEnabledCandlePatternIds, setInternalEnabledCandlePatternIds] = React.useState<CandlePatternId[]>(() =>
+    normalizeCandlePatternMarkerIds(enabledCandlePatternIds ?? DEFAULT_CANDLE_PATTERN_MARKER_IDS)
   );
   const [internalMovingAveragePeriods, setInternalMovingAveragePeriods] = React.useState(() =>
     normalizeMovingAveragePeriods(
@@ -360,6 +396,10 @@ export function CandlestickChart({
       }));
     },
   });
+  const controlledEnabledCandlePatternIds = React.useMemo(
+    () => enabledCandlePatternIds === undefined ? undefined : normalizeCandlePatternMarkerIds(enabledCandlePatternIds),
+    [enabledCandlePatternIds]
+  );
   const controlledMovingAveragePeriods = React.useMemo(() => {
     if (movingAveragePeriods !== undefined) {
       return normalizeMovingAveragePeriods(movingAveragePeriods);
@@ -373,10 +413,43 @@ export function CandlestickChart({
   }, [movingAveragePeriod, movingAveragePeriods]);
   const effectiveShowVolume = showVolume ?? internalShowVolume;
   const effectiveShowMovingAverage = showMovingAverage ?? internalShowMovingAverage;
+  const effectiveShowCandlePatterns = showCandlePatterns ?? internalShowCandlePatterns;
+  const effectiveShowContinuationCandlePatterns = showContinuationCandlePatterns ?? internalShowContinuationCandlePatterns;
+  const effectiveEnabledCandlePatternIds = controlledEnabledCandlePatternIds ?? internalEnabledCandlePatternIds;
+  const effectiveReversalCandlePatternIds = effectiveEnabledCandlePatternIds.filter((id) =>
+    DEFAULT_REVERSAL_CANDLE_PATTERN_MARKER_IDS.includes(id)
+  );
+  const effectiveContinuationCandlePatternIds = effectiveEnabledCandlePatternIds.filter((id) =>
+    DEFAULT_CONTINUATION_CANDLE_PATTERN_MARKER_IDS.includes(id)
+  );
+  const effectiveVisibleCandlePatternIds = [
+    ...(effectiveShowCandlePatterns ? effectiveReversalCandlePatternIds : []),
+    ...(effectiveShowContinuationCandlePatterns ? effectiveContinuationCandlePatternIds : []),
+  ];
+  const effectiveShowAnyCandlePatterns = effectiveVisibleCandlePatternIds.length > 0;
   const effectiveMovingAveragePeriods = controlledMovingAveragePeriods ?? internalMovingAveragePeriods;
   const movingAveragePeriodOptions = React.useMemo(
     () => normalizeMovingAveragePeriods([...MOVING_AVERAGE_PERIOD_OPTIONS, ...effectiveMovingAveragePeriods]),
     [effectiveMovingAveragePeriods]
+  );
+  const candlePatternSignals = React.useMemo(
+    () =>
+      effectiveShowAnyCandlePatterns
+        ? detectCandlestickPatterns(realtimeBars, { activeLastBar: enableRealtime })
+        : [],
+    [effectiveShowAnyCandlePatterns, enableRealtime, realtimeBars]
+  );
+  const candlePatternMarkers = React.useMemo(
+    () => createCandlestickPatternMarkers(candlePatternSignals, effectiveVisibleCandlePatternIds),
+    [candlePatternSignals, effectiveVisibleCandlePatternIds]
+  );
+  const tradeCandidateSignals = React.useMemo(
+    () => (effectiveShowAnyCandlePatterns ? detectTradeCandidateSignals(realtimeBars, { activeLastBar: enableRealtime }) : []),
+    [effectiveShowAnyCandlePatterns, enableRealtime, realtimeBars]
+  );
+  const tradeCandidateMarkers = React.useMemo(
+    () => createTradeCandidateChartMarkers(tradeCandidateSignals),
+    [tradeCandidateSignals]
   );
   const chartContainerStyle = autoSize ? { minHeight: height } : { height };
   const realtimeStatus = !enableRealtime
@@ -469,6 +542,7 @@ export function CandlestickChart({
     chartRef.current = chart;
     seriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
+    candlePatternMarkersRef.current = createSeriesMarkers(candleSeries, [], { zOrder: "top" });
 
     const handleCrosshairMove = (param: MouseEventParams) => {
       const barsByTime = new Map(realtimeBarsRef.current.map((bar) => [bar.time, bar]));
@@ -491,6 +565,9 @@ export function CandlestickChart({
       ro.disconnect();
       chart.unsubscribeCrosshairMove(handleCrosshairMove);
       onHoverBarChangeRef.current?.(null);
+      candlePatternMarkersRef.current?.setMarkers([]);
+      candlePatternMarkersRef.current?.detach();
+      candlePatternMarkersRef.current = null;
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -537,6 +614,10 @@ export function CandlestickChart({
     }
   }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume, autoFitKey]);
 
+  React.useEffect(() => {
+    candlePatternMarkersRef.current?.setMarkers(effectiveShowAnyCandlePatterns ? tradeCandidateMarkers : []);
+  }, [tradeCandidateMarkers, effectiveShowAnyCandlePatterns]);
+
   const updateShowVolume = (nextShowVolume: boolean) => {
     if (showVolume === undefined) {
       setInternalShowVolume(nextShowVolume);
@@ -551,6 +632,45 @@ export function CandlestickChart({
     }
 
     onShowMovingAverageChange?.(nextShowMovingAverage);
+  };
+
+  const updateShowCandlePatterns = (nextShowCandlePatterns: boolean) => {
+    if (showCandlePatterns === undefined) {
+      setInternalShowCandlePatterns(nextShowCandlePatterns);
+    }
+
+    if (nextShowCandlePatterns && effectiveReversalCandlePatternIds.length === 0) {
+      updateEnabledCandlePatternIds([...effectiveEnabledCandlePatternIds, ...DEFAULT_REVERSAL_CANDLE_PATTERN_MARKER_IDS]);
+    }
+
+    onShowCandlePatternsChange?.(nextShowCandlePatterns);
+  };
+
+  const updateShowContinuationCandlePatterns = (nextShowContinuationCandlePatterns: boolean) => {
+    if (showContinuationCandlePatterns === undefined) {
+      setInternalShowContinuationCandlePatterns(nextShowContinuationCandlePatterns);
+    }
+
+    if (nextShowContinuationCandlePatterns && effectiveContinuationCandlePatternIds.length === 0) {
+      updateEnabledCandlePatternIds([...effectiveEnabledCandlePatternIds, ...DEFAULT_CONTINUATION_CANDLE_PATTERN_MARKER_IDS]);
+    }
+
+    onShowContinuationCandlePatternsChange?.(nextShowContinuationCandlePatterns);
+  };
+
+  const updateEnabledCandlePatternIds = (ids: readonly CandlePatternId[]) => {
+    const nextIds = normalizeCandlePatternMarkerIds(ids);
+
+    if (controlledEnabledCandlePatternIds === undefined) {
+      setInternalEnabledCandlePatternIds(nextIds);
+    }
+
+    onEnabledCandlePatternIdsChange?.(nextIds);
+  };
+
+  const updateShowCandleTradeCandidates = (nextShowCandidates: boolean) => {
+    updateShowCandlePatterns(nextShowCandidates);
+    updateShowContinuationCandlePatterns(nextShowCandidates);
   };
 
   const updateMovingAveragePeriods = (periods: number[]) => {
@@ -634,6 +754,21 @@ export function CandlestickChart({
         >
           Volume
         </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
+          checked={effectiveShowAnyCandlePatterns}
+          onCheckedChange={(checked) => updateShowCandleTradeCandidates(checked === true)}
+          onSelect={(event) => event.preventDefault()}
+          className="py-2.5 pl-3 pr-10 text-sm [&>span:first-child]:left-auto [&>span:first-child]:right-3 [&>span:first-child]:size-5 [&>span:first-child]:rounded-sm [&>span:first-child]:border [&>span:first-child]:border-muted-foreground"
+        >
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold" aria-hidden="true">
+            <span className="text-emerald-500">IN</span>
+            <span className="text-red-500">OUT</span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span>Trade candidates</span>
+            <span className="text-xs text-muted-foreground">Show only high-level IN/OUT markers</span>
+          </span>
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         {movingAveragePeriodOptions.map((period, optionIndex) => {
           const activeIndex = effectiveMovingAveragePeriods.indexOf(period);
@@ -668,6 +803,13 @@ export function CandlestickChart({
         <span className="inline-flex items-center gap-1">
           <span className="h-2.5 w-3 rounded-sm bg-emerald-500/35" />
           Volume
+        </span>
+      )}
+      {effectiveShowAnyCandlePatterns && (
+        <span className="inline-flex items-center gap-1">
+          <span className="text-[10px] font-semibold text-emerald-500">IN</span>
+          <span className="text-[10px] font-semibold text-red-500">OUT</span>
+          Candle candidates
         </span>
       )}
     </div>
