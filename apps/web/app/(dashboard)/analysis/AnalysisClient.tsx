@@ -5,10 +5,9 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { AlertCircle, BarChart2, GripHorizontal, Loader2, Plus, Star } from "lucide-react";
+import { AlertCircle, BarChart2, Loader2, Plus, Star } from "lucide-react";
 import { EntryPlanner } from "@/components/analysis/EntryPlanner";
 import { SymbolSearch } from "@/components/market/SymbolSearch";
-import { OrderBlotter } from "@/components/trading/OrderBlotter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,12 +20,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import {
   type Bar,
   type BarMeta,
-  type NewsItem,
   type Quote,
   type WatchlistDetail,
   type WatchlistSummary,
@@ -84,9 +81,6 @@ const ANALYSIS_RANGE_TO_INTERVALS = {
   "3mo": ["1d", "5d", "1wk", "1mo"],
   "ytd": ["1d", "5d", "1wk", "1mo", "3mo"],
 } as const satisfies Record<AnalysisChartRange, readonly AnalysisChartInterval[]>;
-const ORDERS_PANEL_DEFAULT_HEIGHT = 260;
-const ORDERS_PANEL_MIN_HEIGHT = 16;
-const ORDERS_PANEL_MAX_HEIGHT = 460;
 
 const fetcher = async (url: string) => {
   const response = await fetch(url);
@@ -197,13 +191,6 @@ function calculateDailyOhlc(bars: Bar[], quote?: Quote): DailyOhlc {
 
 function isAnalysisRange(range: ChartRange): range is AnalysisChartRange {
   return ANALYSIS_RANGES.includes(range as (typeof ANALYSIS_RANGES)[number]);
-}
-
-function clampOrdersPanelHeight(height: number) {
-  return Math.min(
-    ORDERS_PANEL_MAX_HEIGHT,
-    Math.max(ORDERS_PANEL_MIN_HEIGHT, height),
-  );
 }
 
 function getDefaultAnalysisInterval(range: AnalysisChartRange) {
@@ -471,40 +458,6 @@ function ChartPanel({
   );
 }
 
-function OrdersPanel({ symbol }: { symbol: string | null }) {
-  return (
-    <Card className="flex h-full min-h-0 flex-col overflow-hidden py-0">
-      <Tabs defaultValue="pending" className="min-h-0 flex-1 gap-0">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
-          <TabsList>
-            <TabsTrigger value="pending">Pending orders</TabsTrigger>
-            <TabsTrigger value="holdings">Holdings</TabsTrigger>
-            <TabsTrigger value="history">Order history</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="pending" className="m-0 min-h-0 flex-1 overflow-auto p-4">
-          {symbol ? <OrderBlotter symbol={symbol} /> : <OrdersEmptyState>Select a symbol to view orders.</OrdersEmptyState>}
-        </TabsContent>
-        <TabsContent value="holdings" className="m-0 min-h-0 flex-1 overflow-auto p-8">
-          <OrdersEmptyState>Holdings for this symbol will appear here.</OrdersEmptyState>
-        </TabsContent>
-        <TabsContent value="history" className="m-0 min-h-0 flex-1 overflow-auto p-8">
-          <OrdersEmptyState>Order history for this symbol will appear here.</OrdersEmptyState>
-        </TabsContent>
-      </Tabs>
-    </Card>
-  );
-}
-
-function OrdersEmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-28 items-center justify-center rounded-lg border border-dashed text-center text-sm text-muted-foreground" role="status">
-      {children}
-    </div>
-  );
-}
-
 function WatchlistSidebar({
   selectedSymbol,
   activeWatchlist,
@@ -744,7 +697,6 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const [analysisError, setAnalysisError] = React.useState<AnalysisErrorState | null>(null);
   const [plannerCalculation, setPlannerCalculation] = React.useState<RiskRewardCalculation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = React.useState(false);
-  const [ordersPanelHeight, setOrdersPanelHeight] = React.useState(ORDERS_PANEL_DEFAULT_HEIGHT);
   const [removingFavorite, setRemovingFavorite] = React.useState(false);
   const [hoveredBar, setHoveredBar] = React.useState<Bar | null>(null);
   const originalDocumentTitleRef = React.useRef<string | null>(null);
@@ -817,17 +769,6 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
       ? `/api/v1/market/bars/${encodeURIComponent(selectedSymbol)}?interval=${interval}&range=${marketDataRange}`
       : null,
     fetcher,
-    { revalidateOnFocus: false },
-  );
-
-  const { data: dailyBarsData } = useSWR<{
-    bars: Bar[];
-    meta: BarMeta;
-  }>(
-    selectedSymbol && range !== "1d"
-      ? `/api/v1/market/bars/${encodeURIComponent(selectedSymbol)}?interval=5m&range=1d`
-      : null,
-    fetcher,
     { revalidateOnFocus: false, refreshInterval: 15_000 },
   );
 
@@ -835,7 +776,18 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     () => getVisibleBarsForRange(barsData?.bars ?? [], range),
     [barsData?.bars, range],
   );
-  const dailyBars = range === "1d" ? (barsData?.bars ?? []) : (dailyBarsData?.bars ?? []);
+  const dailyBars = React.useMemo(() => {
+    const allBars = barsData?.bars ?? [];
+    if (allBars.length === 0) return [];
+    // When the chart's market data range is already 1d, every bar is from today.
+    if (marketDataRange === "1d") return allBars;
+    // Otherwise, narrow the multi-day payload to bars on the same calendar day
+    // as the most recent bar (interpreted in the user's local timezone).
+    const todayKey = new Date(allBars[allBars.length - 1].time * 1000).toDateString();
+    return allBars.filter(
+      (bar) => new Date(bar.time * 1000).toDateString() === todayKey,
+    );
+  }, [barsData?.bars, marketDataRange]);
   const dailyOhlc = React.useMemo(
     () => calculateDailyOhlc(dailyBars, quote),
     [dailyBars, quote],
@@ -860,16 +812,6 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     });
   }, [decisionAtr14, quote?.price]);
   const activePlannerCalculation = plannerCalculation ?? defaultPlannerCalculation;
-
-  const { data: newsData, isLoading: newsLoading, error: newsError } = useSWR<{
-    news: NewsItem[];
-  }>(
-    selectedSymbol
-      ? `/api/v1/market/news?symbol=${encodeURIComponent(selectedSymbol)}&limit=8`
-      : null,
-    fetcher,
-    { refreshInterval: 5 * 60_000 },
-  );
 
   function handleSelectSymbol(symbol: string) {
     setSelectedSymbol(symbol);
@@ -900,61 +842,6 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
       toast.error(`Failed to remove ${selectedSymbol} from ${activeWatchlist.name}`);
     } finally {
       setRemovingFavorite(false);
-    }
-  }
-
-  function handleOrdersResizeStart(
-    event: React.PointerEvent<HTMLButtonElement>,
-  ) {
-    event.preventDefault();
-
-    const startY = event.clientY;
-    const startHeight = ordersPanelHeight;
-    const originalCursor = document.body.style.cursor;
-    const originalUserSelect = document.body.style.userSelect;
-
-    document.body.style.cursor = "row-resize";
-    document.body.style.userSelect = "none";
-
-    function handlePointerMove(moveEvent: PointerEvent) {
-      const deltaY = moveEvent.clientY - startY;
-      setOrdersPanelHeight(clampOrdersPanelHeight(startHeight - deltaY));
-    }
-
-    function stopResize() {
-      document.body.style.cursor = originalCursor;
-      document.body.style.userSelect = originalUserSelect;
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", stopResize);
-      window.removeEventListener("pointercancel", stopResize);
-    }
-
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", stopResize);
-    window.addEventListener("pointercancel", stopResize);
-  }
-
-  function handleOrdersResizeKeyDown(
-    event: React.KeyboardEvent<HTMLButtonElement>,
-  ) {
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setOrdersPanelHeight((height) => clampOrdersPanelHeight(height + 20));
-    }
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setOrdersPanelHeight((height) => clampOrdersPanelHeight(height - 20));
-    }
-
-    if (event.key === "Home") {
-      event.preventDefault();
-      setOrdersPanelHeight(ORDERS_PANEL_MIN_HEIGHT);
-    }
-
-    if (event.key === "End") {
-      event.preventDefault();
-      setOrdersPanelHeight(ORDERS_PANEL_MAX_HEIGHT);
     }
   }
 
@@ -1041,59 +928,33 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
               <EmptyAnalysisState />
             </section>
           ) : (
-            <>
-              <section className="flex min-h-0 flex-1 overflow-hidden border-b">
-                <ChartPanel
-                  symbol={selectedSymbol}
-                  bars={visibleBars}
-                  quote={quote}
-                  range={range}
-                  interval={interval}
-                  chartSettings={chartSettings}
-                  isLoading={barsLoading}
-                  error={barsError}
-                  onRangeChange={(nextRange) => {
-                    if (!isAnalysisRange(nextRange)) return;
-                    setRange(nextRange);
-                    setAnalysisResult(null);
-                    setAnalysisError(null);
-                    setHoveredBar(null);
-                  }}
-                  onIntervalChange={(nextInterval) => {
-                    setInterval(getCompatibleAnalysisInterval(range, nextInterval as AnalysisChartInterval));
-                    setAnalysisResult(null);
-                    setAnalysisError(null);
-                    setHoveredBar(null);
-                  }}
-                  onChartSettingsChange={updateChartSettings}
-                  onHoverBarChange={setHoveredBar}
-                />
-              </section>
-
-              <section
-                className="flex shrink-0 flex-col bg-background"
-                style={{ height: ordersPanelHeight, maxHeight: ORDERS_PANEL_MAX_HEIGHT }}
-              >
-                <button
-                  type="button"
-                  role="separator"
-                  aria-label="Resize orders panel"
-                  aria-orientation="horizontal"
-                  aria-valuemin={ORDERS_PANEL_MIN_HEIGHT}
-                  aria-valuemax={ORDERS_PANEL_MAX_HEIGHT}
-                  aria-valuenow={ordersPanelHeight}
-                  className="group flex h-3 shrink-0 cursor-row-resize items-center justify-center border-b bg-muted/30 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onPointerDown={handleOrdersResizeStart}
-                  onKeyDown={handleOrdersResizeKeyDown}
-                >
-                  <GripHorizontal className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />
-                </button>
-
-                <div className="min-h-0 flex-1 overflow-hidden p-2">
-                  <OrdersPanel symbol={selectedSymbol} />
-                </div>
-              </section>
-            </>
+            <section className="flex min-h-0 flex-1 overflow-hidden border-b">
+              <ChartPanel
+                symbol={selectedSymbol}
+                bars={visibleBars}
+                quote={quote}
+                range={range}
+                interval={interval}
+                chartSettings={chartSettings}
+                isLoading={barsLoading}
+                error={barsError}
+                onRangeChange={(nextRange) => {
+                  if (!isAnalysisRange(nextRange)) return;
+                  setRange(nextRange);
+                  setAnalysisResult(null);
+                  setAnalysisError(null);
+                  setHoveredBar(null);
+                }}
+                onIntervalChange={(nextInterval) => {
+                  setInterval(getCompatibleAnalysisInterval(range, nextInterval as AnalysisChartInterval));
+                  setAnalysisResult(null);
+                  setAnalysisError(null);
+                  setHoveredBar(null);
+                }}
+                onChartSettingsChange={updateChartSettings}
+                onHoverBarChange={setHoveredBar}
+              />
+            </section>
           )}
         </main>
       </div>
