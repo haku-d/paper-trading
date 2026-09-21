@@ -1,13 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { type MarketState, type Quote } from "@/lib/market-data/types";
+import { BarAggregator } from "@/lib/market-data/bar-aggregator";
+import { type Bar, type MarketState, type Quote } from "@/lib/market-data/types";
 
 type MarketStreamPayload =
   | { type: "quote" | "quote:tick"; data?: Quote }
   | { type: "alert" | "alert:triggered"; data?: unknown }
   | { type: "pong"; data?: unknown }
-  | { type: "pricing"; message?: string };
+  | { type: "pricing"; message?: string }
+  | { type: "bar" | "bar:update"; data?: BarUpdatePayload };
+
+/**
+ * Server-aggregated bar update emitted by the market stream.
+ * Mirrors `BarUpdate` from `@/lib/market-data/bar-aggregator` but is kept
+ * here as a structural type so the hook stays decoupled from the
+ * aggregator module (which would pull extra server-only logic into the
+ * client bundle).
+ */
+export type BarUpdatePayload = {
+  symbol: string;
+  interval: string;
+  bar: Bar;
+  isNew: boolean;
+};
 
 type YahooPricingData = {
   id?: string;
@@ -37,9 +53,36 @@ interface MarketStreamState {
 
 interface UseMarketStreamOptions {
   symbols: readonly string[];
+  /**
+   * Bar intervals the subscriber wants streamed. When omitted, the hook
+   * behaves exactly as before — quotes and alerts only, no bar updates.
+   * Pass e.g. `["1m", "5m"]` from `CandlestickChart` to receive bar
+   * updates for the subscribed symbols. The source of those bars depends
+   * on `direct`:
+   * - `direct: false` (default) — bars are server-aggregated by
+   * `/api/v1/market/ws` (15 s cadence; uses our `BarAggregator`).
+   * - `direct: true` — the hook subscribes directly to the upstream
+   * Yahoo streamer and aggregates pricing ticks into bars in the
+   * browser (real-time cadence).
+   */
+  intervals?: readonly string[];
+  /**
+   * When `true`, the hook instantiates a dedicated `MarketStreamClient`
+   * (separate from the singleton shared by the watchlist, today-trades,
+   * etc.) and points it at `NEXT_PUBLIC_MARKET_STREAM_WS_URL` so we get
+   * real-time pricing ticks straight from the upstream. Combined with
+   * `intervals`, the hook runs `BarAggregator` in the browser and emits
+   * `bar` updates per tick.
+   *
+   * Use this when the server-proxy cadence is too slow for the live
+   * chart; fall back to the default (shared / server) when the upstream
+   * URL is not configured in this environment.
+   */
+  direct?: boolean;
   enabled?: boolean;
   onQuote?: (quote: Quote) => void;
   onAlert?: (alert: unknown) => void;
+  onBar?: (update: BarUpdatePayload) => void;
 }
 
 const DEFAULT_MARKET_STREAM_WS_PATH = "/api/v1/market/ws";
@@ -57,6 +100,52 @@ function normalizeSymbols(symbols: readonly string[]): string[] {
         .filter((symbol) => symbol.length > 0),
     ),
   ).sort();
+}
+
+function normalizeIntervals(intervals: readonly string[] | undefined): string[] {
+  if (!intervals) return [];
+  return Array.from(
+    new Set(
+      intervals
+        .map((interval) => interval.trim())
+        .filter((interval) => interval.length > 0),
+    ),
+  ).sort();
+}
+
+/**
+ * Aggregate a single quote into bar updates for every interval in
+ * `intervals`. Maintains a per-interval aggregator in `aggregators` so
+ * subsequent calls can keep updating the trailing bar. Returns the
+ * updates in the order intervals were declared.
+ *
+ * Extracted as a pure helper so the client-side aggregation path used by
+ * `useMarketStream({ direct: true })` can be unit-tested without a React
+ * renderer.
+ */
+export function aggregateQuoteIntoBars(
+  quote: Quote,
+  intervals: readonly string[],
+  aggregators: Map<string, BarAggregator>,
+): BarUpdatePayload[] {
+  const updates: BarUpdatePayload[] = [];
+  for (const interval of intervals) {
+    let aggregator = aggregators.get(interval);
+    if (!aggregator) {
+      aggregator = new BarAggregator(interval);
+      aggregators.set(interval, aggregator);
+    }
+    const update = aggregator.applyQuote(quote);
+    if (update) {
+      updates.push({
+        symbol: update.symbol,
+        interval: update.interval,
+        bar: update.bar,
+        isNew: update.isNew,
+      });
+    }
+  }
+  return updates;
 }
 
 function base64ToBytes(value: string): Uint8Array {
@@ -243,9 +332,16 @@ export function decodeYahooPricingMessage(message: string): Quote | null {
   };
 }
 
-function buildUrl(rawUrl: string, symbols: readonly string[]): string {
+function buildUrl(
+  rawUrl: string,
+  symbols: readonly string[],
+  intervals: readonly string[] = [],
+): string {
   const url = new URL(rawUrl, window.location.href);
   url.searchParams.set("symbols", symbols.join(","));
+  if (intervals.length > 0) {
+    url.searchParams.set("intervals", intervals.join(","));
+  }
 
   return url.toString();
 }
@@ -305,6 +401,29 @@ function isQuote(value: unknown): value is Quote {
   );
 }
 
+function isBarUpdate(value: unknown): value is BarUpdatePayload {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<BarUpdatePayload>;
+  if (
+    typeof candidate.symbol !== "string" ||
+    typeof candidate.interval !== "string" ||
+    typeof candidate.isNew !== "boolean" ||
+    typeof candidate.bar !== "object" ||
+    candidate.bar === null
+  ) {
+    return false;
+  }
+  const bar = candidate.bar as Partial<Bar>;
+  return (
+    typeof bar.time === "number" &&
+    typeof bar.open === "number" &&
+    typeof bar.high === "number" &&
+    typeof bar.low === "number" &&
+    typeof bar.close === "number" &&
+    typeof bar.volume === "number"
+  );
+}
+
 function parseStreamPayload(raw: string): MarketStreamPayload | null {
   try {
     const parsed = JSON.parse(raw) as MarketStreamPayload;
@@ -325,18 +444,25 @@ function isYahooFinanceStreamerUrl(rawUrl: string): boolean {
 function buildWebSocketSubscribeMessage(
   rawUrl: string,
   symbols: readonly string[],
+  intervals: readonly string[],
 ): string {
-  return JSON.stringify(
-    isYahooFinanceStreamerUrl(rawUrl)
-      ? { subscribe: symbols }
-      : { type: "subscribe", symbols },
-  );
+  if (isYahooFinanceStreamerUrl(rawUrl)) {
+    // Yahoo's streamer protocol doesn't know about our intervals concept.
+    return JSON.stringify({ subscribe: symbols });
+  }
+  return JSON.stringify({
+    type: "subscribe",
+    symbols,
+    intervals,
+  });
 }
 
 type MarketStreamSubscriber = {
   symbols: Set<string>;
+  intervals: Set<string>;
   onQuote: (quote: Quote) => void;
   onAlert: (alert: unknown) => void;
+  onBar?: (update: BarUpdatePayload) => void;
 };
 
 const IDLE_MARKET_STREAM_STATE: MarketStreamState = {
@@ -383,20 +509,26 @@ export class MarketStreamClient {
 
   subscribe({
     symbols,
+    intervals,
     onQuote,
     onAlert,
+    onBar,
   }: {
     symbols: readonly string[];
+    intervals?: readonly string[];
     onQuote: (quote: Quote) => void;
     onAlert: (alert: unknown) => void;
+    onBar?: (update: BarUpdatePayload) => void;
   }): () => void {
     const subscriberId = this.nextSubscriberId;
     this.nextSubscriberId += 1;
 
     this.subscribers.set(subscriberId, {
       symbols: new Set(normalizeSymbols(symbols)),
+      intervals: new Set(normalizeIntervals(intervals)),
       onQuote,
       onAlert,
+      onBar,
     });
     this.scheduleSubscriptionSync();
 
@@ -433,7 +565,8 @@ export class MarketStreamClient {
 
   private syncSubscriptions() {
     const symbols = this.getActiveSymbols();
-    const symbolsKey = symbols.join(",");
+    const intervals = this.getActiveIntervals();
+    const connectionKey = `${symbols.join(",")}|${intervals.join(",")}`;
 
     if (symbols.length === 0) {
       this.activeSymbolsKey = "";
@@ -443,23 +576,23 @@ export class MarketStreamClient {
     }
 
     if (this.activeCleanup) {
-      if (symbolsKey === this.activeSymbolsKey) {
+      if (connectionKey === this.activeSymbolsKey) {
         return;
       }
 
-      this.activeSymbolsKey = symbolsKey;
+      this.activeSymbolsKey = connectionKey;
 
       if (this.state.transport === "websocket") {
-        this.sendWebSocketSubscription(symbols);
+        this.sendWebSocketSubscription(symbols, intervals);
         return;
       }
 
-      this.startConnection(symbols);
+      this.startConnection(symbols, intervals);
       return;
     }
 
-    this.activeSymbolsKey = symbolsKey;
-    this.startConnection(symbols);
+    this.activeSymbolsKey = connectionKey;
+    this.startConnection(symbols, intervals);
   }
 
   private getActiveSymbols(): string[] {
@@ -467,6 +600,16 @@ export class MarketStreamClient {
       new Set(
         Array.from(this.subscribers.values()).flatMap((subscriber) =>
           Array.from(subscriber.symbols),
+        ),
+      ),
+    ).sort();
+  }
+
+  private getActiveIntervals(): string[] {
+    return Array.from(
+      new Set(
+        Array.from(this.subscribers.values()).flatMap((subscriber) =>
+          Array.from(subscriber.intervals),
         ),
       ),
     ).sort();
@@ -486,7 +629,10 @@ export class MarketStreamClient {
     this.activeWebSocketUrl = null;
   }
 
-  private sendWebSocketSubscription(symbols: readonly string[]) {
+  private sendWebSocketSubscription(
+    symbols: readonly string[],
+    intervals: readonly string[],
+  ) {
     if (
       !this.activeSocket ||
       !this.activeWebSocketUrl ||
@@ -498,14 +644,17 @@ export class MarketStreamClient {
 
     try {
       this.activeSocket.send(
-        buildWebSocketSubscribeMessage(this.activeWebSocketUrl, symbols),
+        buildWebSocketSubscribeMessage(this.activeWebSocketUrl, symbols, intervals),
       );
     } catch {
       this.activeSocket.close();
     }
   }
 
-  private startConnection(symbols: readonly string[]) {
+  private startConnection(
+    symbols: readonly string[],
+    intervals: readonly string[] = [],
+  ) {
     this.stopConnection();
     this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
 
@@ -541,6 +690,13 @@ export class MarketStreamClient {
 
       if (payload.type === "alert" || payload.type === "alert:triggered") {
         this.notifyAlert(payload.data);
+        return;
+      }
+
+      if (payload.type === "bar" || payload.type === "bar:update") {
+        if (isBarUpdate(payload.data)) {
+          this.notifyBar(payload.data);
+        }
       }
     };
 
@@ -548,7 +704,7 @@ export class MarketStreamClient {
       if (!isCurrentConnection()) return;
 
       const source = new EventSource(
-        buildUrl(DEFAULT_MARKET_STREAM_SSE_PATH, symbols),
+        buildUrl(DEFAULT_MARKET_STREAM_SSE_PATH, symbols, intervals),
       );
 
       this.setState({ transport: "sse", status: "connecting" });
@@ -623,7 +779,10 @@ export class MarketStreamClient {
         window.clearTimeout(fallbackTimer);
 
         this.setState({ transport: "websocket", status: "open" });
-        this.sendWebSocketSubscription(this.getActiveSymbols());
+        this.sendWebSocketSubscription(
+          this.getActiveSymbols(),
+          this.getActiveIntervals(),
+        );
       };
 
       socket.onmessage = (event) => {
@@ -683,6 +842,18 @@ export class MarketStreamClient {
       }
     }
   }
+
+  private notifyBar(update: BarUpdatePayload) {
+    const symbol = update.symbol.toUpperCase();
+    const interval = update.interval;
+
+    for (const subscriber of this.subscribers.values()) {
+      if (!subscriber.onBar) continue;
+      if (!subscriber.symbols.has(symbol)) continue;
+      if (!subscriber.intervals.has(interval)) continue;
+      subscriber.onBar(update);
+    }
+  }
 }
 
 let sharedMarketStreamClient: MarketStreamClient | null = null;
@@ -694,19 +865,49 @@ function getSharedMarketStreamClient(): MarketStreamClient {
 
 export function useMarketStream({
   symbols,
+  intervals,
+  direct = false,
   enabled = true,
   onQuote,
   onAlert,
+  onBar,
 }: UseMarketStreamOptions): MarketStreamState {
-  const client = getSharedMarketStreamClient();
+  const sharedClient = getSharedMarketStreamClient();
+  const dedicatedClientRef = React.useRef<MarketStreamClient | null>(null);
+  const aggregatorsRef = React.useRef(new Map<string, BarAggregator>());
+
+  const client = React.useMemo(() => {
+    if (!direct) return sharedClient;
+    if (!dedicatedClientRef.current) {
+      dedicatedClientRef.current = new MarketStreamClient();
+    }
+    return dedicatedClientRef.current;
+  }, [direct, sharedClient]);
+
+  // Direct-mode aggregation state should not survive a mode flip; if the
+  // caller toggles `direct` we want a clean slate so the next Yahoo tick
+  // isn't folded into a bar the server already advanced past.
+  React.useEffect(() => {
+    if (direct) {
+      aggregatorsRef.current = new Map();
+    }
+  }, [direct]);
+
   const normalizedSymbols = React.useMemo(
     () => normalizeSymbols(symbols),
     [symbols.join(",")],
   );
+  const normalizedIntervals = React.useMemo(
+    () => normalizeIntervals(intervals),
+    [(intervals ?? []).join(",")],
+  );
   const symbolsKey = normalizedSymbols.join(",");
+  const intervalsKey = normalizedIntervals.join(",");
   const isActive = enabled && normalizedSymbols.length > 0;
   const onQuoteRef = React.useRef(onQuote);
   const onAlertRef = React.useRef(onAlert);
+  const onBarRef = React.useRef(onBar);
+  const directRef = React.useRef(direct);
   const state = React.useSyncExternalStore(
     client.subscribeState,
     client.getSnapshot,
@@ -722,14 +923,48 @@ export function useMarketStream({
   }, [onAlert]);
 
   React.useEffect(() => {
+    onBarRef.current = onBar;
+  }, [onBar]);
+
+  React.useEffect(() => {
+    directRef.current = direct;
+  }, [direct]);
+
+  React.useEffect(() => {
     if (!isActive) return;
 
     return client.subscribe({
       symbols: normalizedSymbols,
-      onQuote: (quote) => onQuoteRef.current?.(quote),
+      intervals: normalizedIntervals,
+      onQuote: (quote) => {
+        onQuoteRef.current?.(quote);
+
+        // In direct mode the upstream doesn't aggregate bars for us, so we
+        // do it here. Quotes that pre-date the open bar are dropped inside
+        // `BarAggregator.applyQuote`.
+        if (directRef.current && normalizedIntervals.length > 0) {
+          const updates = aggregateQuoteIntoBars(
+            quote,
+            normalizedIntervals,
+            aggregatorsRef.current,
+          );
+          for (const update of updates) {
+            onBarRef.current?.(update);
+          }
+        }
+      },
       onAlert: (alert) => onAlertRef.current?.(alert),
+      onBar: (update) => onBarRef.current?.(update),
     });
-  }, [client, isActive, symbolsKey, normalizedSymbols]);
+  }, [
+    client,
+    isActive,
+    symbolsKey,
+    intervalsKey,
+    normalizedSymbols,
+    normalizedIntervals,
+    direct,
+  ]);
 
   return isActive ? state : IDLE_MARKET_STREAM_STATE;
 }

@@ -118,36 +118,41 @@ function sortBars(bars: Bar[]) {
   return [...bars].sort((a, b) => a.time - b.time);
 }
 
+/**
+ * Replace or append a bar based on its `time`.
+ *
+ * - When `update.bar.time` matches the trailing bar, replace in place —
+ *   this is the steady-state case where the server keeps emitting updates
+ *   for the open interval.
+ * - When `update.bar.time` is later than the trailing bar, append the new
+ *   bar (interval rolled over).
+ * - When the update is older than the trailing bar, ignore it.
+ */
+function applyBarUpdate(bars: Bar[], updateBar: Bar): Bar[] {
+  const sortedBars = sortBars(bars);
+  const lastBar = sortedBars[sortedBars.length - 1];
 
-function getIntervalSeconds(interval: string): number | null {
-  switch (interval) {
-    case "1m":
-      return 60;
-    case "2m":
-      return 2 * 60;
-    case "5m":
-      return 5 * 60;
-    case "15m":
-      return 15 * 60;
-    case "30m":
-      return 30 * 60;
-    case "60m":
-    case "1h":
-      return 60 * 60;
-    case "90m":
-      return 90 * 60;
-    default:
-      return null;
+  if (!lastBar) {
+    return [...sortedBars, updateBar];
   }
+
+  if (updateBar.time === lastBar.time) {
+    return [...sortedBars.slice(0, -1), updateBar];
+  }
+
+  if (updateBar.time > lastBar.time) {
+    return [...sortedBars, updateBar];
+  }
+
+  return sortedBars;
 }
 
-function getQuoteTimeSeconds(quote: Quote): number {
-  const quoteTime = Date.parse(quote.updatedAt);
-  return Number.isFinite(quoteTime)
-    ? Math.floor(quoteTime / 1000)
-    : Math.floor(Date.now() / 1000);
-}
-
+/**
+ * Fallback for chart intervals the server aggregator doesn't support
+ * (e.g. `1wk`). We can't roll interval boundaries client-side without
+ * duplicating the server's aggregation logic, so we just keep the trailing
+ * bar's close/high/low/volume in sync with each quote tick.
+ */
 function updateLastBarFromQuote(bars: Bar[], quote: Quote): Bar[] {
   if (bars.length === 0 || !Number.isFinite(quote.price)) return bars;
 
@@ -165,42 +170,28 @@ function updateLastBarFromQuote(bars: Bar[], quote: Quote): Bar[] {
   );
 }
 
-function applyQuoteToBars(
-  bars: Bar[],
-  quote: Quote,
-  interval: string,
-): Bar[] {
-  const intervalSeconds = getIntervalSeconds(interval);
-  if (!intervalSeconds) {
-    return updateLastBarFromQuote(bars, quote);
+function getIntervalSeconds(interval: string): number | null {
+  switch (interval) {
+    case "1m":
+      return 60;
+    case "2m":
+      return 120;
+    case "5m":
+      return 300;
+    case "15m":
+      return 900;
+    case "30m":
+      return 1800;
+    case "60m":
+    case "1h":
+      return 3600;
+    case "90m":
+      return 5400;
+    case "1d":
+      return 86400;
+    default:
+      return null;
   }
-
-  if (bars.length === 0 || !Number.isFinite(quote.price)) {
-    return bars;
-  }
-
-  const quoteTime = getQuoteTimeSeconds(quote);
-  const barTime = Math.floor(quoteTime / intervalSeconds) * intervalSeconds;
-  const sortedBars = sortBars(bars);
-  const lastBar = sortedBars[sortedBars.length - 1];
-
-  if (barTime < lastBar.time) return bars;
-
-  if (barTime === lastBar.time) {
-    return updateLastBarFromQuote(sortedBars, quote);
-  }
-
-  return [
-    ...sortedBars,
-    {
-      time: barTime,
-      open: lastBar.close,
-      high: Math.max(lastBar.close, quote.price),
-      low: Math.min(lastBar.close, quote.price),
-      close: quote.price,
-      volume: quote.volume,
-    },
-  ];
 }
 
 function getHoveredBar(
@@ -380,21 +371,56 @@ export function CandlestickChart({
   const realtimeBars =
     realtimeBarsState.key === realtimeKey ? realtimeBarsState.bars : sortedBars;
   const hasBars = realtimeBars.length > 0;
+  const isIntervalSupported =
+    typeof chartInterval === "string" && getIntervalSeconds(chartInterval) !== null;
+  // Once the chart has initial bars from the REST fetch, flip the market
+  // stream into "direct" mode: the hook connects to the upstream Yahoo
+  // streamer and aggregates ticks in the browser for true tick-by-tick
+  // updates, instead of waiting for the server's 15 s quote poll.
+  const [hasInitialBars, setHasInitialBars] = React.useState(false);
+  const wasSymbolChangeRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (wasSymbolChangeRef.current !== symbol) {
+      wasSymbolChangeRef.current = symbol;
+      setHasInitialBars(false);
+      return;
+    }
+    if (!hasInitialBars && sortedBars.length > 0) {
+      setHasInitialBars(true);
+    }
+  }, [symbol, sortedBars.length, hasInitialBars]);
   const marketStream = useMarketStream({
     symbols: symbol ? [symbol] : [],
+    intervals:
+      symbol && chartInterval && isIntervalSupported ? [chartInterval] : [],
+    direct: hasInitialBars,
     enabled: enableRealtime && Boolean(symbol),
-    onQuote: (quote) => {
-      if (quote.symbol !== symbol) return;
+    onBar: isIntervalSupported
+      ? (update) => {
+          if (update.symbol !== symbol || update.interval !== chartInterval) return;
 
-      setRealtimeBarsState((current) => ({
-        key: realtimeKey,
-        bars: applyQuoteToBars(
-          current.key === realtimeKey ? current.bars : sortedBars,
-          quote,
-          chartInterval,
-        ),
-      }));
-    },
+          setRealtimeBarsState((current) => ({
+            key: realtimeKey,
+            bars: applyBarUpdate(
+              current.key === realtimeKey ? current.bars : sortedBars,
+              update.bar,
+            ),
+          }));
+        }
+      : undefined,
+    onQuote: !isIntervalSupported
+      ? (quote) => {
+          if (quote.symbol !== symbol) return;
+
+          setRealtimeBarsState((current) => ({
+            key: realtimeKey,
+            bars: updateLastBarFromQuote(
+              current.key === realtimeKey ? current.bars : sortedBars,
+              quote,
+            ),
+          }));
+        }
+      : undefined,
   });
   const controlledEnabledCandlePatternIds = React.useMemo(
     () => enabledCandlePatternIds === undefined ? undefined : normalizeCandlePatternMarkerIds(enabledCandlePatternIds),

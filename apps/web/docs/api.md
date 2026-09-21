@@ -132,8 +132,12 @@ Deletes an alert.
 - `GET /api/v1/market/news?symbol=AAPL`
 - `GET /api/v1/market/search?q=apple`
 - `GET /api/v1/market/clock`
-- `GET /api/v1/market/ws?symbols=AAPL,MSFT` — WebSocket quote stream for Vercel Functions.
-- `GET /api/v1/market/stream?symbols=AAPL,MSFT` — SSE fallback quote stream.
+- `GET /api/v1/market/ws?symbols=AAPL,MSFT[&intervals=1m,5m]` — WebSocket quote (and optional bar) stream for Vercel Functions. Subscribe messages may include `intervals` to switch bar aggregation.
+- `GET /api/v1/market/stream?symbols=AAPL,MSFT[&intervals=1m,5m]` — SSE fallback quote (and optional bar) stream. When `intervals` is provided the server pushes aggregated bar updates of type `bar` alongside each `quote` event.
+- The server emits two message types on the streams:
+  - `{ "type": "quote", "data": <Quote> }` — always
+  - `{ "type": "bar",   "data": { symbol, interval, bar, isNew } }` — when `intervals` is subscribed
+- The browser `useMarketStream` hook (`direct: true`) bypasses the server WS and connects straight to `NEXT_PUBLIC_MARKET_STREAM_WS_URL` for real-time pricing ticks; combined with `intervals`, the hook runs `BarAggregator` in the browser to fold ticks into bars. `CandlestickChart` uses this mode once initial REST bars have loaded, so the trailing bar ticks update without waiting for the server's 15 s quote poll.
 
 Symbols are trimmed, uppercased, length-limited, and rejected when they contain unsupported characters.
 

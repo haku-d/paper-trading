@@ -11,7 +11,7 @@ This plan intentionally filters the long list of classic candle names down to pa
 Verified context:
 
 - `CandlestickChart.tsx` already renders candles, volume, SMA lines, indicator controls, range controls, and live quote updates via `useMarketStream`.
-- Real-time bars are maintained in component state through `applyQuoteToBars(...)`; `realtimeBars` are pushed to the chart in one update effect.
+- Real-time bars are maintained in component state. Supported chart intervals (`1m`–`1d`) are sourced from `useMarketStream`'s `onBar` callback. The chart starts with the shared server WS (server-aggregated bars via `/api/v1/market/ws`) and, once initial REST bars are loaded, flips to `direct: true` so the hook connects to `NEXT_PUBLIC_MARKET_WS_URL` and runs `BarAggregator` in the browser for tick-by-tick updates. The shared `MarketStreamClient` (used by the watchlist, today-trades, etc.) is unaffected — the chart uses a dedicated `MarketStreamClient` instance in direct mode. Unsupported intervals (`1wk`, etc.) fall back to `updateLastBarFromQuote`. `realtimeBars` are pushed to the chart in one update effect.
 - The project uses `lightweight-charts` `^5.2.0`, so marker rendering should be implemented with the v5 marker primitive/API rather than older assumptions without verification.
 - Existing trading-engine logic in `apps/web/lib/trading-engine/rules-analysis.ts` already has pure feature/setup functions and tests under `apps/web/lib/trading-engine/__tests__`.
 - Existing setup detection currently uses simple candle predicates such as bullish candle, strong close, VWAP reclaim, breakout retest, and pullback in trend. Reversal candle patterns should augment this evidence rather than replace it.
