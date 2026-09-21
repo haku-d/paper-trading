@@ -81,6 +81,84 @@ function makeTwoSessionBars(): Bar[] {
   ];
 }
 
+function makeBullishPatternReclaimBars(anchor = now): Bar[] {
+  const latestTime = Math.floor(anchor.getTime() / 1000);
+  const bars = Array.from({ length: 53 }, (_, index) => {
+    const close = 12.4 - index * 0.01;
+    return {
+      time: latestTime - (59 - index) * 300,
+      open: close + 0.02,
+      high: close + 0.05,
+      low: close - 0.05,
+      close,
+      volume: 100_000,
+    };
+  });
+
+  return [
+    ...bars,
+    { time: latestTime - 6 * 300, open: 11.9, high: 11.95, low: 11.65, close: 11.7, volume: 100_000 },
+    { time: latestTime - 5 * 300, open: 11.7, high: 11.75, low: 11.45, close: 11.5, volume: 100_000 },
+    { time: latestTime - 4 * 300, open: 11.5, high: 11.55, low: 11.25, close: 11.3, volume: 100_000 },
+    { time: latestTime - 3 * 300, open: 11.3, high: 11.35, low: 11.05, close: 11.1, volume: 100_000 },
+    { time: latestTime - 2 * 300, open: 11.1, high: 11.15, low: 10.85, close: 10.9, volume: 100_000 },
+    { time: latestTime - 300, open: 11.05, high: 11.1, low: 10.75, close: 10.85, volume: 120_000 },
+    { time: latestTime, open: 10.8, high: 12.7, low: 10.7, close: 12.6, volume: 350_000 },
+  ];
+}
+
+function makePatternOnlyBars(anchor = now): Bar[] {
+  const latestTime = Math.floor(anchor.getTime() / 1000);
+  return [
+    { time: latestTime - 6 * 300, open: 10.6, high: 10.7, low: 10.35, close: 10.45, volume: 100_000 },
+    { time: latestTime - 5 * 300, open: 10.45, high: 10.5, low: 10.15, close: 10.25, volume: 100_000 },
+    { time: latestTime - 4 * 300, open: 10.25, high: 10.3, low: 9.95, close: 10.05, volume: 100_000 },
+    { time: latestTime - 3 * 300, open: 10.05, high: 10.1, low: 9.75, close: 9.85, volume: 100_000 },
+    { time: latestTime - 2 * 300, open: 9.85, high: 9.9, low: 9.55, close: 9.65, volume: 100_000 },
+    { time: latestTime - 300, open: 9.6, high: 9.72, low: 9, close: 9.68, volume: 100_000 },
+    { time: latestTime, open: 9.7, high: 9.95, low: 9.65, close: 9.9, volume: 120_000 },
+  ];
+}
+
+function makeBullishContinuationRetestBars(anchor = now): Bar[] {
+  const latestTime = Math.floor(anchor.getTime() / 1000);
+  const base = Array.from({ length: 54 }, (_, index) => {
+    const close = 10.2 + index * 0.03;
+    return {
+      time: latestTime - (60 - index) * 300,
+      open: close - 0.03,
+      high: close + 0.05,
+      low: close - 0.08,
+      close,
+      volume: 100_000,
+    };
+  });
+
+  return [
+    ...base,
+    { time: latestTime - 6 * 300, open: 11.82, high: 12.32, low: 11.78, close: 12.25, volume: 130_000 },
+    { time: latestTime - 5 * 300, open: 12.18, high: 12.25, low: 12.05, close: 12.14, volume: 110_000 },
+    { time: latestTime - 4 * 300, open: 12.1, high: 12.2, low: 11.98, close: 12.08, volume: 105_000 },
+    { time: latestTime - 3 * 300, open: 12.06, high: 12.18, low: 12, close: 12.1, volume: 105_000 },
+    { time: latestTime - 2 * 300, open: 12.1, high: 12.34, low: 12.06, close: 12.28, volume: 140_000 },
+    { time: latestTime, open: 12.3, high: 12.68, low: 12.25, close: 12.6, volume: 350_000 },
+  ];
+}
+
+function makeBearishContinuationWarningBars(anchor = now): Bar[] {
+  const latestTime = Math.floor(anchor.getTime() / 1000);
+  return [
+    { time: latestTime - 7 * 300, open: 10.6, high: 10.7, low: 10.35, close: 10.45, volume: 100_000 },
+    { time: latestTime - 6 * 300, open: 10.45, high: 10.5, low: 10.15, close: 10.25, volume: 100_000 },
+    { time: latestTime - 5 * 300, open: 10.25, high: 10.3, low: 9.95, close: 10.05, volume: 100_000 },
+    { time: latestTime - 4 * 300, open: 10.05, high: 10.1, low: 9.75, close: 9.85, volume: 100_000 },
+    { time: latestTime - 3 * 300, open: 9.85, high: 9.9, low: 9.55, close: 9.65, volume: 100_000 },
+    { time: latestTime - 2 * 300, open: 9.7, high: 9.8, low: 8.8, close: 9, volume: 110_000 },
+    { time: latestTime - 300, open: 8.95, high: 9.35, low: 8.9, close: 9.3, volume: 105_000 },
+    { time: latestTime, open: 9.25, high: 9.3, low: 8.7, close: 8.82, volume: 150_000 },
+  ];
+}
+
 describe("rules-based trading analysis", () => {
   it("derives default entry planner targets from the active profile reward/risk", () => {
     const profile = makeTradingProfile({
@@ -277,6 +355,130 @@ describe("rules-based trading analysis", () => {
     expect(features?.priorHigh).toBe(10.5);
     expect(breakout?.evidence.priorHigh).toBe(10.5);
     expect(breakout?.state).toBe("triggered");
+  });
+
+  it("adds candle pattern evidence to setup explanations and scoring without changing setup state", () => {
+    const bars = makeBullishPatternReclaimBars();
+    const result = generateRulesBasedStockAnalysisWithEvidence({
+      symbol: "SHOP.TO",
+      quote: { ...quote, price: 12.6, open: 11, high: 12.7, low: 10.7, volume: 2_000_000 },
+      bars,
+      dailyBars: makeDailyBars(),
+      news: [],
+      interval: "5m",
+      planner: {
+        direction: "long",
+        entryPrice: 12.6,
+        targetProfitPercent: 4.8,
+        maxLossPercent: 2.4,
+        targetPrice: 13.2,
+        stopLossPrice: 12.3,
+        riskRewardRatio: 2,
+      },
+      now,
+    });
+
+    const patternLabels = result.decisionEvidence.candlePatterns?.signals.map((signal) => signal.label) ?? [];
+    const vwapReclaim = result.decisionEvidence.setupSignals.find((signal) => signal.setup === "vwap_reclaim");
+    const triggerQuality = result.decisionEvidence.quality?.scoreCard?.factors.find((factor) => factor.name === "Trigger quality");
+
+    expect(patternLabels).toContain("Bullish Engulfing");
+    expect(vwapReclaim?.state).toBe("triggered");
+    expect(vwapReclaim?.reasons).toContain("Bullish Engulfing adds bullish reversal confirmation but does not trigger the setup by itself");
+    expect(vwapReclaim?.evidence).toMatchObject({ candlePattern: "Bullish Engulfing", candlePatternStrength: "confirmed" });
+    expect(triggerQuality?.reasons[0]).toContain("Bullish Engulfing reversal candle confirmation");
+    expect(result.analysis.technicalSetup).toContainEqual(expect.stringMatching(/^CANDLE PATTERNS: .*Bullish Engulfing confirmed bullish reversal/));
+  });
+
+  it("adds bullish continuation evidence to setup explanations and scoring without creating setup state", () => {
+    const bars = makeBullishContinuationRetestBars();
+    const result = generateRulesBasedStockAnalysisWithEvidence({
+      symbol: "SHOP.TO",
+      quote: { ...quote, price: 12.6, open: 12.3, high: 12.68, low: 12.25, volume: 2_000_000 },
+      dailyBars: makeDailyBars(),
+      bars,
+      news: [],
+      interval: "5m",
+      planner: {
+        direction: "long",
+        entryPrice: 12.6,
+        targetProfitPercent: 4.8,
+        maxLossPercent: 2.4,
+        targetPrice: 13.26,
+        stopLossPrice: 12.35,
+        riskRewardRatio: 2,
+      },
+      now,
+    });
+
+    const patternLabels = result.decisionEvidence.candlePatterns?.signals.map((signal) => signal.label) ?? [];
+    const breakoutRetest = result.decisionEvidence.setupSignals.find((signal) => signal.setup === "breakout_retest");
+    const triggerQuality = result.decisionEvidence.quality?.scoreCard?.factors.find((factor) => factor.name === "Trigger quality");
+
+    expect(patternLabels).toContain("Rising Three Methods");
+    expect(result.decisionEvidence.candlePatterns).toMatchObject({ latestBullishContinuationPattern: "Rising Three Methods", bullishContinuationCount: expect.any(Number) });
+    expect(breakoutRetest?.state).toBe("watching");
+    expect(breakoutRetest?.reasons).toContain("Rising Three Methods adds bullish continuation confirmation but does not trigger the setup by itself");
+    expect(breakoutRetest?.evidence).toMatchObject({ candlePattern: "Rising Three Methods", candlePatternFamily: "continuation" });
+    expect(triggerQuality?.reasons[0]).toContain("Rising Three Methods continuation candle confirmation");
+    expect(result.analysis.technicalSetup).toContainEqual(expect.stringMatching(/^CANDLE PATTERNS: .*Rising Three Methods strong bullish continuation/));
+  });
+
+  it("surfaces bearish continuation patterns as avoid-long warnings without creating triggered setups", () => {
+    const bars = makeBearishContinuationWarningBars();
+    const result = generateRulesBasedStockAnalysisWithEvidence({
+      symbol: "SHOP.TO",
+      quote: { ...quote, price: 8.82, open: 9.25, high: 9.3, low: 8.7, volume: 2_000_000 },
+      dailyBars: makeDailyBars(),
+      bars,
+      news: [],
+      interval: "5m",
+      planner: {
+        direction: "long",
+        entryPrice: 8.82,
+        targetProfitPercent: 4.8,
+        maxLossPercent: 2.4,
+        targetPrice: 9.24,
+        stopLossPrice: 8.61,
+        riskRewardRatio: 2,
+      },
+      now,
+    });
+
+    expect(result.decisionEvidence.candlePatterns?.signals.map((signal) => signal.label)).toContain("Thrusting Line");
+    expect(result.decisionEvidence.candlePatterns).toMatchObject({ latestBearishContinuationPattern: "Thrusting Line", bearishContinuationWarningCount: expect.any(Number) });
+    expect(result.decisionEvidence.setupSignals.every((signal) => signal.state !== "triggered")).toBe(true);
+    expect(result.decisionEvidence.quality?.passed).toBe(false);
+    expect(result.decisionEvidence.quality?.rejectedReasons).toContain(QUALITY_REJECTION_REASONS.noTriggeredSetup);
+    expect(result.analysis.warnings).toContain("Thrusting Line is a bearish continuation warning; avoid treating long setups as approved without independent gates.");
+  });
+
+  it("does not let candle patterns bypass hard gates or create triggered setups", () => {
+    const bars = makePatternOnlyBars();
+    const result = generateRulesBasedStockAnalysisWithEvidence({
+      symbol: "SHOP.TO",
+      quote: { ...quote, price: 9.9, open: 10.6, high: 10.7, low: 9, volume: 2_000_000 },
+      bars,
+      dailyBars: makeDailyBars(),
+      news: [],
+      interval: "5m",
+      planner: {
+        direction: "long",
+        entryPrice: 9.9,
+        targetProfitPercent: 4.8,
+        maxLossPercent: 2.4,
+        targetPrice: 10.5,
+        stopLossPrice: 9.6,
+        riskRewardRatio: 2,
+      },
+      now,
+    });
+
+    expect(result.decisionEvidence.candlePatterns?.signals.map((signal) => signal.label)).toContain("Hammer");
+    expect(result.decisionEvidence.setupSignals.every((signal) => signal.state !== "triggered")).toBe(true);
+    expect(result.decisionEvidence.quality?.passed).toBe(false);
+    expect(result.decisionEvidence.quality?.rejectedReasons).toContain(QUALITY_REJECTION_REASONS.noTriggeredSetup);
+    expect(result.decisionEvidence.quality?.scoreCard).toBeNull();
   });
 
   it("returns structured decision evidence for persistence without changing the public analysis shape", () => {
