@@ -71,4 +71,22 @@ describe("createTradeCandidateChartMarkers", () => {
     expect(markers).toHaveLength(1);
     expect(markers[0]).toMatchObject({ size: 1.25 });
   });
+
+  it("demotes older markers so only the most recent per direction keeps the label", () => {
+    const markers = createTradeCandidateChartMarkers([
+      makeSignal({ id: "breakout_candidate", direction: "in", strength: "strong", time: 100 }),
+      makeSignal({ id: "momentum_breakout", direction: "in", strength: "confirmed", time: 200 }),
+      makeSignal({ id: "candle_pattern_exit", direction: "out", sourcePatternId: "failed_breakout", strength: "confirmed", time: 300 }),
+    ]);
+
+    const findByIdPrefix = (prefix: string) => markers.find((m) => m.id?.startsWith(prefix));
+
+    const olderIn = findByIdPrefix("breakout_candidate");
+    const recentIn = findByIdPrefix("momentum_breakout");
+    const out = findByIdPrefix("candle_pattern_exit");
+
+    expect(olderIn).toMatchObject({ text: "", size: 0.6, color: "#22c55e80" });
+    expect(recentIn).toMatchObject({ text: "IN", size: 1 });
+    expect(out).toMatchObject({ text: "OUT", color: "#ef4444" });
+  });
 });

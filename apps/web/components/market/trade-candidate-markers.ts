@@ -3,6 +3,11 @@ import { type TradeCandidateSignal, type TradeCandidateStrength } from "@/lib/tr
 
 export type TradeCandidateChartMarker = SeriesMarker<UTCTimestamp>;
 
+const IN_FULL_COLOR = "#22c55e";
+const IN_FADED_COLOR = "#22c55e80";
+const OUT_FULL_COLOR = "#ef4444";
+const OUT_FADED_COLOR = "#ef444480";
+
 function getSignalPriority(signal: TradeCandidateSignal): number {
   const strengthPriority: Record<TradeCandidateStrength, number> = { strong: 3, confirmed: 2, watch: 1 };
   const directionPriority = signal.direction === "out" ? 2 : 1;
@@ -35,14 +40,35 @@ function getMarkerText(signal: TradeCandidateSignal): string {
   return "";
 }
 
+/**
+ * Returns true for the most recent IN signal and the most recent OUT signal in
+ * the list. Older markers should be rendered as small dots so the chart stays
+ * readable when many signals fire on consecutive bars.
+ */
+function isMostRecentByDirection(
+  signal: TradeCandidateSignal,
+  signals: TradeCandidateSignal[],
+): boolean {
+  for (let index = signals.length - 1; index >= 0; index -= 1) {
+    const candidate = signals[index];
+    if (candidate.direction === signal.direction) {
+      return candidate === signal;
+    }
+  }
+  return false;
+}
+
 export function createTradeCandidateChartMarkers(
   signals: readonly TradeCandidateSignal[],
 ): TradeCandidateChartMarker[] {
   const candidateSignals = signals.filter((signal) => signal.strength !== "watch");
-  return collapseSignalsByTime(candidateSignals).map((signal) => {
+  const collapsed = collapseSignalsByTime(candidateSignals);
+
+  return collapsed.map((signal) => {
     const id = `${signal.id}:${signal.time}`;
     const time = signal.time as UTCTimestamp;
-    const text = getMarkerText(signal);
+    const prominent = isMostRecentByDirection(signal, collapsed);
+    const text = prominent ? getMarkerText(signal) : "";
 
     if (signal.direction === "in") {
       return {
@@ -50,9 +76,13 @@ export function createTradeCandidateChartMarkers(
         time,
         position: "belowBar",
         shape: "arrowUp",
-        color: "#22c55e",
+        color: prominent ? IN_FULL_COLOR : IN_FADED_COLOR,
         text,
-        size: signal.strength === "strong" ? 1.25 : 1,
+        size: !prominent
+          ? 0.6
+          : signal.strength === "strong"
+            ? 1.25
+            : 1,
       };
     }
 
@@ -61,9 +91,13 @@ export function createTradeCandidateChartMarkers(
       time,
       position: "aboveBar",
       shape: "arrowDown",
-      color: "#ef4444",
+      color: prominent ? OUT_FULL_COLOR : OUT_FADED_COLOR,
       text,
-      size: signal.strength === "strong" ? 1.25 : 1,
+      size: !prominent
+        ? 0.6
+        : signal.strength === "strong"
+          ? 1.25
+          : 1,
     };
   });
 }

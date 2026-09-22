@@ -36,6 +36,12 @@ export interface DetectTradeCandidateSignalsOptions {
   minRvol?: number;
   smaPeriod?: number;
   enabledSignalIds?: readonly TradeCandidateMarkerId[];
+  /**
+   * Minimum bars that must pass between same-direction signals before a new
+   * one is emitted. Direction transitions (in -> out, out -> in) always pass.
+   * Set to 0 to disable deduplication.
+   */
+  signalCooldownBars?: number;
 }
 
 export const DEFAULT_TRADE_CANDIDATE_OPTIONS = {
@@ -47,6 +53,7 @@ export const DEFAULT_TRADE_CANDIDATE_OPTIONS = {
   minVolumeExpansionRatio: 1.5,
   minRvol: 1.5,
   smaPeriod: 20,
+  signalCooldownBars: 5,
   enabledSignalIds: [
     "breakout_candidate",
     "momentum_breakout",
@@ -237,6 +244,7 @@ export interface TradeCandidateSettingsConfig {
     minVolumeExpansionRatio: number;
     minRvol: number;
     smaPeriod: number;
+    signalCooldownBars: number;
   };
 }
 
@@ -250,6 +258,7 @@ export const DEFAULT_TRADE_CANDIDATE_SETTINGS: TradeCandidateSettingsConfig = {
     minVolumeExpansionRatio: DEFAULT_TRADE_CANDIDATE_OPTIONS.minVolumeExpansionRatio,
     minRvol: DEFAULT_TRADE_CANDIDATE_OPTIONS.minRvol,
     smaPeriod: DEFAULT_TRADE_CANDIDATE_OPTIONS.smaPeriod,
+    signalCooldownBars: DEFAULT_TRADE_CANDIDATE_OPTIONS.signalCooldownBars,
   },
 };
 
@@ -272,6 +281,7 @@ export function normalizeTradeCandidateSettings(
       minVolumeExpansionRatio: Math.max(1, thresholds.minVolumeExpansionRatio),
       minRvol: Math.max(0, thresholds.minRvol),
       smaPeriod: Math.max(2, Math.floor(thresholds.smaPeriod)),
+      signalCooldownBars: Math.max(0, Math.floor(thresholds.signalCooldownBars)),
     },
   };
 }
@@ -289,6 +299,7 @@ export function tradeCandidateSettingsToDetectorOptions(
     minVolumeExpansionRatio: config.thresholds.minVolumeExpansionRatio,
     minRvol: config.thresholds.minRvol,
     smaPeriod: config.thresholds.smaPeriod,
+    signalCooldownBars: config.thresholds.signalCooldownBars,
   };
 }
 
@@ -322,12 +333,79 @@ export function detectTradeCandidateSignals(
     bridgeCandlePatternSignals(barsInput, options, enabled, signals);
   }
 
-  return signals.sort((left, right) =>
+  const sorted = signals.sort((left, right) =>
     left.time - right.time ||
     strengthPriority(right.strength) - strengthPriority(left.strength) ||
     right.confidence - left.confidence ||
     left.id.localeCompare(right.id)
   );
+
+  return dedupeByDirectionTransition(sorted, options.signalCooldownBars);
+}
+
+/**
+ * Within a same-direction wave (consecutive signals whose bar indices fall
+ * inside `cooldownBars` of the wave's anchor), only the highest-priority
+ * signal survives. A strictly higher-priority later signal replaces the
+ * current anchor. Direction transitions always produce a new wave. The input
+ * must already be sorted by `time` ascending.
+ *
+ * Exported for unit testing; not part of the stable detector API.
+ */
+export function dedupeByDirectionTransition(
+  signals: TradeCandidateSignal[],
+  cooldownBars: number,
+): TradeCandidateSignal[] {
+  if (cooldownBars <= 0) return signals;
+
+  const result: TradeCandidateSignal[] = [];
+  let lastDirection: TradeCandidateDirection | null = null;
+  let lastBarIndex = Number.NEGATIVE_INFINITY;
+  let anchorIndex = -1;
+
+  for (const signal of signals) {
+    const sameBar = signal.barIndex === lastBarIndex;
+    const withinCooldown = lastDirection !== null
+      && signal.direction === lastDirection
+      && signal.barIndex > lastBarIndex
+      && signal.barIndex - lastBarIndex < cooldownBars;
+
+    if (sameBar) {
+      result.push(signal);
+      continue;
+    }
+
+    if (withinCooldown && anchorIndex >= 0) {
+      const anchor = result[anchorIndex];
+      if (isSignalHigherPriority(signal, anchor)) {
+        result[anchorIndex] = signal;
+        lastBarIndex = signal.barIndex;
+      }
+      continue;
+    }
+
+    result.push(signal);
+    anchorIndex = result.length - 1;
+    lastDirection = signal.direction;
+    lastBarIndex = signal.barIndex;
+  }
+
+  return result;
+}
+
+/**
+ * Returns true when `signal` outranks `anchor` for the purpose of replacing
+ * it inside a cooldown wave. Strong beats confirmed beats watch; higher
+ * confidence wins ties; later bars win ties on both.
+ */
+function isSignalHigherPriority(
+  signal: TradeCandidateSignal,
+  anchor: TradeCandidateSignal,
+): boolean {
+  const strengthDiff = strengthPriority(signal.strength) - strengthPriority(anchor.strength);
+  if (strengthDiff !== 0) return strengthDiff > 0;
+  if (signal.confidence !== anchor.confidence) return signal.confidence > anchor.confidence;
+  return signal.barIndex > anchor.barIndex;
 }
 
 function strengthPriority(strength: TradeCandidateStrength): number {

@@ -10,6 +10,7 @@ import {
   calculateSmaSlope,
   candleRange,
   closeLocation,
+  dedupeByDirectionTransition,
   detectTradeCandidateSignals,
   getCompressionEvidence,
   getLocalRange,
@@ -174,6 +175,7 @@ describe("trade candidate settings", () => {
         minVolumeExpansionRatio: 1.5,
         minRvol: 1.5,
         smaPeriod: -3,
+        signalCooldownBars: -2,
       },
     });
 
@@ -443,5 +445,108 @@ describe("trade candidate OUT rules", () => {
     ];
 
     expect(detectTradeCandidateSignals(bars).filter((signal) => signal.direction === "out")).toEqual([]);
+  });
+});
+
+describe("trade candidate signal deduplication", () => {
+  function makeSignal(
+    overrides: Partial<TradeCandidateSignal> & Pick<TradeCandidateSignal, "direction" | "barIndex">,
+  ): TradeCandidateSignal {
+    return {
+      id: "breakout_candidate",
+      time: 1_700_000_000 + overrides.barIndex * 300,
+      strength: "confirmed",
+      confidence: 70,
+      reasons: [],
+      evidence: {},
+      ...overrides,
+    };
+  }
+
+  it("passes through a single signal unchanged", () => {
+    const input = [makeSignal({ direction: "in", barIndex: 5 })];
+    expect(dedupeByDirectionTransition(input, 5)).toEqual(input);
+  });
+
+  it("collapses same-priority same-direction signals to the latest within cooldown", () => {
+      const input: TradeCandidateSignal[] = [
+        makeSignal({ direction: "in", barIndex: 0 }),
+        makeSignal({ direction: "in", barIndex: 1 }),
+        makeSignal({ direction: "in", barIndex: 2 }),
+        makeSignal({ direction: "in", barIndex: 5 }),
+      ];
+
+      // Same priority, no stronger signal: the latest within the wave wins.
+      expect(dedupeByDirectionTransition(input, 5)).toEqual([input[3]]);
+    });
+
+    it("keeps the strongest signal within a cooldown wave", () => {
+      const input: TradeCandidateSignal[] = [
+        makeSignal({ direction: "in", barIndex: 0, strength: "watch", confidence: 50 }),
+        makeSignal({ direction: "in", barIndex: 3, strength: "strong", confidence: 90 }),
+      ];
+
+      expect(dedupeByDirectionTransition(input, 5)).toEqual([input[1]]);
+    });
+
+    it("always preserves direction transitions", () => {
+      const input: TradeCandidateSignal[] = [
+        makeSignal({ direction: "in", barIndex: 0 }),
+        makeSignal({ direction: "in", barIndex: 1 }),
+        makeSignal({ direction: "out", barIndex: 2 }),
+        makeSignal({ direction: "in", barIndex: 3 }),
+        makeSignal({ direction: "in", barIndex: 8 }),
+      ];
+
+      expect(dedupeByDirectionTransition(input, 5)).toEqual([
+        input[1],
+        input[2],
+        input[3],
+        input[4],
+      ]);
+    });
+
+    it("lets same-bar signals pass through even when same direction", () => {
+      const input: TradeCandidateSignal[] = [
+        makeSignal({ direction: "in", barIndex: 5, id: "breakout_candidate", strength: "strong", confidence: 78 }),
+        makeSignal({ direction: "in", barIndex: 5, id: "momentum_breakout", strength: "confirmed", confidence: 68 }),
+      ];
+
+      expect(dedupeByDirectionTransition(input, 5)).toEqual([input[0], input[1]]);
+    });
+
+  it("disables deduplication when cooldown is zero", () => {
+    const input: TradeCandidateSignal[] = [
+      makeSignal({ direction: "in", barIndex: 0 }),
+      makeSignal({ direction: "in", barIndex: 1 }),
+      makeSignal({ direction: "out", barIndex: 2 }),
+    ];
+
+    expect(dedupeByDirectionTransition(input, 0)).toEqual(input);
+  });
+
+  it("does not affect detector output when only one signal would be emitted", () => {
+    const bars = [bar(0, 10, 11, 9.9, 10.8)];
+    expect(detectTradeCandidateSignals(bars)).toEqual([]);
+  });
+
+  it("threads signalCooldownBars through normalizeTradeCandidateSettings", () => {
+    const normalized = normalizeTradeCandidateSettings({
+      thresholds: { ...DEFAULT_TRADE_CANDIDATE_SETTINGS.thresholds, signalCooldownBars: 12.7 },
+    });
+    expect(normalized.thresholds.signalCooldownBars).toBe(12);
+
+    const clamped = normalizeTradeCandidateSettings({
+      thresholds: { ...DEFAULT_TRADE_CANDIDATE_SETTINGS.thresholds, signalCooldownBars: -3 },
+    });
+    expect(clamped.thresholds.signalCooldownBars).toBe(0);
+  });
+
+  it("forwards signalCooldownBars to detector options", () => {
+    const normalized = normalizeTradeCandidateSettings({
+      thresholds: { ...DEFAULT_TRADE_CANDIDATE_SETTINGS.thresholds, signalCooldownBars: 7 },
+    });
+    const detectorOptions = tradeCandidateSettingsToDetectorOptions(normalized);
+    expect(detectorOptions.signalCooldownBars).toBe(7);
   });
 });
