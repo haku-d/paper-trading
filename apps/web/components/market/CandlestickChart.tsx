@@ -635,6 +635,7 @@ export function CandlestickChart({
     });
 
     if (lastAutoFitKeyRef.current !== autoFitKey) {
+      chartRef.current.priceScale("right").applyOptions({ autoScale: true });
       chartRef.current.timeScale().fitContent();
       lastAutoFitKeyRef.current = autoFitKey;
     }

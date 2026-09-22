@@ -319,7 +319,7 @@ export function MostActiveScreenerTable({
 
           <div className="min-h-0 flex-1 overflow-auto p-4">
             {isChartLoading ? (
-              <div className="flex h-full min-h-[420px] items-center justify-center rounded-md border text-sm text-muted-foreground" aria-busy="true">
+              <div className="flex h-full min-h-105 items-center justify-center rounded-md border text-sm text-muted-foreground" aria-busy="true">
                 <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 Loading chart…
               </div>
