@@ -74,7 +74,7 @@ describe("getQuoteTimeSeconds", () => {
 });
 
 describe("BarAggregator", () => {
-  it("seeds a new bar on the first quote for a symbol", () => {
+  it("seeds a new bar with zero volume on the first cumulative-volume quote", () => {
     const aggregator = new BarAggregator("1m");
     const iso = "2026-01-15T14:30:30.000Z";
     const expectedTime = bucketTime(iso, 60);
@@ -93,7 +93,7 @@ describe("BarAggregator", () => {
         high: 150,
         low: 150,
         close: 150,
-        volume: 5000,
+        volume: 0,
       },
     });
   });
@@ -119,12 +119,12 @@ describe("BarAggregator", () => {
         high: 110,
         low: 100,
         close: 110,
-        volume: 2500,
+        volume: 1500,
       },
     });
   });
 
-  it("keeps the highest-seen volume when later quote volumes are lower", () => {
+  it("ignores lower cumulative volumes when deriving interval volume", () => {
     const aggregator = new BarAggregator("1m");
 
     aggregator.applyQuote(
@@ -134,7 +134,7 @@ describe("BarAggregator", () => {
       makeQuote({ volume: 1500, updatedAt: "2026-01-15T14:30:30.000Z" }),
     );
 
-    expect(update?.bar.volume).toBe(5000);
+    expect(update?.bar.volume).toBe(0);
   });
 
   it("rolls a new bar when the interval boundary crosses", () => {
@@ -158,7 +158,7 @@ describe("BarAggregator", () => {
         high: 110,
         low: 100,
         close: 110,
-        volume: 7500,
+        volume: 6500,
       },
     });
   });

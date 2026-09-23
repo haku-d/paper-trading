@@ -119,6 +119,33 @@ function sortBars(bars: Bar[]) {
   return [...bars].sort((a, b) => a.time - b.time);
 }
 
+function normalizeBarsForInterval(bars: Bar[], interval?: string): Bar[] {
+  const intervalSeconds = interval ? getIntervalSeconds(interval) : null;
+  if (!intervalSeconds) return sortBars(bars);
+
+  const normalized = new Map<number, Bar>();
+  for (const bar of sortBars(bars)) {
+    const time = Math.floor(bar.time / intervalSeconds) * intervalSeconds;
+    const existing = normalized.get(time);
+
+    if (!existing) {
+      normalized.set(time, { ...bar, time });
+      continue;
+    }
+
+    normalized.set(time, {
+      time,
+      open: existing.open,
+      high: Math.max(existing.high, bar.high),
+      low: Math.min(existing.low, bar.low),
+      close: bar.close,
+      volume: Math.max(existing.volume, bar.volume),
+    });
+  }
+
+  return [...normalized.values()].sort((a, b) => a.time - b.time);
+}
+
 /**
  * Replace or append a bar based on its `time`.
  *
@@ -129,20 +156,53 @@ function sortBars(bars: Bar[]) {
  *   bar (interval rolled over).
  * - When the update is older than the trailing bar, ignore it.
  */
-function applyBarUpdate(bars: Bar[], updateBar: Bar): Bar[] {
-  const sortedBars = sortBars(bars);
+function reconcileRestBarsWithRealtime(restBars: Bar[], realtimeBars: Bar[]): Bar[] {
+  const realtimeByTime = new Map(realtimeBars.map((bar) => [bar.time, bar]));
+
+  return restBars.map((restBar, index) => {
+    const realtimeBar = realtimeByTime.get(restBar.time);
+    if (!realtimeBar || index !== restBars.length - 1) return restBar;
+
+    return {
+      ...restBar,
+      high: Math.max(restBar.high, realtimeBar.high),
+      low: Math.min(restBar.low, realtimeBar.low),
+      close: realtimeBar.close,
+      volume: Math.max(restBar.volume, realtimeBar.volume),
+    };
+  });
+}
+
+function applyBarUpdate(bars: Bar[], updateBar: Bar, interval?: string): Bar[] {
+  const intervalSeconds = interval ? getIntervalSeconds(interval) : null;
+  const normalizedUpdateBar = intervalSeconds
+    ? {
+        ...updateBar,
+        time: Math.floor(updateBar.time / intervalSeconds) * intervalSeconds,
+      }
+    : updateBar;
+  const sortedBars = normalizeBarsForInterval(bars, interval);
   const lastBar = sortedBars[sortedBars.length - 1];
 
   if (!lastBar) {
-    return [...sortedBars, updateBar];
+    return [...sortedBars, normalizedUpdateBar];
   }
 
-  if (updateBar.time === lastBar.time) {
-    return [...sortedBars.slice(0, -1), updateBar];
+  if (normalizedUpdateBar.time === lastBar.time) {
+    return [
+      ...sortedBars.slice(0, -1),
+      {
+        ...lastBar,
+        high: Math.max(lastBar.high, normalizedUpdateBar.high),
+        low: Math.min(lastBar.low, normalizedUpdateBar.low),
+        close: normalizedUpdateBar.close,
+        volume: Math.max(lastBar.volume, normalizedUpdateBar.volume),
+      },
+    ];
   }
 
-  if (updateBar.time > lastBar.time) {
-    return [...sortedBars, updateBar];
+  if (normalizedUpdateBar.time > lastBar.time) {
+    return sortedBars;
   }
 
   return sortedBars;
@@ -385,6 +445,7 @@ interface CandlestickChartProps {
   onMovingAveragePeriodChange?: (period: number) => void;
   onMovingAveragePeriodsChange?: (periods: number[]) => void;
   onHoverBarChange?: (bar: Bar | null) => void;
+  onRealtimeQuote?: (quote: Quote) => void;
   enableRealtime?: boolean;
 }
 
@@ -419,6 +480,7 @@ export function CandlestickChart({
   onMovingAveragePeriodChange,
   onMovingAveragePeriodsChange,
   onHoverBarChange,
+  onRealtimeQuote,
   enableRealtime = true,
 }: CandlestickChartProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -448,9 +510,10 @@ export function CandlestickChart({
   const dimensionsRef = React.useRef({ autoSize, height });
   const lastAutoFitKeyRef = React.useRef<string | null>(null);
   const chartInterval = interval ?? selectedInterval ?? DEFAULT_RANGE_TO_INTERVAL[selectedRange];
+  const symbolKey = symbol.toUpperCase();
   const realtimeKey = `${symbol}:${chartInterval}`;
   const autoFitKey = `${symbol}:${selectedRange}:${chartInterval}`;
-  const sortedBars = React.useMemo(() => sortBars(bars), [bars]);
+  const sortedBars = React.useMemo(() => normalizeBarsForInterval(bars, chartInterval), [bars, chartInterval]);
   const realtimeBarsRef = React.useRef(sortedBars);
   const onHoverBarChangeRef = React.useRef(onHoverBarChange);
   const [realtimeBarsState, setRealtimeBarsState] = React.useState(() => ({
@@ -462,6 +525,14 @@ export function CandlestickChart({
   const hasBars = realtimeBars.length > 0;
   const isIntervalSupported =
     typeof chartInterval === "string" && getIntervalSeconds(chartInterval) !== null;
+  const latestRestBar = sortedBars[sortedBars.length - 1];
+  const barSeeds = React.useMemo(
+    () =>
+      chartInterval && isIntervalSupported && latestRestBar
+        ? { [chartInterval]: latestRestBar }
+        : undefined,
+    [chartInterval, isIntervalSupported, latestRestBar],
+  );
   // Once the chart has initial bars from the REST fetch, flip the market
   // stream into "direct" mode: the hook connects to the upstream Yahoo
   // streamer and aggregates ticks in the browser for true tick-by-tick
@@ -484,30 +555,36 @@ export function CandlestickChart({
       symbol && chartInterval && isIntervalSupported ? [chartInterval] : [],
     direct: hasInitialBars,
     enabled: enableRealtime && Boolean(symbol),
+    barSeeds,
     onBar: isIntervalSupported
       ? (update) => {
-          if (update.symbol !== symbol || update.interval !== chartInterval) return;
+          if (update.symbol.toUpperCase() !== symbolKey || update.interval !== chartInterval) return;
 
           setRealtimeBarsState((current) => ({
             key: realtimeKey,
             bars: applyBarUpdate(
               current.key === realtimeKey ? current.bars : sortedBars,
               update.bar,
+              chartInterval,
             ),
           }));
         }
       : undefined,
-    onQuote: !isIntervalSupported
+    onQuote: onRealtimeQuote || !isIntervalSupported
       ? (quote) => {
-          if (quote.symbol !== symbol) return;
+          if (quote.symbol.toUpperCase() !== symbolKey) return;
 
-          setRealtimeBarsState((current) => ({
-            key: realtimeKey,
-            bars: updateLastBarFromQuote(
-              current.key === realtimeKey ? current.bars : sortedBars,
-              quote,
-            ),
-          }));
+          onRealtimeQuote?.(quote);
+
+          if (!isIntervalSupported) {
+            setRealtimeBarsState((current) => ({
+              key: realtimeKey,
+              bars: updateLastBarFromQuote(
+                current.key === realtimeKey ? current.bars : sortedBars,
+                quote,
+              ),
+            }));
+          }
         }
       : undefined,
   });
@@ -586,7 +663,13 @@ export function CandlestickChart({
   }, [onHoverBarChange]);
 
   React.useEffect(() => {
-    setRealtimeBarsState({ key: realtimeKey, bars: sortedBars });
+    setRealtimeBarsState((current) => ({
+      key: realtimeKey,
+      bars:
+        current.key === realtimeKey
+          ? reconcileRestBarsWithRealtime(sortedBars, current.bars)
+          : sortedBars,
+    }));
     onHoverBarChange?.(null);
   }, [onHoverBarChange, realtimeKey, sortedBars]);
 

@@ -21,6 +21,7 @@ export type BarUpdate = {
 export class BarAggregator {
   private readonly intervalSeconds: number;
   private readonly state = new Map<string, Bar>();
+  private readonly cumulativeVolume = new Map<string, number>();
 
   constructor(interval: string) {
     const seconds = getIntervalSeconds(interval);
@@ -28,6 +29,14 @@ export class BarAggregator {
       throw new Error(`Unsupported bar interval: ${interval}`);
     }
     this.intervalSeconds = seconds;
+  }
+
+  seed(symbol: string, bar: Bar): void {
+    const key = symbol.toUpperCase();
+    const previous = this.state.get(key);
+    if (!previous || bar.time >= previous.time) {
+      this.state.set(key, bar);
+    }
   }
 
   /** Apply a quote to the per-symbol rolling bar. Returns an update when the
@@ -39,16 +48,24 @@ export class BarAggregator {
     const quoteTime = getQuoteTimeSeconds(quote);
     const barTime = Math.floor(quoteTime / this.intervalSeconds) * this.intervalSeconds;
     const previous = this.state.get(symbol);
-    const volume = Number.isFinite(quote.volume) ? quote.volume : 0;
+    const quoteVolume = Number.isFinite(quote.volume) ? quote.volume : null;
+    const previousCumulativeVolume = this.cumulativeVolume.get(symbol);
+    const volumeDelta =
+      quoteVolume !== null && previousCumulativeVolume !== undefined
+        ? Math.max(0, quoteVolume - previousCumulativeVolume)
+        : 0;
 
     if (!previous) {
+      if (quoteVolume !== null) {
+        this.cumulativeVolume.set(symbol, quoteVolume);
+      }
       const seeded: Bar = {
         time: barTime,
         open: quote.price,
         high: quote.price,
         low: quote.price,
         close: quote.price,
-        volume,
+        volume: volumeDelta,
       };
       this.state.set(symbol, seeded);
       return {
@@ -60,13 +77,16 @@ export class BarAggregator {
     }
 
     if (barTime === previous.time) {
+      if (quoteVolume !== null) {
+        this.cumulativeVolume.set(symbol, quoteVolume);
+      }
       const updated: Bar = {
         time: previous.time,
         open: previous.open,
         high: Math.max(previous.high, quote.price),
         low: Math.min(previous.low, quote.price),
         close: quote.price,
-        volume: Math.max(previous.volume, volume),
+        volume: previous.volume + volumeDelta,
       };
       this.state.set(symbol, updated);
       return {
@@ -78,13 +98,16 @@ export class BarAggregator {
     }
 
     if (barTime > previous.time) {
+      if (quoteVolume !== null) {
+        this.cumulativeVolume.set(symbol, quoteVolume);
+      }
       const rolled: Bar = {
         time: barTime,
         open: previous.close,
         high: Math.max(previous.close, quote.price),
         low: Math.min(previous.close, quote.price),
         close: quote.price,
-        volume,
+        volume: volumeDelta,
       };
       this.state.set(symbol, rolled);
       return {
@@ -102,9 +125,12 @@ export class BarAggregator {
   /** Clear aggregation state for one symbol, or all symbols when omitted. */
   reset(symbol?: string): void {
     if (symbol) {
-      this.state.delete(symbol.toUpperCase());
+      const key = symbol.toUpperCase();
+      this.state.delete(key);
+      this.cumulativeVolume.delete(key);
     } else {
       this.state.clear();
+      this.cumulativeVolume.clear();
     }
   }
 
