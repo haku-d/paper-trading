@@ -184,6 +184,13 @@ export function useChartSettings<RangeT extends ChartRange>({
   storageKey,
 }: UseChartSettingsOptions<RangeT>): UseChartSettingsResult<RangeT> {
   const [settings, setSettings] = React.useState<ChartSettings<RangeT>>(defaults);
+  // Both effects run after the first commit. The hydration effect schedules
+  // a state update that flushes before the next render, so the persist
+  // effect's first run sees the default-initialized state and would
+  // clobber the previously-persisted value in localStorage. We skip that
+  // first write; the persist effect's subsequent run, after hydration has
+  // applied, writes the correct value.
+  const hasMountedRef = React.useRef(false);
 
   // Hydrate from localStorage on mount (client only).
   React.useEffect(() => {
@@ -224,8 +231,14 @@ export function useChartSettings<RangeT extends ChartRange>({
   }, [storageKey]);
 
   // Persist any subsequent changes. RangeT is a subset of ChartRange, so the
-  // stored value is always a valid ChartSettings payload.
+  // stored value is always a valid ChartSettings payload. Skip the first
+  // write so defaults don't clobber previously-persisted settings before
+  // hydration has applied.
   React.useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     writePersistedSettings(storageKey, settings as unknown as ChartSettings);
   }, [storageKey, settings]);
 

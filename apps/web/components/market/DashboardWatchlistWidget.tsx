@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketStream } from "@/hooks/use-market-stream";
 import { QuoteRow } from "./QuoteRow";
@@ -54,13 +53,7 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
   if (!defaultWatchlist) {
     return (
       <div className={cn("space-y-2", className)}>
-        <p className="text-sm text-muted-foreground">
-          No watchlists yet.{" "}
-          <Link href="/markets" className="text-primary hover:underline">
-            Create one in Markets
-          </Link>
-          .
-        </p>
+        <p className="text-sm text-muted-foreground">No watchlists yet.</p>
       </div>
     );
   }
@@ -68,13 +61,7 @@ export function DashboardWatchlistWidget({ className }: DashboardWatchlistWidget
   if (!symbols.length) {
     return (
       <div className={cn("space-y-2", className)}>
-        <p className="text-sm text-muted-foreground">
-          "{defaultWatchlist.name}" is empty.{" "}
-          <Link href="/markets" className="text-primary hover:underline">
-            Add symbols
-          </Link>
-          .
-        </p>
+        <p className="text-sm text-muted-foreground">"{defaultWatchlist.name}" is empty.</p>
       </div>
     );
   }

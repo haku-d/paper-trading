@@ -11,6 +11,7 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type MouseEventParams,
+  TickMarkType,
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
@@ -205,6 +206,94 @@ function getHoveredBar(
   if (!seriesData || !("open" in seriesData)) return null;
 
   return barsByTime.get(Number(param.time)) ?? null;
+}
+
+const MONTH_LABELS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+function pad2(value: number): string {
+  return value < 10 ? `0${value}` : String(value);
+}
+
+type ZonedParts = {
+  year: number;
+  monthIndex: number; // 0-based
+  day: number;
+};
+
+function getUtcParts(timestampMs: number): ZonedParts | null {
+  if (!Number.isFinite(timestampMs)) return null;
+  const date = new Date(timestampMs);
+  return {
+    year: date.getUTCFullYear(),
+    monthIndex: date.getUTCMonth(),
+    day: date.getUTCDate(),
+  };
+}
+
+function formatTickMark(time: Time, tickMarkType: TickMarkType): string {
+  if (tickMarkType === TickMarkType.Time || tickMarkType === TickMarkType.TimeWithSeconds) {
+    const timestampMs = typeof time === "number" ? time * 1000 : Date.parse(String(time));
+    if (!Number.isFinite(timestampMs)) return "";
+    const date = new Date(timestampMs);
+    const base = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+    return tickMarkType === TickMarkType.TimeWithSeconds
+      ? `${base}:${pad2(date.getSeconds())}`
+      : base;
+  }
+
+  if (typeof time === "number") {
+    const parts = getUtcParts(time * 1000);
+    if (!parts) return "";
+    switch (tickMarkType) {
+      case TickMarkType.Year:
+        return String(parts.year);
+      case TickMarkType.Month:
+        return `${MONTH_LABELS[parts.monthIndex]} ${parts.year}`;
+      case TickMarkType.DayOfMonth:
+        return `${MONTH_LABELS[parts.monthIndex]} ${parts.day}`;
+      default:
+        return "";
+    }
+  }
+
+  if (typeof time === "object" && time !== null) {
+    const day = (time as { day: number }).day;
+    const month = (time as { month: number }).month;
+    const year = (time as { year: number }).year;
+    switch (tickMarkType) {
+      case TickMarkType.Year:
+        return String(year);
+      case TickMarkType.Month:
+        return `${MONTH_LABELS[month - 1]} ${year}`;
+      case TickMarkType.DayOfMonth:
+        return `${MONTH_LABELS[month - 1]} ${day}`;
+      default:
+        return "";
+    }
+  }
+
+  const parsed = Date.parse(String(time));
+  const parts = getUtcParts(parsed);
+  if (!parts) return "";
+  return `${MONTH_LABELS[parts.monthIndex]} ${parts.day}`;
+}
+
+function formatHoverTime(time: Time): string {
+  const timestampMs = typeof time === "number" ? time * 1000 : Date.parse(String(time));
+  if (!Number.isFinite(timestampMs)) return "";
+  const date = new Date(timestampMs);
+  const monthLabel = MONTH_LABELS[date.getMonth()];
+  const day = date.getDate();
+  const year = date.getFullYear();
+  const hours = pad2(date.getHours());
+  const minutes = pad2(date.getMinutes());
+  // Compact for the current year: "Sep 21 09:00"; include the year otherwise.
+  return year === new Date().getFullYear()
+    ? `${monthLabel} ${day} ${hours}:${minutes}`
+    : `${monthLabel} ${day}, ${year} ${hours}:${minutes}`;
 }
 
 function calculateSimpleMovingAverage(bars: Bar[], period: number) {
@@ -528,6 +617,8 @@ export function CandlestickChart({
         borderColor: "#374151",
         timeVisible: true,
         secondsVisible: false,
+        tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) =>
+          formatTickMark(time, tickMarkType),
       },
       rightPriceScale: {
         borderColor: "#374151",
@@ -538,6 +629,10 @@ export function CandlestickChart({
       },
       crosshair: {
         mode: 1,
+      },
+      localization: {
+        locale: navigator.language,
+        timeFormatter: (time: Time) => formatHoverTime(time),
       },
     });
 
