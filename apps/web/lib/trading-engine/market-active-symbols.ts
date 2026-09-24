@@ -1,8 +1,14 @@
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import type { ScreenerSortField } from "@/lib/market-data/yahoo-finance";
-import type { MostActiveSymbol } from "@/lib/market-data/types";
-import { evaluateMandateEligibility } from "@/lib/trading-engine/rules-analysis";
+import type { Bar, MostActiveSymbol, Quote } from "@/lib/market-data/types";
+import {
+  calculateTechnicalFeatures,
+  detectSetups,
+  evaluateMandateEligibility,
+  runBreakoutCandidateScanner,
+  runMomentumScanner,
+} from "@/lib/trading-engine/rules-analysis";
 import { getCompletedDailyBarsForMandate } from "@/lib/trading-engine/shadow-analysis";
 import {
   resolveTradingProfileSnapshot,
@@ -124,6 +130,83 @@ async function resolveProfileForScreening(options: { userId?: string; accountId?
   return null;
 }
 
+function round(value: number | null | undefined, decimals = 2): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+function average(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+function calculateVolumeAcceleration(bars: Bar[]): number | null {
+  const latest = bars.at(-1);
+  const previousBars = bars.slice(-4, -1);
+  const previousAverage = average(previousBars.map((bar) => bar.volume));
+  return latest && previousAverage && previousAverage > 0 ? latest.volume / previousAverage : null;
+}
+
+function calculateDollarVolumeVelocity(quote: Quote, bars: Bar[]): number | null {
+  const latest = bars.at(-1);
+  if (!latest || latest.volume <= 0 || quote.price <= 0) return null;
+  return quote.price * latest.volume;
+}
+
+function calculateActivityScore(input: {
+  percentAdvTraded: number | null;
+  volumeAcceleration: number | null;
+  dollarVolumeVelocity: number | null;
+  sessionMovePercent: number | null;
+  aboveVwap: boolean;
+  higherLow: boolean;
+  nearOrAboveOpeningRangeHigh: boolean;
+  scannerPassed: boolean;
+}): number {
+  const percentAdvScore = Math.min((input.percentAdvTraded ?? 0) / 50, 1) * 35;
+  const accelerationScore = Math.min((input.volumeAcceleration ?? 0) / 3, 1) * 20;
+  const velocityScore = Math.min((input.dollarVolumeVelocity ?? 0) / 1_000_000, 1) * 20;
+  const moveScore = Math.min(Math.max(input.sessionMovePercent ?? 0, 0) / 5, 1) * 10;
+  const structureScore =
+    (input.aboveVwap ? 5 : 0) +
+    (input.higherLow ? 4 : 0) +
+    (input.nearOrAboveOpeningRangeHigh ? 4 : 0) +
+    (input.scannerPassed ? 2 : 0);
+
+  return Math.round(percentAdvScore + accelerationScore + velocityScore + moveScore + structureScore);
+}
+
+export interface ProfileActivityScannerItem {
+  symbol: string;
+  shortName: string;
+  exchange: string;
+  currency: string;
+  price: number;
+  changePercent: number;
+  sessionMovePercent: number | null;
+  volume: number;
+  adv20: number;
+  percentAdvTraded: number | null;
+  volumeAcceleration: number | null;
+  dollarVolumeVelocity: number | null;
+  vwap: number | null;
+  ema20: number | null;
+  ema50: number | null;
+  aboveVwap: boolean;
+  higherLow: boolean;
+  openingRangeHigh: number | null;
+  nearOrAboveOpeningRangeHigh: boolean;
+  scannerHits: Array<{ scanner: string; passed: boolean }>;
+  setups: Array<{ setup: string; state: string }>;
+  activityScore: number;
+  rank: number;
+}
+
 export type MandateEligibleMarketSymbolsOptions = Omit<ScreenMarketSymbolsOptions, "userId"> & {
   /** User id for DB profile lookup. Optional when `profile` is provided. */
   userId?: string;
@@ -166,6 +249,110 @@ export async function getMandateEligibleMarketSymbols(options: MandateEligibleMa
   }
 
   return passed;
+}
+
+export async function getProfileActivityScannerItems(options: MandateEligibleMarketSymbolsOptions): Promise<ProfileActivityScannerItem[]> {
+  const limit = options.limit ?? 50;
+  const sortBy: ScreenerSortField = options.sortBy ?? "dayvolume";
+  const profile = options.profile ?? await resolveProfileForScreening(options);
+  const candidateLimit = options.candidateLimit ?? Math.max(limit * 8, limit);
+  const candidates = await marketDataService.screenSymbols({
+    sortField: sortBy,
+    count: candidateLimit,
+    priceMin: profile?.mandate.minPriceCad,
+    priceMax: profile?.mandate.maxPriceCad,
+  });
+  const symbols = filterTsxCommonShares(candidates, candidateLimit);
+  const rows: ProfileActivityScannerItem[] = [];
+
+  for (const symbol of symbols) {
+    try {
+      const [quote, intraday, daily] = await Promise.all([
+        marketDataService.getQuote(symbol),
+        marketDataService.getBars(symbol, "5m", "1d"),
+        marketDataService.getBars(symbol, "1d", "1y"),
+      ]);
+      const completedDailyBars = getCompletedDailyBarsForMandate(daily.bars, quote.marketState, new Date());
+      const mandate = profile
+        ? evaluateMandateEligibility({
+            symbol,
+            quote,
+            bars: intraday.bars,
+            dailyBars: completedDailyBars,
+            news: [],
+            interval: "5m",
+            mandateInterval: "5m",
+            tradingProfile: profile,
+          })
+        : { passed: true };
+
+      if (!mandate.passed) continue;
+
+      const features = calculateTechnicalFeatures(intraday.bars, quote);
+      if (!features) continue;
+
+      const lastDailyBars = completedDailyBars.slice(-(profile?.mandate.requiredDailyBars ?? 20));
+      const adv20 = average(lastDailyBars.map((bar) => bar.volume)) ?? quote.avgVolume ?? 0;
+      const sessionVolume = sum(intraday.bars.map((bar) => bar.volume));
+      const percentAdvTraded = adv20 > 0 ? (sessionVolume / adv20) * 100 : null;
+      const volumeAcceleration = calculateVolumeAcceleration(intraday.bars);
+      const dollarVolumeVelocity = calculateDollarVolumeVelocity(quote, intraday.bars);
+      const momentum = runMomentumScanner(features, quote, profile ?? undefined);
+      const breakoutCandidate = runBreakoutCandidateScanner(features, quote, profile ?? undefined);
+      const setups = detectSetups(features, profile ?? undefined);
+      const atr = features.atr14 ?? features.latest.close * 0.02;
+      const nearOrAboveOpeningRangeHigh = features.latest.close >= features.openingRangeHigh - atr * 0.25;
+      const scannerPassed = momentum.passed || breakoutCandidate.passed;
+      const activityScore = calculateActivityScore({
+        percentAdvTraded,
+        volumeAcceleration,
+        dollarVolumeVelocity,
+        sessionMovePercent: features.sessionChangePercent,
+        aboveVwap: features.latest.close > features.vwap,
+        higherLow: features.higherLow,
+        nearOrAboveOpeningRangeHigh,
+        scannerPassed,
+      });
+
+      rows.push({
+        symbol,
+        shortName: quote.shortName || quote.longName || symbol,
+        exchange: quote.exchange || quote.exchangeName,
+        currency: quote.currency,
+        price: quote.price,
+        changePercent: quote.changePercent,
+        sessionMovePercent: round(features.sessionChangePercent),
+        volume: sessionVolume,
+        adv20: Math.round(adv20),
+        percentAdvTraded: round(percentAdvTraded),
+        volumeAcceleration: round(volumeAcceleration),
+        dollarVolumeVelocity: round(dollarVolumeVelocity, 0),
+        vwap: round(features.vwap),
+        ema20: round(features.ema20),
+        ema50: round(features.ema50),
+        aboveVwap: features.latest.close > features.vwap,
+        higherLow: features.higherLow,
+        openingRangeHigh: round(features.openingRangeHigh),
+        nearOrAboveOpeningRangeHigh,
+        scannerHits: [momentum, breakoutCandidate].map((hit) => ({ scanner: hit.scanner, passed: hit.passed })),
+        setups: setups
+          .filter((setup) => setup.state !== "invalidated")
+          .map((setup) => ({ setup: setup.setup, state: setup.state })),
+        activityScore,
+        rank: 0,
+      });
+    } catch (error) {
+      console.warn(
+        "[market-active-symbols] Failed profile activity scan; skipping symbol",
+        { symbol, error: error instanceof Error ? error.message : String(error) },
+      );
+    }
+  }
+
+  return rows
+    .sort((left, right) => right.activityScore - left.activityScore)
+    .slice(0, limit)
+    .map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
 async function passesTradingProfileMandate(symbol: string, profile: TradingProfileSnapshot): Promise<boolean> {
