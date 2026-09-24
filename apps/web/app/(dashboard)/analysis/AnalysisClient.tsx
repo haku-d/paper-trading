@@ -217,6 +217,59 @@ function formatTimestamp(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+function formatNewsTimestamp(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < 0) return "just now";
+
+  const minuteMs = 60_000;
+  const hourMs = 60 * minuteMs;
+  const dayMs = 24 * hourMs;
+
+  if (diffMs < minuteMs) return "just now";
+  if (diffMs < hourMs) {
+    const minutes = Math.floor(diffMs / minuteMs);
+    return `${minutes} ${minutes === 1 ? "min" : "mins"} ago`;
+  }
+  if (diffMs < dayMs) {
+    const hours = Math.floor(diffMs / hourMs);
+    return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  }
+
+  return date.toLocaleString([], {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function getLocalDayStartIso(): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
+function inferNewsSectorFromQuote(quote: Quote | undefined): "oil" | "gold" | "ai" | "semiconductor" | null {
+  const metadata = quote as (Quote & { sector?: string | null; industry?: string | null }) | undefined;
+  const text = [
+    metadata?.sector,
+    metadata?.industry,
+    quote?.longName,
+    quote?.shortName,
+    quote?.symbol,
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  if (/oil|gas|energy|exploration|production|petroleum|crude/.test(text)) return "oil";
+  if (/gold|precious metals|mining/.test(text)) return "gold";
+  if (/semiconductor|chip|memory|integrated circuit/.test(text)) return "semiconductor";
+  if (/artificial intelligence|software|internet|cloud|technology/.test(text)) return "ai";
+  return null;
+}
+
 function formatQuoteDocumentTitle(symbol: string, quote: Quote): string {
   const direction = quote.changePercent > 0 ? "▲" : quote.changePercent < 0 ? "▼" : "";
   const percentChange = Math.abs(quote.changePercent).toFixed(2);
@@ -789,46 +842,64 @@ interface AiChatMessage {
   generatedAt?: string;
 }
 
+interface AnalysisNewsInstrument {
+  symbol: string;
+  name?: string | null;
+  confidence?: number | null;
+  matchReason?: string | null;
+}
+
 interface AnalysisNewsItem {
+  id?: string;
   title: string;
   url: string;
-  snippet: string;
+  summary?: string | null;
+  bodySnippet?: string | null;
+  sourceName?: string | null;
+  providerKey?: string | null;
+  publishedAt?: string | null;
+  discoveredAt?: string | null;
+  sectors?: string[];
+  relevanceScore?: number | null;
+  instruments?: AnalysisNewsInstrument[];
 }
 
 interface AnalysisNewsCacheEntry {
   symbol: string;
+  sector?: string | null;
   fetchedAt: string;
   expiresAt: number;
   results: AnalysisNewsItem[];
 }
 
-function getAnalysisNewsCacheKey(symbol: string): string {
-  return `${ANALYSIS_NEWS_CACHE_KEY_PREFIX}${symbol.toUpperCase()}`;
+function getAnalysisNewsCacheKey(symbol: string, sector?: string | null): string {
+  const suffix = sector ? `:${sector}` : ":symbol-only";
+  return `${ANALYSIS_NEWS_CACHE_KEY_PREFIX}${symbol.toUpperCase()}${suffix}`;
 }
 
-function readAnalysisNewsCache(symbol: string): AnalysisNewsCacheEntry | null {
+function readAnalysisNewsCache(symbol: string, sector?: string | null): AnalysisNewsCacheEntry | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const raw = window.localStorage.getItem(getAnalysisNewsCacheKey(symbol));
+    const raw = window.localStorage.getItem(getAnalysisNewsCacheKey(symbol, sector));
     if (!raw) return null;
 
     const cached = JSON.parse(raw) as Partial<AnalysisNewsCacheEntry>;
     if (!cached || cached.expiresAt !== undefined && cached.expiresAt <= Date.now()) {
-      window.localStorage.removeItem(getAnalysisNewsCacheKey(symbol));
+      window.localStorage.removeItem(getAnalysisNewsCacheKey(symbol, sector));
       return null;
     }
 
     if (!Array.isArray(cached.results) || typeof cached.fetchedAt !== "string") return null;
     return {
       symbol: typeof cached.symbol === "string" ? cached.symbol : symbol.toUpperCase(),
+      sector: typeof cached.sector === "string" ? cached.sector : sector ?? null,
       fetchedAt: cached.fetchedAt,
       expiresAt: typeof cached.expiresAt === "number" ? cached.expiresAt : Date.now() + ANALYSIS_NEWS_CACHE_TTL_MS,
       results: cached.results.filter((item): item is AnalysisNewsItem => (
         Boolean(item) &&
         typeof item.title === "string" &&
-        typeof item.url === "string" &&
-        typeof item.snippet === "string"
+        typeof item.url === "string"
       )),
     };
   } catch {
@@ -840,7 +911,7 @@ function writeAnalysisNewsCache(entry: AnalysisNewsCacheEntry) {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(getAnalysisNewsCacheKey(entry.symbol), JSON.stringify(entry));
+    window.localStorage.setItem(getAnalysisNewsCacheKey(entry.symbol, entry.sector), JSON.stringify(entry));
   } catch {
     // Ignore storage failures; the panel can still show the live response.
   }
@@ -1354,19 +1425,13 @@ function NewsPanel({
   const [error, setError] = React.useState<AnalysisErrorState | null>(null);
 
   const symbol = selectedSymbol?.toUpperCase() ?? null;
-  const sectors = React.useMemo(() => {
-    const quoteMetadata = quote as (Quote & { sector?: string | null; industry?: string | null }) | undefined;
-
-    return [quoteMetadata?.sector, quoteMetadata?.industry]
-      .map((value) => value?.trim())
-      .filter((value): value is string => Boolean(value));
-  }, [quote]);
+  const inferredSector = React.useMemo(() => inferNewsSectorFromQuote(quote), [quote]);
 
   const fetchNews = React.useCallback(async (force = false) => {
     if (!symbol) return;
 
     if (!force) {
-      const cached = readAnalysisNewsCache(symbol);
+      const cached = readAnalysisNewsCache(symbol, inferredSector);
       if (cached) {
         setNews(cached);
         setError(null);
@@ -1378,41 +1443,38 @@ function NewsPanel({
     setError(null);
 
     try {
-      const response = await fetch("/api/v1/analysis/news", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbol,
-          companyName: quote?.longName || quote?.shortName || undefined,
-          sectors: sectors.length > 0 ? sectors : undefined,
-          maxResults: 5,
-        }),
+      const params = new URLSearchParams({
+        symbol,
+        limit: "10",
+        since: getLocalDayStartIso(),
       });
+      if (inferredSector) params.set("sector", inferredSector);
+      const response = await fetch(`/api/news?${params.toString()}`);
       const data = await response.json();
 
       if (!response.ok) {
         setError({
           message: data?.error ?? "Failed to fetch latest news",
-          settingsUrl: data?.settingsUrl,
         });
         return;
       }
 
       const entry: AnalysisNewsCacheEntry = {
         symbol,
+        sector: inferredSector,
         fetchedAt: data?.fetchedAt ?? new Date().toISOString(),
         expiresAt: Date.now() + ANALYSIS_NEWS_CACHE_TTL_MS,
-        results: Array.isArray(data?.results) ? data.results : [],
+        results: Array.isArray(data?.items) ? data.items : [],
       };
       writeAnalysisNewsCache(entry);
       setNews(entry);
-      toast.success("Latest news updated");
+      toast.success("News panel updated");
     } catch {
       setError({ message: "Failed to fetch latest news" });
     } finally {
       setIsLoading(false);
     }
-  }, [quote?.longName, quote?.shortName, sectors, symbol]);
+  }, [inferredSector, symbol]);
 
   React.useEffect(() => {
     setError(null);
@@ -1422,7 +1484,7 @@ function NewsPanel({
       return;
     }
 
-    const cached = readAnalysisNewsCache(symbol);
+    const cached = readAnalysisNewsCache(symbol, inferredSector);
     if (cached) {
       setNews(cached);
       return;
@@ -1430,7 +1492,7 @@ function NewsPanel({
 
     setNews(null);
     void fetchNews(false);
-  }, [fetchNews, symbol]);
+  }, [fetchNews, inferredSector, symbol]);
 
   const items = news?.results ?? [];
 
@@ -1494,28 +1556,69 @@ function NewsPanel({
           </div>
         ) : items.length === 0 ? (
           <div className="p-4 text-sm text-muted-foreground" role="status">
-            No latest news headlines were returned for {symbol}.
+            No news headlines were returned for {symbol} today.
           </div>
         ) : (
           <div className="space-y-2">
-            {items.map((item) => (
-              <a
-                key={`${item.url}-${item.title}`}
-                href={item.url}
-                target="_blank"
-                rel="noreferrer"
-                className="block rounded-md border bg-background p-3 transition-colors hover:bg-accent"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{item.title}</h3>
-                  <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </div>
-                {item.snippet ? (
-                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{item.snippet}</p>
-                ) : null}
-                <p className="mt-2 truncate text-[11px] text-muted-foreground">{item.url}</p>
-              </a>
-            ))}
+            {items.map((item) => {
+              const snippet = item.summary || item.bodySnippet;
+              const primaryInstrument = item.instruments?.[0];
+
+              return (
+                <a
+                  key={`${item.url}-${item.title}`}
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-md border bg-background p-3 transition-colors hover:bg-accent"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{item.title}</h3>
+                    <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {item.sourceName || item.providerKey ? (
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
+                        {item.sourceName || item.providerKey}
+                      </Badge>
+                    ) : null}
+                    {item.publishedAt ? (
+                      <span className="text-[11px] text-muted-foreground">{formatNewsTimestamp(item.publishedAt)}</span>
+                    ) : item.discoveredAt ? (
+                      <span className="text-[11px] text-muted-foreground">Found {formatNewsTimestamp(item.discoveredAt)}</span>
+                    ) : null}
+                    {typeof item.relevanceScore === "number" ? (
+                      <span className="text-[11px] text-muted-foreground">
+                        {(item.relevanceScore * 100).toFixed(0)}% relevant
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {snippet ? (
+                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{snippet}</p>
+                  ) : null}
+
+                  {item.sectors?.length || primaryInstrument ? (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {primaryInstrument ? (
+                        <Badge variant="outline" className="h-5 px-1.5 font-mono text-[10px]">
+                          {primaryInstrument.symbol}
+                          {typeof primaryInstrument.confidence === "number" ? ` ${(primaryInstrument.confidence * 100).toFixed(0)}%` : ""}
+                        </Badge>
+                      ) : null}
+                      {item.sectors?.slice(0, 3).map((sector) => (
+                        <Badge key={sector} variant="outline" className="h-5 px-1.5 text-[10px] capitalize">
+                          {sector}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <p className="mt-2 truncate text-[11px] text-muted-foreground">{item.url}</p>
+                </a>
+              );
+            })}
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@ import { recordSnapshots } from "@/lib/trading/equity-snapshotter";
 import { syncLiveAccount } from "@/lib/trading/live-account-syncer";
 import { runOrderMonitorTick } from "@/lib/trading/order-monitor";
 import { runWatchlistScannerTick } from "@/worker/watchlist-scanner";
+import { runNewsCrawlerTick } from "@/worker/news-crawler";
 import { isScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
 
 export type ScheduledTaskHandler = (task: ScheduledTaskRecord) => Promise<void>;
@@ -46,6 +47,9 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
       accountId,
       autonomousPaperEngine: true,
     });
+  },
+  "system.news-crawl.tick": async (task) => {
+    await runNewsCrawlerTick({ payload: task.payload });
   },
 };
 

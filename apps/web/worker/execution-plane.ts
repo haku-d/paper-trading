@@ -2,6 +2,7 @@ import { startEquitySnapshotter, stopEquitySnapshotter } from "../lib/trading/eq
 import { startLiveAccountSyncer, stopLiveAccountSyncer } from "../lib/trading/live-account-syncer";
 import { startOrderMonitor, stopOrderMonitor } from "../lib/trading/order-monitor";
 import { reconcileScheduledAccountTasks } from "@/lib/scheduler/account-tasks";
+import { ensureNewsCrawlerTask } from "@/lib/scheduler/news-tasks";
 import {
   getTaskSchedulerRuntimeStatus,
   startTaskScheduler,
@@ -139,6 +140,7 @@ export async function runExecutionPlaneWorker(
     shadowScanner: config.shadowScanner,
     autonomousPaperEngine: config.autonomousPaperEngine,
   });
+  await ensureNewsCrawlerTask();
 
   startTaskScheduler({
     workerId: createWorkerId(),

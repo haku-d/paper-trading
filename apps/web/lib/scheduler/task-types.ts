@@ -16,15 +16,23 @@ export const ACCOUNT_SCHEDULED_TASK_TYPES = [
   "account.autonomous-paper-engine.tick",
 ] as const;
 
+export const SYSTEM_SCHEDULED_TASK_TYPES = [
+  "system.news-crawl.tick",
+] as const;
+
 export type AccountScheduledTaskType = (typeof ACCOUNT_SCHEDULED_TASK_TYPES)[number];
-export type ScheduledTaskType = AccountScheduledTaskType;
+export type SystemScheduledTaskType = (typeof SYSTEM_SCHEDULED_TASK_TYPES)[number];
+export type ScheduledTaskType = AccountScheduledTaskType | SystemScheduledTaskType;
 
 export function isScheduledTaskType(value: unknown): value is ScheduledTaskType {
-  return typeof value === "string" && ACCOUNT_SCHEDULED_TASK_TYPES.includes(value as AccountScheduledTaskType);
+  return typeof value === "string" && (
+    ACCOUNT_SCHEDULED_TASK_TYPES.includes(value as AccountScheduledTaskType) ||
+    SYSTEM_SCHEDULED_TASK_TYPES.includes(value as SystemScheduledTaskType)
+  );
 }
 
 export function isAccountScheduledTaskType(value: unknown): value is AccountScheduledTaskType {
-  return isScheduledTaskType(value);
+  return typeof value === "string" && ACCOUNT_SCHEDULED_TASK_TYPES.includes(value as AccountScheduledTaskType);
 }
 
 export function accountTaskKey(input: {

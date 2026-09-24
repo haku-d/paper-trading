@@ -1472,3 +1472,94 @@ model TradingEngineAnalysis {
   @@index([accountId, symbol, generatedAt])
   @@map("trading_engine_analyses")
 }
+
+// ─────────────────────────────────────────────────────
+// NEWS CRAWLER
+// ─────────────────────────────────────────────────────
+
+model NewsProvider {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  enabled   Boolean  @default(true)
+  baseUrl   String?
+  lastRunAt DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  articles NewsArticle[]
+  cursors  NewsProviderCursor[]
+
+  @@map("news_providers")
+}
+
+model NewsProviderCursor {
+  id          String   @id @default(cuid())
+  providerId  String
+  cursorKey   String
+  cursorValue String?
+  updatedAt   DateTime @updatedAt
+
+  provider NewsProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, cursorKey])
+  @@map("news_provider_cursors")
+}
+
+model NewsArticle {
+  id             String   @id @default(cuid())
+  providerId     String
+  providerKey    String
+  externalId     String?
+  canonicalUrl   String?
+  url            String
+  title          String
+  summary        String?  @db.Text
+  bodySnippet    String?  @db.Text
+  author         String?
+  sourceName     String?
+  imageUrl       String?
+  language       String   @default("en")
+
+  publishedAt    DateTime?
+  discoveredAt   DateTime @default(now())
+
+  hash           String   @unique
+  duplicateOfId  String?
+
+  sectors        String[] @default([])
+  topics         String[] @default([])
+  sentiment      String?
+  relevanceScore Float    @default(0)
+
+  raw            Json?
+
+  provider       NewsProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  instruments    NewsArticleInstrument[]
+
+  @@index([publishedAt])
+  @@index([discoveredAt])
+  @@index([providerKey])
+  @@index([sectors], type: Gin)
+  @@index([relevanceScore])
+  @@map("news_articles")
+}
+
+model NewsArticleInstrument {
+  id          String @id @default(cuid())
+  articleId   String
+  symbol      String
+  name        String?
+  assetType   String?
+  exchange    String?
+  confidence  Float  @default(0)
+  matchReason String?
+
+  article NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, symbol])
+  @@index([symbol])
+  @@index([confidence])
+  @@map("news_article_instruments")
+}
