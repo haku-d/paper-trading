@@ -66,6 +66,7 @@ interface UseMarketStreamOptions {
    * browser (real-time cadence).
    */
   intervals?: readonly string[];
+  barSeeds?: Partial<Record<string, Bar>>;
   /**
    * When `true`, the hook instantiates a dedicated `MarketStreamClient`
    * (separate from the singleton shared by the watchlist, today-trades,
@@ -871,6 +872,7 @@ export function useMarketStream({
   onQuote,
   onAlert,
   onBar,
+  barSeeds,
 }: UseMarketStreamOptions): MarketStreamState {
   const sharedClient = getSharedMarketStreamClient();
   const dedicatedClientRef = React.useRef<MarketStreamClient | null>(null);
@@ -903,6 +905,12 @@ export function useMarketStream({
   );
   const symbolsKey = normalizedSymbols.join(",");
   const intervalsKey = normalizedIntervals.join(",");
+  const barSeedsKey = normalizedIntervals
+    .map((interval) => {
+      const seed = barSeeds?.[interval];
+      return seed ? `${interval}:${seed.time}:${seed.open}:${seed.high}:${seed.low}:${seed.close}:${seed.volume}` : `${interval}:`;
+    })
+    .join("|");
   const isActive = enabled && normalizedSymbols.length > 0;
   const onQuoteRef = React.useRef(onQuote);
   const onAlertRef = React.useRef(onAlert);
@@ -929,6 +937,23 @@ export function useMarketStream({
   React.useEffect(() => {
     directRef.current = direct;
   }, [direct]);
+
+  React.useEffect(() => {
+    if (!direct || normalizedSymbols.length !== 1) return;
+
+    const symbol = normalizedSymbols[0];
+    for (const interval of normalizedIntervals) {
+      const seed = barSeeds?.[interval];
+      if (!seed) continue;
+
+      let aggregator = aggregatorsRef.current.get(interval);
+      if (!aggregator) {
+        aggregator = new BarAggregator(interval);
+        aggregatorsRef.current.set(interval, aggregator);
+      }
+      aggregator.seed(symbol, seed);
+    }
+  }, [direct, normalizedSymbols, normalizedIntervals, symbolsKey, intervalsKey, barSeedsKey]);
 
   React.useEffect(() => {
     if (!isActive) return;

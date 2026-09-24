@@ -436,6 +436,7 @@ function ChartPanel({
   onIntervalChange,
   onChartSettingsChange,
   onHoverBarChange,
+  onRealtimeQuote,
 }: {
   symbol: string;
   bars: Bar[];
@@ -449,6 +450,7 @@ function ChartPanel({
   onIntervalChange: (interval: AnalysisChartInterval) => void;
   onChartSettingsChange: (partial: Partial<ChartSettings<AnalysisChartRange>>) => void;
   onHoverBarChange: (bar: Bar | null) => void;
+  onRealtimeQuote: (quote: Quote) => void;
 }) {
   if (isLoading && bars.length === 0) {
     return (
@@ -500,6 +502,7 @@ function ChartPanel({
         showContinuationCandlePatterns={chartSettings.showContinuationCandlePatterns}
         enabledCandlePatternIds={chartSettings.enabledCandlePatternIds}
         movingAveragePeriods={chartSettings.movingAveragePeriods}
+        onRealtimeQuote={onRealtimeQuote}
         onRangeChange={onRangeChange}
         onIntervalChange={(nextInterval) => onIntervalChange(nextInterval as AnalysisChartInterval)}
         onShowVolumeChange={(value) => onChartSettingsChange({ showVolume: value })}
@@ -1115,6 +1118,7 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const [isAnalyzing, setIsAnalyzing] = React.useState(false);
   const [removingFavorite, setRemovingFavorite] = React.useState(false);
   const [hoveredBar, setHoveredBar] = React.useState<Bar | null>(null);
+  const [streamedQuote, setStreamedQuote] = React.useState<Quote | null>(null);
   const originalDocumentTitleRef = React.useRef<string | null>(null);
   const marketDataRange = getMarketDataRange(range);
 
@@ -1147,10 +1151,17 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
       ? `/api/v1/market/quotes?symbols=${encodeURIComponent(selectedSymbol)}`
       : null,
     fetcher,
-    { refreshInterval: 15_000 },
+    { revalidateOnFocus: false },
   );
 
-  const quote = quotesData?.quotes[0];
+  const fallbackQuote = quotesData?.quotes[0];
+  const selectedSymbolKey = selectedSymbol?.toUpperCase();
+  const liveQuote = streamedQuote?.symbol.toUpperCase() === selectedSymbolKey ? streamedQuote : undefined;
+  const quote = liveQuote ?? fallbackQuote;
+
+  React.useEffect(() => {
+    setStreamedQuote(null);
+  }, [selectedSymbol]);
 
   React.useEffect(() => {
     originalDocumentTitleRef.current = document.title;
@@ -1357,6 +1368,11 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
                 }}
                 onChartSettingsChange={updateChartSettings}
                 onHoverBarChange={setHoveredBar}
+                onRealtimeQuote={(nextQuote) => {
+                  if (nextQuote.symbol.toUpperCase() === selectedSymbolKey) {
+                    setStreamedQuote(nextQuote);
+                  }
+                }}
               />
             </section>
           )}
