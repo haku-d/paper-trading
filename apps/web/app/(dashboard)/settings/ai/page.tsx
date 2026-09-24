@@ -34,6 +34,25 @@ interface AiCredentialStatus {
   updatedAt: string | null;
 }
 
+function getApiErrorMessage(data: unknown, fallback: string): string {
+  if (!data || typeof data !== "object") return fallback;
+
+  const payload = data as {
+    error?: unknown;
+    details?: { fieldErrors?: Record<string, string[] | undefined>; formErrors?: string[] };
+  };
+  const fieldError = Object.entries(payload.details?.fieldErrors ?? {})
+    .flatMap(([field, messages]) => (messages ?? []).map((message) => `${field}: ${message}`))
+    .at(0);
+  const formError = payload.details?.formErrors?.[0];
+
+  if (fieldError) return fieldError;
+  if (formError) return formError;
+  if (typeof payload.error === "string") return payload.error;
+
+  return fallback;
+}
+
 function formatDateTime(value: string | null): string {
   if (!value) return "Never";
 
@@ -104,7 +123,7 @@ export default function AiSettingsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        toast.error(data?.error ?? "Failed to save OpenAI settings");
+        toast.error(getApiErrorMessage(data, "Failed to save OpenAI settings"));
         return;
       }
 
@@ -127,7 +146,7 @@ export default function AiSettingsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        toast.error(data?.error ?? "OpenAI credential test failed");
+        toast.error(getApiErrorMessage(data, "OpenAI credential test failed"));
         return;
       }
 
@@ -149,7 +168,7 @@ export default function AiSettingsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        toast.error(data?.error ?? "Failed to disconnect OpenAI");
+        toast.error(getApiErrorMessage(data, "Failed to disconnect OpenAI"));
         return;
       }
 
@@ -283,7 +302,7 @@ export default function AiSettingsPage() {
                       disabled={saving}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Use an OpenAI-compatible base URL, for example OpenAI, OpenRouter, or a hosted proxy. HTTPS public endpoints only; localhost/private network URLs are rejected.
+                      Use an OpenAI-compatible base URL, for example OpenAI, OpenRouter, 9router, or a local proxy such as http://localhost:20128/v1.
                     </p>
                   </div>
 

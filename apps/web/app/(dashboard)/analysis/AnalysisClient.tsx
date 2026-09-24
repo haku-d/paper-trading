@@ -5,10 +5,10 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { AlertCircle, BarChart2, Loader2, Plus, RefreshCw, Star } from "lucide-react";
+import { AlertCircle, BarChart2, Bot, ExternalLink, Info, Loader2, Newspaper, Plus, RefreshCw, Search, Send, Star } from "lucide-react";
 import { EntryPlanner } from "@/components/analysis/EntryPlanner";
 import { SymbolSearch } from "@/components/market/SymbolSearch";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -25,6 +25,7 @@ import {
   type Bar,
   type BarMeta,
   type Quote,
+  type SearchResult,
   type WatchlistDetail,
   type WatchlistSummary,
 } from "@/lib/market-data/types";
@@ -36,6 +37,16 @@ import { type AnalyzeStockResponse, type AnalyzeStockSuccess } from "@/lib/analy
 import { useChartSettings, type ChartSettings } from "@/hooks/use-chart-settings";
 
 const ANALYSIS_CHART_SETTINGS_KEY = "chart-settings:analysis";
+const ANALYSIS_RIGHT_SIDEBAR_WIDTH_KEY = "analysis:right-sidebar-width";
+const ANALYSIS_RIGHT_SIDEBAR_TOOL_KEY = "analysis:right-sidebar-tool";
+const ANALYSIS_RECENT_SYMBOLS_KEY = "analysis:recent-symbols";
+const ANALYSIS_NEWS_CACHE_KEY_PREFIX = "analysis:news:";
+const ANALYSIS_NEWS_CACHE_TTL_MS = 5 * 24 * 60 * 60 * 1_000;
+const ANALYSIS_RECENT_SYMBOL_LIMIT = 8;
+const DEFAULT_ANALYSIS_RIGHT_SIDEBAR_WIDTH = 384;
+const MIN_ANALYSIS_RIGHT_SIDEBAR_WIDTH = 288;
+const MAX_ANALYSIS_RIGHT_SIDEBAR_WIDTH = 640;
+const ANALYSIS_WATCHLIST_WIDTH = 220;
 
 const CandlestickChart = dynamic(
   () =>
@@ -48,6 +59,7 @@ const CandlestickChart = dynamic(
 const ANALYSIS_RANGES = ["1h", "1d", "5d", "1mo", "3mo", "ytd"] as const satisfies readonly ChartRange[];
 const SCANNER_LIMITS = [10, 25, 50] as const;
 type AnalysisChartRange = (typeof ANALYSIS_RANGES)[number];
+type ApiAnalysisRange = Exclude<AnalysisChartRange, "1h">;
 type ScannerLimit = (typeof SCANNER_LIMITS)[number];
 const ANALYSIS_INTERVALS = [
   { label: "1m", value: "1m" },
@@ -252,6 +264,10 @@ function isAnalysisRange(range: ChartRange): range is AnalysisChartRange {
   return ANALYSIS_RANGES.includes(range as (typeof ANALYSIS_RANGES)[number]);
 }
 
+function isRightSidebarTool(value: string | null): value is RightSidebarTool {
+  return value === "scanner" || value === "ai" || value === "news" || value === "details";
+}
+
 function getDefaultAnalysisInterval(range: AnalysisChartRange) {
   return ANALYSIS_RANGE_TO_INTERVAL[range];
 }
@@ -265,8 +281,15 @@ function getCompatibleAnalysisInterval(
     : getDefaultAnalysisInterval(range);
 }
 
-function getMarketDataRange(range: AnalysisChartRange) {
+function getMarketDataRange(range: AnalysisChartRange): ApiAnalysisRange {
   return range === "1h" ? "1d" : range;
+}
+
+function clampSidebarWidth(value: number): number {
+  return Math.max(
+    MIN_ANALYSIS_RIGHT_SIDEBAR_WIDTH,
+    Math.min(value, MAX_ANALYSIS_RIGHT_SIDEBAR_WIDTH),
+  );
 }
 
 function getVisibleBarsForRange(bars: Bar[], range: AnalysisChartRange) {
@@ -295,6 +318,204 @@ function EmptyAnalysisState() {
   );
 }
 
+function SymbolDialogQuoteMeta({ quote }: { quote?: Quote }) {
+  if (!quote) {
+    return <span className="shrink-0 text-right text-xs text-muted-foreground">—</span>;
+  }
+
+  const isPositive = quote.changePercent >= 0;
+
+  return (
+    <span className="shrink-0 text-right tabular-nums">
+      <span className="block text-xs font-semibold">
+        {formatMarketPrice(quote.price, quote.currency)}
+      </span>
+      <span
+        className={cn(
+          "block text-[11px] font-medium",
+          isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+        )}
+      >
+        {formatSignedPercent(quote.changePercent)}
+      </span>
+    </span>
+  );
+}
+
+function AnalysisSymbolSearchDialog({
+  recentSymbols,
+  onSelect,
+}: {
+  recentSymbols: string[];
+  onSelect: (symbol: string) => void;
+}) {
+  const [query, setQuery] = React.useState("");
+  const [results, setResults] = React.useState<SearchResult[]>([]);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const normalizedQuery = query.trim();
+
+  React.useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  React.useEffect(() => {
+    if (!normalizedQuery) {
+      setResults([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/v1/market/search?q=${encodeURIComponent(normalizedQuery)}`);
+        if (!response.ok) {
+          setResults([]);
+          return;
+        }
+
+        const data = await response.json();
+        setResults(data.results ?? []);
+      } catch {
+        setResults([]);
+      } finally {
+        setIsLoading(false);
+      }
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [normalizedQuery]);
+
+  const showingRecent = normalizedQuery.length === 0;
+  const quoteSymbols = React.useMemo(
+    () => (showingRecent ? recentSymbols : results.map((result) => result.symbol)).slice(0, 25),
+    [recentSymbols, results, showingRecent],
+  );
+  const { data: dialogQuotesData } = useSWR<{ quotes: Quote[] }>(
+    quoteSymbols.length > 0
+      ? `/api/v1/market/quotes?symbols=${encodeURIComponent(quoteSymbols.join(","))}`
+      : null,
+    fetcher,
+    { revalidateOnFocus: false },
+  );
+  const quoteBySymbol = React.useMemo(() => {
+    return new Map(
+      (dialogQuotesData?.quotes ?? []).map((quote) => [quote.symbol.toUpperCase(), quote]),
+    );
+  }, [dialogQuotesData?.quotes]);
+
+  function getDialogQuote(symbol: string) {
+    return quoteBySymbol.get(symbol.toUpperCase());
+  }
+
+  function getCompanyName(result: SearchResult) {
+    const quote = getDialogQuote(result.symbol);
+    const fullName = quote?.longName || result.longName;
+    return fullName && fullName !== result.shortName ? fullName : null;
+  }
+
+  return (
+    <div className="flex max-h-[80vh] flex-col overflow-hidden p-3">
+      <DialogHeader className="sr-only">
+        <DialogTitle>Change symbol</DialogTitle>
+        <DialogDescription>Search for another symbol to load in analysis.</DialogDescription>
+      </DialogHeader>
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search name or symbol"
+          className="h-9 w-full rounded-xl border-0 bg-muted/60 px-3 pl-9 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+        />
+        {isLoading ? (
+          <Loader2 className="absolute right-3 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
+        ) : null}
+      </div>
+      <div className="mt-3 min-h-0 overflow-y-auto pr-1">
+        <p className="mb-2 px-2 text-xs text-muted-foreground">
+          {showingRecent ? "Recent" : "Search results"}
+        </p>
+
+        {showingRecent ? (
+          recentSymbols.length > 0 ? (
+            <ul className="space-y-1" role="listbox">
+              {recentSymbols.map((recentSymbol) => (
+                <li key={recentSymbol}>
+                  <button
+                    type="button"
+                    role="option"
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
+                    onClick={() => onSelect(recentSymbol)}
+                  >
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
+                      {recentSymbol.slice(0, 2)}
+                    </span>
+                    <span className="min-w-0 flex-1 font-semibold">
+                      {recentSymbol}
+                    </span>
+                    <SymbolDialogQuoteMeta quote={getDialogQuote(recentSymbol)} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+              Recent symbols will appear here after you switch symbols.
+            </div>
+          )
+        ) : results.length > 0 ? (
+          <ul className="space-y-1" role="listbox">
+            {results.map((result) => (
+              <li key={result.symbol}>
+                <button
+                  type="button"
+                  role="option"
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
+                  onClick={() => onSelect(result.symbol)}
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-[10px] font-semibold text-background">
+                    {result.symbol.slice(0, 2)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      <span className="font-semibold">{result.symbol}</span>{" "}
+                      <span className="text-muted-foreground">{result.shortName || "—"}</span>
+                    </span>
+                    {getCompanyName(result) ? (
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {getCompanyName(result)}
+                      </span>
+                    ) : null}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <SymbolDialogQuoteMeta quote={getDialogQuote(result.symbol)} />
+                    <Badge variant="outline" className="rounded-md px-2 font-mono text-[11px]">
+                      {result.exchangeDisplay || result.exchange || result.quoteType}
+                    </Badge>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : isLoading ? (
+          <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+            Searching...
+          </div>
+        ) : (
+          <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+            No symbols found
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function SymbolHeader({
   symbol,
   quote,
@@ -302,6 +523,8 @@ function SymbolHeader({
   isFavorite,
   isRemovingFavorite,
   onRemoveFavorite,
+  onSelectSymbol,
+  recentSymbols,
 }: {
   symbol: string | null;
   quote?: Quote;
@@ -309,17 +532,53 @@ function SymbolHeader({
   isFavorite: boolean;
   isRemovingFavorite: boolean;
   onRemoveFavorite: () => void;
+  onSelectSymbol: (symbol: string) => void;
+  recentSymbols: string[];
 }) {
+  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const isPositive = quote ? quote.change >= 0 : true;
-  const currency = quote?.currency ?? "USD";
+  const visibleRecentSymbols = React.useMemo(
+    () => recentSymbols.filter((recentSymbol) => recentSymbol !== symbol),
+    [recentSymbols, symbol],
+  );
+
+  function handleSelectSymbol(nextSymbol: string) {
+    onSelectSymbol(nextSymbol.toUpperCase());
+    setIsSearchOpen(false);
+  }
 
   return (
     <header className="flex min-h-18 flex-col justify-center gap-2 border-b px-5 py-3 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="font-mono">
-            {symbol ?? "—"}
-          </Badge>
+          {symbol ? (
+            <Dialog open={isSearchOpen} onOpenChange={setIsSearchOpen}>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(badgeVariants({ variant: "secondary" }), "font-mono cursor-pointer")}
+                  aria-label={`Change selected symbol from ${symbol}`}
+                  title="Click to change symbol"
+                >
+                  {symbol}
+                </button>
+              </DialogTrigger>
+              <DialogContent
+                showClose={false}
+                overlayClassName="duration-0 data-[state=closed]:animate-none data-[state=open]:animate-none"
+                className="left-1/2 top-6 max-h-[80vh] w-[min(calc(100vw-2rem),42rem)] max-w-none -translate-x-1/2 translate-y-0 gap-0 overflow-hidden rounded-3xl border-0 bg-background/95 p-0 shadow-2xl backdrop-blur duration-0 data-[state=closed]:animate-none data-[state=open]:animate-none"
+              >
+                <AnalysisSymbolSearchDialog
+                  recentSymbols={visibleRecentSymbols}
+                  onSelect={handleSelectSymbol}
+                />
+              </DialogContent>
+            </Dialog>
+          ) : (
+            <Badge variant="secondary" className="font-mono">
+              —
+            </Badge>
+          )}
           {symbol && isFavorite ? (
             <Button
               type="button"
@@ -520,58 +779,111 @@ function ChartPanel({
   );
 }
 
-type RightSidebarTool = "watchlist" | "scanner";
+type RightSidebarTool = "scanner" | "ai" | "news" | "details";
+
+interface AiChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  thinking?: string;
+  generatedAt?: string;
+}
+
+interface AnalysisNewsItem {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+interface AnalysisNewsCacheEntry {
+  symbol: string;
+  fetchedAt: string;
+  expiresAt: number;
+  results: AnalysisNewsItem[];
+}
+
+function getAnalysisNewsCacheKey(symbol: string): string {
+  return `${ANALYSIS_NEWS_CACHE_KEY_PREFIX}${symbol.toUpperCase()}`;
+}
+
+function readAnalysisNewsCache(symbol: string): AnalysisNewsCacheEntry | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(getAnalysisNewsCacheKey(symbol));
+    if (!raw) return null;
+
+    const cached = JSON.parse(raw) as Partial<AnalysisNewsCacheEntry>;
+    if (!cached || cached.expiresAt !== undefined && cached.expiresAt <= Date.now()) {
+      window.localStorage.removeItem(getAnalysisNewsCacheKey(symbol));
+      return null;
+    }
+
+    if (!Array.isArray(cached.results) || typeof cached.fetchedAt !== "string") return null;
+    return {
+      symbol: typeof cached.symbol === "string" ? cached.symbol : symbol.toUpperCase(),
+      fetchedAt: cached.fetchedAt,
+      expiresAt: typeof cached.expiresAt === "number" ? cached.expiresAt : Date.now() + ANALYSIS_NEWS_CACHE_TTL_MS,
+      results: cached.results.filter((item): item is AnalysisNewsItem => (
+        Boolean(item) &&
+        typeof item.title === "string" &&
+        typeof item.url === "string" &&
+        typeof item.snippet === "string"
+      )),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeAnalysisNewsCache(entry: AnalysisNewsCacheEntry) {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(getAnalysisNewsCacheKey(entry.symbol), JSON.stringify(entry));
+  } catch {
+    // Ignore storage failures; the panel can still show the live response.
+  }
+}
 
 function AnalysisRightSidebar({
   selectedSymbol,
   quote,
   ohlc,
-  activeWatchlist,
-  watchlistData,
-  watchlistsLoading,
-  watchlistLoading,
-  watchlistsError,
-  watchlistError,
-  mutateWatchlist,
+  range,
+  interval,
+  activeTool,
+  onToolChange,
   onSelect,
 }: {
   selectedSymbol: string | null;
   quote?: Quote;
   ohlc?: DailyOhlc;
-  activeWatchlist?: WatchlistSummary;
-  watchlistData?: { watchlist: WatchlistDetail };
-  watchlistsLoading: boolean;
-  watchlistLoading: boolean;
-  watchlistsError?: Error;
-  watchlistError?: Error;
-  mutateWatchlist: () => Promise<unknown>;
+  range: ApiAnalysisRange;
+  interval: AnalysisChartInterval;
+  activeTool: RightSidebarTool | null;
+  onToolChange: (tool: RightSidebarTool | null) => void;
   onSelect: (symbol: string) => void;
 }) {
-  const [activeTool, setActiveTool] = React.useState<RightSidebarTool>("watchlist");
 
   return (
     <aside className="flex min-h-0 border-l bg-card/30">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 border-b">
-          {activeTool === "watchlist" ? (
-            <WatchlistPanel
-              selectedSymbol={selectedSymbol}
-              activeWatchlist={activeWatchlist}
-              watchlistData={watchlistData}
-              watchlistsLoading={watchlistsLoading}
-              watchlistLoading={watchlistLoading}
-              watchlistsError={watchlistsError}
-              watchlistError={watchlistError}
-              mutateWatchlist={mutateWatchlist}
-              onSelect={onSelect}
-            />
-          ) : (
-            <ScannerPanel onSelect={onSelect} />
-          )}
+      {activeTool ? (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1">
+            {activeTool === "scanner" ? (
+              <ScannerPanel onSelect={onSelect} />
+            ) : activeTool === "ai" ? (
+              <AiQuestionPanel selectedSymbol={selectedSymbol} quote={quote} range={range} interval={interval} />
+            ) : activeTool === "news" ? (
+              <NewsPanel selectedSymbol={selectedSymbol} quote={quote} />
+            ) : (
+              <SymbolDetailPanel symbol={selectedSymbol} quote={quote} ohlc={ohlc} />
+            )}
+          </div>
         </div>
-        <SymbolDetailPanel symbol={selectedSymbol} quote={quote} ohlc={ohlc} />
-      </div>
-      <RightUtilityRail activeTool={activeTool} onToolChange={setActiveTool} />
+      ) : null}
+      <RightUtilityRail activeTool={activeTool} onToolChange={onToolChange} />
     </aside>
   );
 }
@@ -580,12 +892,14 @@ function RightUtilityRail({
   activeTool,
   onToolChange,
 }: {
-  activeTool: RightSidebarTool;
-  onToolChange: (tool: RightSidebarTool) => void;
+  activeTool: RightSidebarTool | null;
+  onToolChange: (tool: RightSidebarTool | null) => void;
 }) {
   const tools: Array<{ id: RightSidebarTool; label: string; icon: React.ReactNode }> = [
-    { id: "watchlist", label: "Watchlist", icon: <Star className="size-4" aria-hidden="true" /> },
+    { id: "ai", label: "Ask AI", icon: <Bot className="size-4" aria-hidden="true" /> },
     { id: "scanner", label: "Scanner", icon: <BarChart2 className="size-4" aria-hidden="true" /> },
+    { id: "news", label: "News", icon: <Newspaper className="size-4" aria-hidden="true" /> },
+    { id: "details", label: "Symbol details", icon: <Info className="size-4" aria-hidden="true" /> },
   ];
 
   return (
@@ -597,7 +911,7 @@ function RightUtilityRail({
           variant={activeTool === tool.id ? "secondary" : "ghost"}
           size="icon"
           className="size-9 rounded-lg"
-          onClick={() => onToolChange(tool.id)}
+          onClick={() => onToolChange(activeTool === tool.id ? null : tool.id)}
           aria-label={tool.label}
           aria-pressed={activeTool === tool.id}
           title={tool.label}
@@ -606,6 +920,612 @@ function RightUtilityRail({
         </Button>
       ))}
     </nav>
+  );
+}
+
+function highlightTradingSignals(text: string): React.ReactNode {
+  const parts = text.split(/\b(bullish|bearish)\b/gi).filter(Boolean);
+
+  return parts.map((part, index) => {
+    const normalized = part.toLowerCase();
+
+    if (normalized === "bullish") {
+      return (
+        <span key={index} className="rounded-sm bg-green-500/10 px-1 font-semibold text-green-700 dark:text-green-400">
+          {part}
+        </span>
+      );
+    }
+
+    if (normalized === "bearish") {
+      return (
+        <span key={index} className="rounded-sm bg-red-500/10 px-1 font-semibold text-red-700 dark:text-red-400">
+          {part}
+        </span>
+      );
+    }
+
+    return <React.Fragment key={index}>{part}</React.Fragment>;
+  });
+}
+
+function renderInlineMarkdown(text: string, options: { highlightSignals?: boolean } = {}): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+
+  return parts.map((part, index) => {
+    const content = part.startsWith("**") && part.endsWith("**") ? part.slice(2, -2) : part;
+    const renderedContent = options.highlightSignals ? highlightTradingSignals(content) : content;
+
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index} className="font-semibold text-foreground">{renderedContent}</strong>;
+    }
+
+    return <React.Fragment key={index}>{renderedContent}</React.Fragment>;
+  });
+}
+
+function renderFormattedText(content: string, options: { highlightSignals?: boolean } = {}): React.ReactNode {
+  const lines = content.trim().split("\n");
+  if (lines.length === 0) return null;
+
+  const nodes: React.ReactNode[] = [];
+  let listItems: string[] = [];
+  let paragraph: string[] = [];
+
+  function flushParagraph() {
+    if (paragraph.length === 0) return;
+    const text = paragraph.join("\n").trim();
+    if (text) {
+      nodes.push(
+        <p key={`p-${nodes.length}`} className="whitespace-pre-wrap">
+          {renderInlineMarkdown(text, options)}
+        </p>,
+      );
+    }
+    paragraph = [];
+  }
+
+  function flushList() {
+    if (listItems.length === 0) return;
+    nodes.push(
+      <ul key={`ul-${nodes.length}`} className="list-disc space-y-1 pl-4">
+        {listItems.map((item, index) => (
+          <li key={index}>{renderInlineMarkdown(item, options)}</li>
+        ))}
+      </ul>,
+    );
+    listItems = [];
+  }
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      const level = heading[1].length;
+      const headingText = heading[2];
+      nodes.push(
+        <p
+          key={`h-${nodes.length}`}
+          className={cn(
+            "font-semibold text-foreground",
+            level <= 2 ? "mt-2 text-sm" : "mt-1 text-xs uppercase tracking-wide",
+          )}
+        >
+          {renderInlineMarkdown(headingText, options)}
+        </p>,
+      );
+      continue;
+    }
+
+    const listItem = trimmed.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/);
+    if (listItem) {
+      flushParagraph();
+      listItems.push(listItem[1]);
+      continue;
+    }
+
+    flushList();
+    paragraph.push(line);
+  }
+
+  flushParagraph();
+  flushList();
+
+  return nodes;
+}
+
+function AiQuestionPanel({
+  selectedSymbol,
+  quote,
+  range,
+  interval,
+}: {
+  selectedSymbol: string | null;
+  quote?: Quote;
+  range: ApiAnalysisRange;
+  interval: AnalysisChartInterval;
+}) {
+  const [draft, setDraft] = React.useState("");
+  const [messages, setMessages] = React.useState<AiChatMessage[]>([]);
+  const [error, setError] = React.useState<AnalysisErrorState | null>(null);
+  const [streaming, setStreaming] = React.useState(false);
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    setMessages([]);
+    setError(null);
+    setDraft("");
+  }, [selectedSymbol]);
+
+  React.useEffect(() => {
+    scrollRef.current?.scrollIntoView({ block: "end" });
+  }, [messages, streaming]);
+
+  async function handleAsk(event: React.FormEvent) {
+    event.preventDefault();
+    const content = draft.trim();
+    if (!selectedSymbol || !content || streaming) return;
+
+    const userMessage: AiChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content,
+      generatedAt: new Date().toISOString(),
+    };
+    const assistantId = crypto.randomUUID();
+    const assistantMessage: AiChatMessage = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+      thinking: "Preparing market context...",
+    };
+    const nextMessages = [...messages, userMessage, assistantMessage];
+
+    setMessages(nextMessages);
+    setDraft("");
+    setError(null);
+    setStreaming(true);
+
+    try {
+      const response = await fetch("/api/v1/analysis/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: selectedSymbol,
+          messages: [...messages, userMessage].map((message) => ({
+            role: message.role,
+            content: message.content,
+          })),
+          range,
+          interval,
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
+        setError({
+          message: data?.error ?? "AI could not answer this question.",
+          settingsUrl: data?.settingsUrl,
+        });
+        setMessages((current) => current.filter((message) => message.id !== assistantId));
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+
+        for (const eventBlock of events) {
+          const eventName = eventBlock.match(/^event: (.+)$/m)?.[1];
+          const dataLine = eventBlock.match(/^data: (.+)$/m)?.[1];
+          if (!eventName || !dataLine) continue;
+
+          const data = JSON.parse(dataLine) as { delta?: string; message?: string; generatedAt?: string; error?: string };
+
+          if (eventName === "status") {
+            setMessages((current) => current.map((message) =>
+              message.id === assistantId
+                ? { ...message, thinking: data.message ?? message.thinking }
+                : message,
+            ));
+          } else if (eventName === "thinking") {
+            setMessages((current) => current.map((message) =>
+              message.id === assistantId
+                ? { ...message, thinking: `${message.thinking ?? ""}${data.delta ?? ""}` }
+                : message,
+            ));
+          } else if (eventName === "delta") {
+            setMessages((current) => current.map((message) =>
+              message.id === assistantId
+                ? { ...message, content: `${message.content}${data.delta ?? ""}` }
+                : message,
+            ));
+          } else if (eventName === "done") {
+            setMessages((current) => current.map((message) =>
+              message.id === assistantId
+                ? { ...message, thinking: undefined, generatedAt: data.generatedAt }
+                : message,
+            ));
+          } else if (eventName === "error") {
+            setError({ message: data.error ?? "AI stream failed. Please try again." });
+          }
+        }
+      }
+    } catch {
+      setError({ message: "AI could not answer this question." });
+      setMessages((current) => current.filter((message) => message.id !== assistantId));
+    } finally {
+      setStreaming(false);
+    }
+  }
+
+  const quickQuestions = [
+    "What is the current technical setup?",
+    "What risks should I watch right now?",
+    "Where are likely support and resistance levels?",
+  ];
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="space-y-3 border-b px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <Bot className="size-4" aria-hidden="true" />
+              Ask AI
+            </h2>
+            <p className="truncate text-xs text-muted-foreground">
+              {selectedSymbol ? `Chat about ${selectedSymbol}` : "Select a symbol to ask AI"}
+            </p>
+          </div>
+          {selectedSymbol ? (
+            <Badge variant="secondary" className="font-mono">
+              {selectedSymbol}
+            </Badge>
+          ) : null}
+        </div>
+
+        {quote ? (
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-md border bg-background px-2 py-1.5">
+              <p className="text-muted-foreground">Price</p>
+              <p className="font-semibold tabular-nums">{formatMarketPrice(quote.price, quote.currency)}</p>
+            </div>
+            <div className="rounded-md border bg-background px-2 py-1.5">
+              <p className="text-muted-foreground">Move</p>
+              <p className={cn(
+                "font-semibold tabular-nums",
+                quote.changePercent >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+              )}
+              >
+                {formatSignedPercent(quote.changePercent)}
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {!selectedSymbol ? (
+        <div className="flex min-h-0 flex-1 items-center p-4">
+          <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" role="status">
+            Choose a symbol from your watchlist or scanner, then chat with AI about the current quote, recent bars, and latest headlines.
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 scrollbar-none">
+            <div className="space-y-3">
+              {messages.length === 0 ? (
+                <div className="rounded-lg border bg-background p-3 text-sm text-muted-foreground">
+                  Ask a question to start a chat. Responses stream into this panel and use the selected symbol’s latest quote, chart range, and news.
+                </div>
+              ) : null}
+
+              {messages.map((message) => (
+                <article
+                  key={message.id}
+                  className={cn(
+                    "rounded-lg border p-3 text-sm",
+                    message.role === "user"
+                      ? "ml-6 bg-primary text-primary-foreground"
+                      : "mr-6 bg-background",
+                  )}
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[11px] opacity-80">
+                    <span>{message.role === "user" ? "You" : "AI"}</span>
+                    {message.generatedAt ? <span>{formatTimestamp(message.generatedAt)}</span> : null}
+                  </div>
+                  {message.thinking ? (
+                    <div className="mb-2 rounded-md border bg-muted/40 p-2 text-xs text-muted-foreground">
+                      <div className="mb-1 flex items-center gap-1.5 font-medium">
+                        <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                        Thinking
+                      </div>
+                      <p className="whitespace-pre-wrap">{message.thinking}</p>
+                    </div>
+                  ) : null}
+                  {message.content ? (
+                    <div className={cn(
+                      "space-y-2 leading-relaxed",
+                      message.role === "assistant" ? "text-muted-foreground" : null,
+                    )}
+                    >
+                      {renderFormattedText(message.content, { highlightSignals: message.role === "assistant" })}
+                    </div>
+                  ) : message.role === "assistant" ? (
+                    <p className="text-muted-foreground">Waiting for response...</p>
+                  ) : null}
+                </article>
+              ))}
+
+              {error ? (
+                <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm" role="alert">
+                  <div className="flex gap-2 text-muted-foreground">
+                    <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+                    <p>{error.message}</p>
+                  </div>
+                  {error.settingsUrl ? (
+                    <Button asChild variant="outline" size="sm" className="w-full">
+                      <a href={error.settingsUrl}>Open AI settings</a>
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div ref={scrollRef} />
+            </div>
+          </div>
+
+          <form onSubmit={handleAsk} className="space-y-2 border-t p-3">
+            {messages.length === 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {quickQuestions.map((prompt) => (
+                  <Button
+                    key={prompt}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-auto whitespace-normal py-1.5 text-left text-[11px]"
+                    disabled={streaming}
+                    onClick={() => setDraft(prompt)}
+                  >
+                    {prompt}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex items-end gap-2">
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder={`Ask about ${selectedSymbol}'s setup, risk, levels, or news...`}
+                disabled={streaming}
+                rows={2}
+                maxLength={1000}
+                className="max-h-28 min-h-10 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              <Button type="submit" size="icon" disabled={streaming || draft.trim().length < 3} aria-label="Send AI chat message">
+                {streaming ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
+              </Button>
+            </div>
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Educational only. Press Enter to send, Shift+Enter for a new line.
+            </p>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
+
+function NewsPanel({
+  selectedSymbol,
+  quote,
+}: {
+  selectedSymbol: string | null;
+  quote?: Quote;
+}) {
+  const [news, setNews] = React.useState<AnalysisNewsCacheEntry | null>(null);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [error, setError] = React.useState<AnalysisErrorState | null>(null);
+
+  const symbol = selectedSymbol?.toUpperCase() ?? null;
+  const sectors = React.useMemo(() => {
+    const quoteMetadata = quote as (Quote & { sector?: string | null; industry?: string | null }) | undefined;
+
+    return [quoteMetadata?.sector, quoteMetadata?.industry]
+      .map((value) => value?.trim())
+      .filter((value): value is string => Boolean(value));
+  }, [quote]);
+
+  const fetchNews = React.useCallback(async (force = false) => {
+    if (!symbol) return;
+
+    if (!force) {
+      const cached = readAnalysisNewsCache(symbol);
+      if (cached) {
+        setNews(cached);
+        setError(null);
+        return;
+      }
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/v1/analysis/news", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol,
+          companyName: quote?.longName || quote?.shortName || undefined,
+          sectors: sectors.length > 0 ? sectors : undefined,
+          maxResults: 5,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError({
+          message: data?.error ?? "Failed to fetch latest news",
+          settingsUrl: data?.settingsUrl,
+        });
+        return;
+      }
+
+      const entry: AnalysisNewsCacheEntry = {
+        symbol,
+        fetchedAt: data?.fetchedAt ?? new Date().toISOString(),
+        expiresAt: Date.now() + ANALYSIS_NEWS_CACHE_TTL_MS,
+        results: Array.isArray(data?.results) ? data.results : [],
+      };
+      writeAnalysisNewsCache(entry);
+      setNews(entry);
+      toast.success("Latest news updated");
+    } catch {
+      setError({ message: "Failed to fetch latest news" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [quote?.longName, quote?.shortName, sectors, symbol]);
+
+  React.useEffect(() => {
+    setError(null);
+
+    if (!symbol) {
+      setNews(null);
+      return;
+    }
+
+    const cached = readAnalysisNewsCache(symbol);
+    if (cached) {
+      setNews(cached);
+      return;
+    }
+
+    setNews(null);
+    void fetchNews(false);
+  }, [fetchNews, symbol]);
+
+  const items = news?.results ?? [];
+
+  return (
+    <section className="flex h-full min-h-0 flex-col">
+      <div className="space-y-3 border-b px-4 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight">News</h2>
+            <p className="truncate text-xs text-muted-foreground">
+              {symbol ? `Latest headlines for ${symbol}` : "Select a symbol to load headlines"}
+              {news?.fetchedAt ? ` • ${formatTimestamp(news.fetchedAt)}` : ""}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            disabled={!symbol || isLoading}
+            onClick={() => void fetchNews(true)}
+            aria-label="Fetch latest news"
+            title="Fetch latest news"
+          >
+            <RefreshCw className={cn("size-4", isLoading ? "animate-spin" : null)} aria-hidden="true" />
+          </Button>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          className="h-8 w-full"
+          variant="secondary"
+          disabled={!symbol || isLoading}
+          onClick={() => void fetchNews(true)}
+        >
+          {isLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+          Fetch latest news
+        </Button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-2 scrollbar-none">
+        {!symbol ? (
+          <div className="p-4 text-sm text-muted-foreground" role="status">
+            Select a watchlist symbol to see recent related market headlines.
+          </div>
+        ) : isLoading && !news ? (
+          <div className="space-y-2 p-2" aria-label="Loading news headlines" aria-busy="true">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <Skeleton key={index} className="h-24 w-full" />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="space-y-2 p-4 text-sm text-muted-foreground" role="alert">
+            <p>{error.message}</p>
+            {error.settingsUrl ? (
+              <a className="text-primary underline-offset-4 hover:underline" href={error.settingsUrl}>
+                Open AI settings
+              </a>
+            ) : null}
+          </div>
+        ) : items.length === 0 ? (
+          <div className="p-4 text-sm text-muted-foreground" role="status">
+            No latest news headlines were returned for {symbol}.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {items.map((item) => (
+              <a
+                key={`${item.url}-${item.title}`}
+                href={item.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block rounded-md border bg-background p-3 transition-colors hover:bg-accent"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{item.title}</h3>
+                  <ExternalLink className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </div>
+                {item.snippet ? (
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{item.snippet}</p>
+                ) : null}
+                <p className="mt-2 truncate text-[11px] text-muted-foreground">{item.url}</p>
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {news?.fetchedAt ? (
+        <p className="border-t px-4 py-2 text-[11px] leading-snug text-muted-foreground">
+          Cached for 5 days. Last fetched {new Date(news.fetchedAt).toLocaleString()}.
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -860,18 +1780,18 @@ function WatchlistPanel({
   return (
     <>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+        <div className="flex items-start justify-between gap-2 border-b px-3 py-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight">Watchlist</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {activeWatchlist ? activeWatchlist.name : "No watchlist available"}
-            </p>
+            <h2 className="text-sm font-semibold tracking-tight">Watchlist</h2>
+            {/*<p className="truncate text-[11px] text-muted-foreground">
+              {activeWatchlist ? activeWatchlist.name : "No watchlist"}
+            </p>*/}
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="size-7 shrink-0"
             disabled={!activeWatchlist}
             onClick={() => setAddSymbolOpen(true)}
             aria-label="Add symbol to watchlist"
@@ -880,34 +1800,34 @@ function WatchlistPanel({
           </Button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-2 scrollbar-none">
-            {isLoading ? (
-              <div className="space-y-2 p-2" aria-label="Loading watchlist" aria-busy="true">
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <Skeleton key={index} className="h-12 w-full" />
-                ))}
-              </div>
-            ) : error ? (
-              <div className="p-4 text-sm text-muted-foreground" role="status">
-                Failed to load watchlist.
-              </div>
-            ) : items.length === 0 ? (
-              <div className="p-4 text-sm text-muted-foreground" role="status">
-                No watchlist symbols yet. Use the add button above to add one.
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {items.map((item) => (
-                  <WatchlistRow
-                    key={item.symbol}
-                    symbol={item.symbol}
-                    quote={item.quote}
-                    selected={selectedSymbol === item.symbol}
-                    onSelect={onSelect}
-                  />
-                ))}
-              </div>
-            )}
+        <div className="min-h-0 flex-1 overflow-y-auto p-1.5 scrollbar-none">
+          {isLoading ? (
+            <div className="space-y-1.5 p-1" aria-label="Loading watchlist" aria-busy="true">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <Skeleton key={index} className="h-10 w-full" />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="p-3 text-xs text-muted-foreground" role="status">
+              Failed to load watchlist.
+            </div>
+          ) : items.length === 0 ? (
+            <div className="p-3 text-xs text-muted-foreground" role="status">
+              No symbols yet. Use the add button above.
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {items.map((item) => (
+                <WatchlistRow
+                  key={item.symbol}
+                  symbol={item.symbol}
+                  quote={item.quote}
+                  selected={selectedSymbol === item.symbol}
+                  onSelect={onSelect}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -954,25 +1874,22 @@ function WatchlistRow({
       type="button"
       onClick={() => onSelect(symbol)}
       className={cn(
-        "grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors",
+        "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors",
         selected ? "bg-primary/10 text-primary" : "hover:bg-accent",
       )}
     >
-      <div className="min-w-0">
-        <p className="truncate font-mono font-semibold">{symbol}</p>
-        <p className="truncate text-xs text-muted-foreground">{quote?.shortName || quote?.exchange || "—"}</p>
+      <p className="min-w-0 truncate font-mono font-semibold">{symbol}</p>
+      <div className="shrink-0 text-right tabular-nums">
+        <p className="font-medium">{quote ? quote.price.toFixed(2) : "—"}</p>
+        <p
+          className={cn(
+            "text-[11px] font-medium",
+            isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+          )}
+        >
+          {quote ? `${quote.changePercent >= 0 ? "+" : ""}${quote.changePercent.toFixed(2)}%` : "—"}
+        </p>
       </div>
-      <p className="shrink-0 font-medium tabular-nums">
-        {quote ? quote.price.toFixed(2) : "—"}
-      </p>
-      <p
-        className={cn(
-          "w-14 shrink-0 text-right text-xs font-medium tabular-nums",
-          isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
-        )}
-      >
-        {quote ? `${quote.changePercent >= 0 ? "+" : ""}${quote.changePercent.toFixed(2)}%` : "—"}
-      </p>
     </button>
   );
 }
@@ -990,7 +1907,7 @@ function SymbolDetailPanel({
   const displayName = quote?.longName || quote?.shortName || symbol || "No symbol selected";
 
   return (
-    <section className="shrink-0 p-4">
+    <section className="h-full overflow-auto p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -1119,6 +2036,9 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const [removingFavorite, setRemovingFavorite] = React.useState(false);
   const [hoveredBar, setHoveredBar] = React.useState<Bar | null>(null);
   const [streamedQuote, setStreamedQuote] = React.useState<Quote | null>(null);
+  const [rightSidebarWidth, setRightSidebarWidth] = React.useState(DEFAULT_ANALYSIS_RIGHT_SIDEBAR_WIDTH);
+  const [activeRightSidebarTool, setActiveRightSidebarTool] = React.useState<RightSidebarTool | null>("ai");
+  const [recentSymbols, setRecentSymbols] = React.useState<string[]>([]);
   const originalDocumentTitleRef = React.useRef<string | null>(null);
   const marketDataRange = getMarketDataRange(range);
 
@@ -1162,6 +2082,44 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   React.useEffect(() => {
     setStreamedQuote(null);
   }, [selectedSymbol]);
+
+  React.useEffect(() => {
+    try {
+      const savedWidth = window.localStorage.getItem(ANALYSIS_RIGHT_SIDEBAR_WIDTH_KEY);
+      if (savedWidth) {
+        const parsedWidth = Number.parseInt(savedWidth, 10);
+        if (Number.isFinite(parsedWidth)) setRightSidebarWidth(clampSidebarWidth(parsedWidth));
+      }
+
+      const savedTool = window.localStorage.getItem(ANALYSIS_RIGHT_SIDEBAR_TOOL_KEY);
+      if (savedTool === "collapsed") {
+        setActiveRightSidebarTool(null);
+      } else if (isRightSidebarTool(savedTool)) {
+        setActiveRightSidebarTool(savedTool);
+      }
+    } catch {
+      // Ignore storage access failures.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      const savedRecentSymbols = window.localStorage.getItem(ANALYSIS_RECENT_SYMBOLS_KEY);
+      if (!savedRecentSymbols) return;
+
+      const parsedRecentSymbols = JSON.parse(savedRecentSymbols);
+      if (!Array.isArray(parsedRecentSymbols)) return;
+
+      setRecentSymbols(
+        parsedRecentSymbols
+          .filter((recentSymbol): recentSymbol is string => typeof recentSymbol === "string")
+          .map((recentSymbol) => recentSymbol.toUpperCase())
+          .slice(0, ANALYSIS_RECENT_SYMBOL_LIMIT),
+      );
+    } catch {
+      // Ignore storage access failures.
+    }
+  }, []);
 
   React.useEffect(() => {
     originalDocumentTitleRef.current = document.title;
@@ -1241,12 +2199,28 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
   const activePlannerCalculation = plannerCalculation ?? defaultPlannerCalculation;
 
   function handleSelectSymbol(symbol: string) {
-    setSelectedSymbol(symbol);
+    const normalizedSymbol = symbol.toUpperCase();
+
+    setSelectedSymbol(normalizedSymbol);
+    setRecentSymbols((currentSymbols) => {
+      const nextSymbols = [
+        normalizedSymbol,
+        ...currentSymbols.filter((currentSymbol) => currentSymbol !== normalizedSymbol),
+      ].slice(0, ANALYSIS_RECENT_SYMBOL_LIMIT);
+
+      try {
+        window.localStorage.setItem(ANALYSIS_RECENT_SYMBOLS_KEY, JSON.stringify(nextSymbols));
+      } catch {
+        // Ignore storage access failures.
+      }
+
+      return nextSymbols;
+    });
     setAnalysisResult(null);
     setAnalysisError(null);
     setPlannerCalculation(null);
     setHoveredBar(null);
-    router.replace(`/analysis?symbol=${encodeURIComponent(symbol)}`);
+    router.replace(`/analysis?symbol=${encodeURIComponent(normalizedSymbol)}`);
   }
 
   async function handleRemoveSelectedSymbolFromWatchlist() {
@@ -1271,6 +2245,43 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
       setRemovingFavorite(false);
     }
   }
+
+  function handleSidebarResizeStart(event: React.PointerEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = rightSidebarWidth;
+
+    function handlePointerMove(moveEvent: PointerEvent) {
+      const nextWidth = clampSidebarWidth(startWidth - (moveEvent.clientX - startX));
+      setRightSidebarWidth(nextWidth);
+    }
+
+    function handlePointerUp() {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp, { once: true });
+  }
+
+  React.useEffect(() => {
+    try {
+      window.localStorage.setItem(ANALYSIS_RIGHT_SIDEBAR_WIDTH_KEY, String(rightSidebarWidth));
+    } catch {
+      // Ignore storage access failures.
+    }
+  }, [rightSidebarWidth]);
+
+  React.useEffect(() => {
+    try {
+      window.localStorage.setItem(ANALYSIS_RIGHT_SIDEBAR_TOOL_KEY, activeRightSidebarTool ?? "collapsed");
+    } catch {
+      // Ignore storage access failures.
+    }
+  }, [activeRightSidebarTool]);
+
+  const rightSidebarGridColumns = `${ANALYSIS_WATCHLIST_WIDTH}px minmax(0, 1fr) ${activeRightSidebarTool ? "6px" : "0px"} ${activeRightSidebarTool ? `${rightSidebarWidth}px` : "48px"}`;
 
   async function handleAnalyze(calculation: RiskRewardCalculation) {
     if (!selectedSymbol || isAnalyzing) return;
@@ -1321,7 +2332,24 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
     <div className="h-full min-h-0 overflow-hidden rounded-xl border bg-background">
       <AnalysisLoadingDialog open={isAnalyzing} symbol={selectedSymbol} />
 
-      <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_24rem]">
+      <div
+        className="grid h-full min-h-0"
+        style={{ gridTemplateColumns: rightSidebarGridColumns }}
+      >
+        <aside className="min-h-0 overflow-hidden border-r bg-card/30">
+          <WatchlistPanel
+            selectedSymbol={selectedSymbol}
+            activeWatchlist={activeWatchlist}
+            watchlistData={watchlistData}
+            watchlistsLoading={watchlistsLoading}
+            watchlistLoading={watchlistLoading}
+            watchlistsError={watchlistsError}
+            watchlistError={watchlistError}
+            mutateWatchlist={mutateWatchlist}
+            onSelect={handleSelectSymbol}
+          />
+        </aside>
+
         <main className="flex min-h-0 min-w-0 flex-col overflow-hidden">
           <SymbolHeader
             symbol={selectedSymbol}
@@ -1330,6 +2358,8 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
             isFavorite={selectedSymbolInWatchlist}
             isRemovingFavorite={removingFavorite}
             onRemoveFavorite={handleRemoveSelectedSymbolFromWatchlist}
+            onSelectSymbol={handleSelectSymbol}
+            recentSymbols={recentSymbols}
           />
           <TradingControls
             disabled={!selectedSymbol}
@@ -1378,17 +2408,44 @@ export function AnalysisClient({ initialSymbol }: AnalysisClientProps) {
           )}
         </main>
 
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize analysis sidebar"
+          title="Resize sidebar"
+          tabIndex={0}
+          className={cn(
+            "group relative cursor-col-resize bg-border/60 outline-none transition-colors hover:bg-primary/40 focus-visible:bg-primary/50",
+            !activeRightSidebarTool && "pointer-events-none opacity-0",
+          )}
+          onPointerDown={handleSidebarResizeStart}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              setRightSidebarWidth((width) => clampSidebarWidth(width + 24));
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              setRightSidebarWidth((width) => clampSidebarWidth(width - 24));
+            } else if (event.key === "Home") {
+              event.preventDefault();
+              setRightSidebarWidth(MIN_ANALYSIS_RIGHT_SIDEBAR_WIDTH);
+            } else if (event.key === "End") {
+              event.preventDefault();
+              setRightSidebarWidth(MAX_ANALYSIS_RIGHT_SIDEBAR_WIDTH);
+            }
+          }}
+        >
+          <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-transparent transition-colors group-hover:bg-primary group-focus-visible:bg-primary" />
+        </div>
+
         <AnalysisRightSidebar
           selectedSymbol={selectedSymbol}
           quote={quote}
           ohlc={headerOhlc}
-          activeWatchlist={activeWatchlist}
-          watchlistData={watchlistData}
-          watchlistsLoading={watchlistsLoading}
-          watchlistLoading={watchlistLoading}
-          watchlistsError={watchlistsError}
-          watchlistError={watchlistError}
-          mutateWatchlist={mutateWatchlist}
+          range={marketDataRange}
+          interval={interval}
+          activeTool={activeRightSidebarTool}
+          onToolChange={setActiveRightSidebarTool}
           onSelect={handleSelectSymbol}
         />
       </div>

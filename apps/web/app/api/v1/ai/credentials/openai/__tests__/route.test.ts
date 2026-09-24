@@ -65,6 +65,35 @@ describe("/api/v1/ai/credentials/openai", () => {
       expect(saveMock).not.toHaveBeenCalled();
     });
 
+    it("accepts long OpenAI-compatible provider tokens and local http endpoints", async () => {
+      authMock.mockResolvedValue({ userId: "user-1" });
+      saveMock.mockResolvedValue({
+        provider: "OPENAI",
+        connected: true,
+        isEnabled: true,
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1",
+        lastValidatedAt: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      });
+      const longToken = `nr_${"a".repeat(900)}`;
+
+      const res = await POST(jsonRequest({
+        apiKey: longToken,
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1/",
+      }));
+
+      expect(saveMock).toHaveBeenCalledWith({
+        userId: "user-1",
+        apiKey: longToken,
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1",
+      });
+      expect(res.status).toBe(200);
+    });
+
     it("saves an OpenAI credential for the current user without returning the raw key", async () => {
       authMock.mockResolvedValue({ userId: "user-1" });
       saveMock.mockResolvedValue({
@@ -114,6 +143,32 @@ describe("/api/v1/ai/credentials/openai", () => {
 
       expect(res.status).toBe(422);
       expect(updateMock).not.toHaveBeenCalled();
+    });
+
+    it("updates local http endpoint settings", async () => {
+      authMock.mockResolvedValue({ userId: "user-1" });
+      updateMock.mockResolvedValue({
+        provider: "OPENAI",
+        connected: true,
+        isEnabled: true,
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1",
+        lastValidatedAt: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      });
+
+      const res = await PATCH(jsonRequest({
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1/",
+      }, "PATCH"));
+
+      expect(updateMock).toHaveBeenCalledWith({
+        userId: "user-1",
+        model: "cx/gpt-5.6-sol",
+        apiBaseUrl: "http://localhost:20128/v1",
+      });
+      expect(res.status).toBe(200);
     });
 
     it("updates OpenAI model settings without requiring a raw key", async () => {

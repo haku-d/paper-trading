@@ -103,6 +103,38 @@ export const AnalyzeStocksBatchRequestSchema = z
     symbols: Array.from(new Set(input.symbols)),
   }));
 
+export const AskStockQuestionRequestSchema = z
+  .object({
+    symbol: SymbolSchema,
+    question: z.string().trim().min(3, "Question is too short").max(1_000, "Question is too long"),
+    range: AnalysisRangeSchema.default("1mo"),
+    interval: AnalysisIntervalSchema.default("5m"),
+  })
+  .strict();
+
+export const AiChatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).max(4_000),
+});
+
+export const ChatStockQuestionRequestSchema = z
+  .object({
+    symbol: SymbolSchema,
+    messages: z.array(AiChatMessageSchema).min(1).max(12),
+    range: AnalysisRangeSchema.default("1mo"),
+    interval: AnalysisIntervalSchema.default("5m"),
+  })
+  .strict();
+
+export const SymbolNewsRequestSchema = z
+  .object({
+    symbol: SymbolSchema,
+    companyName: z.string().trim().min(1).max(200).optional(),
+    sectors: z.array(z.string().trim().min(1).max(80)).max(5).optional(),
+    maxResults: z.number().int().min(1).max(10).default(5),
+  })
+  .strict();
+
 export const AnalysisRecommendationSchema = z.enum([
   "bullish",
   "bearish",
@@ -255,5 +287,7 @@ export type AnalysisRecommendation = z.infer<typeof AnalysisRecommendationSchema
 export type AnalysisConfidence = z.infer<typeof AnalysisConfidenceSchema>;
 export type AnalyzeStockRequest = z.infer<typeof AnalyzeStockRequestSchema>;
 export type AnalyzeStocksBatchRequest = z.infer<typeof AnalyzeStocksBatchRequestSchema>;
+export type AskStockQuestionRequest = z.infer<typeof AskStockQuestionRequestSchema>;
+export type ChatStockQuestionRequest = z.infer<typeof ChatStockQuestionRequestSchema>;
 export type AnalyzeStockResponse = z.infer<typeof AnalyzeStockResponseSchema>;
 export type AnalyzeStockSuccess = z.infer<typeof AnalyzeStockSuccessSchema>;
