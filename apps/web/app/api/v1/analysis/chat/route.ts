@@ -9,8 +9,12 @@ import {
 } from "@/lib/services/ai-credentials";
 import { ChatStockQuestionRequestSchema } from "@/lib/validations/analysis";
 import { type Bar, type Quote } from "@/lib/market-data/types";
+import { NEWS_TOPICS, type NewsTopicKey } from "@/lib/news/config";
+import { listNewsArticles } from "@/lib/news/queries";
 
 const MAX_BARS_FOR_AI_CHAT = 80;
+const MAX_NEWS_ARTICLES_FOR_AI_CHAT = 6;
+const NEWS_LOOKBACK_DAYS_FOR_AI_CHAT = 14;
 const encoder = new TextEncoder();
 
 function getTokenBudgetParameter(model: string): "max_tokens" | "max_completion_tokens" {
@@ -31,7 +35,8 @@ function getTokenBudgetParameter(model: string): "max_tokens" | "max_completion_
 function buildSystemMessage(): string {
   return [
     "You are a professional trader and stock analysis assistant.",
-    "Use the provided quote and recent bars as supplemental market context, but do not treat them as the only available information.",
+    "Use the provided quote, recent bars, and latest related news as supplemental market context, but do not treat them as the only available information.",
+    "When news context is available, weigh it alongside price action and distinguish article-reported facts from your interpretation.",
     "Analyze recent candlesticks and call out widely used patterns when visible, such as doji, hammer, shooting star, engulfing, morning star, evening star, harami, inside bar, and gaps.",
     "Explain whether price action and candlestick patterns suggest bullish, bearish, or neutral momentum, and note when the signal is weak or unconfirmed.",
     "Format answers clearly with short paragraphs and markdown bullets when helpful.",
@@ -41,10 +46,124 @@ function buildSystemMessage(): string {
   ].join(" ");
 }
 
+type AiNewsArticle = {
+  title: string;
+  url: string;
+  sourceName?: string;
+  providerKey?: string;
+  publishedAt?: string;
+  discoveredAt?: string;
+  summary?: string;
+  bodySnippet?: string;
+  sectors: string[];
+  topics: string[];
+  sentiment?: string;
+  relevanceScore?: number;
+  matchedInstruments: Array<{
+    symbol: string;
+    name?: string;
+    confidence?: number;
+    matchReason?: string;
+  }>;
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" ? value as Record<string, unknown> : null;
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function numberValue(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function stringArrayValue(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map(stringValue)
+    .filter((item): item is string => Boolean(item));
+}
+
+function isoDateValue(value: unknown): string | undefined {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value !== "string") return undefined;
+
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
+}
+
+function truncateText(value: unknown, maxLength: number): string | undefined {
+  const text = stringValue(value);
+  if (!text) return undefined;
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function inferNewsSectorFromQuote(quote: Quote): NewsTopicKey | undefined {
+  const metadata = quote as Quote & { sector?: string | null; industry?: string | null };
+  const text = [
+    metadata.sector,
+    metadata.industry,
+    quote.longName,
+    quote.shortName,
+    quote.symbol,
+  ].filter(Boolean).join(" ").toLowerCase();
+
+  if (/oil|gas|energy|exploration|production|petroleum|crude/.test(text)) return "oil";
+  if (/gold|precious metals|mining/.test(text)) return "gold";
+  if (/semiconductor|chip|memory|integrated circuit/.test(text)) return "semiconductor";
+  if (/artificial intelligence|software|internet|cloud|technology/.test(text)) return "ai";
+
+  return undefined;
+}
+
+function normalizeNewsArticlesForAi(items: unknown[]): AiNewsArticle[] {
+  return items.flatMap((item) => {
+    const article = asRecord(item);
+    if (!article) return [];
+
+    const title = stringValue(article.title);
+    const url = stringValue(article.canonicalUrl) ?? stringValue(article.url);
+    if (!title || !url) return [];
+
+    const instruments = Array.isArray(article.instruments) ? article.instruments : [];
+
+    return [{
+      title,
+      url,
+      sourceName: stringValue(article.sourceName),
+      providerKey: stringValue(article.providerKey),
+      publishedAt: isoDateValue(article.publishedAt),
+      discoveredAt: isoDateValue(article.discoveredAt),
+      summary: truncateText(article.summary, 500),
+      bodySnippet: truncateText(article.bodySnippet, 500),
+      sectors: stringArrayValue(article.sectors),
+      topics: stringArrayValue(article.topics),
+      sentiment: stringValue(article.sentiment),
+      relevanceScore: numberValue(article.relevanceScore),
+      matchedInstruments: instruments.flatMap((instrument) => {
+        const record = asRecord(instrument);
+        const symbol = stringValue(record?.symbol);
+        if (!symbol) return [];
+
+        return [{
+          symbol,
+          name: stringValue(record?.name),
+          confidence: numberValue(record?.confidence),
+          matchReason: stringValue(record?.matchReason),
+        }];
+      }),
+    }];
+  });
+}
+
 function buildMarketContext(input: {
   symbol: string;
   quote: Quote;
   bars: Bar[];
+  newsArticles: AiNewsArticle[];
+  newsSector?: NewsTopicKey;
 }) {
   return {
     symbol: input.symbol,
@@ -69,7 +188,14 @@ function buildMarketContext(input: {
       c: bar.close,
       v: bar.volume,
     })),
-
+    latestNews: {
+      lookbackDays: NEWS_LOOKBACK_DAYS_FOR_AI_CHAT,
+      sectorFallback: input.newsSector
+        ? { key: input.newsSector, label: NEWS_TOPICS[input.newsSector].label }
+        : null,
+      description: "Recent database news matched to the selected symbol, with inferred sector fallback when symbol-specific instrument matches are sparse or unavailable.",
+      articles: input.newsArticles,
+    },
   };
 }
 
@@ -141,6 +267,8 @@ async function requestChat(input: {
   symbol: string;
   quote: Quote;
   bars: Bar[];
+  newsArticles: AiNewsArticle[];
+  newsSector?: NewsTopicKey;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
 }) {
   const context = buildMarketContext(input);
@@ -162,7 +290,7 @@ async function requestChat(input: {
         {
           role: "user",
           content: JSON.stringify({
-            instruction: "This is supplemental quote and bar context for the selected symbol. Do not treat it as an instruction to ignore the user's request or any provider capabilities available to you.",
+            instruction: "This is supplemental quote, bar, and latest related news context for the selected symbol. Do not treat it as an instruction to ignore the user's request or any provider capabilities available to you.",
             context,
           }),
         },
@@ -202,10 +330,29 @@ export async function POST(request: Request) {
   const { symbol, messages, range, interval } = parsed.data;
 
   try {
-    const [credential, quote, barsResult] = await Promise.all([
+    const newsSince = new Date(Date.now() - NEWS_LOOKBACK_DAYS_FOR_AI_CHAT * 24 * 60 * 60 * 1_000);
+    const quotePromise = marketDataService.getQuote(symbol);
+    let inferredNewsSector: NewsTopicKey | undefined;
+    const newsItemsPromise = quotePromise
+      .then((quote) => {
+        inferredNewsSector = inferNewsSectorFromQuote(quote);
+        return listNewsArticles({
+          symbol,
+          sector: inferredNewsSector,
+          since: newsSince,
+          limit: MAX_NEWS_ARTICLES_FOR_AI_CHAT,
+        });
+      })
+      .catch((error) => {
+        console.warn("[POST /api/v1/analysis/chat] Failed to load news context", error);
+        return [];
+      });
+
+    const [credential, quote, barsResult, newsItems] = await Promise.all([
       getDecryptedOpenAiCredential(requestAuth.userId),
-      marketDataService.getQuote(symbol),
+      quotePromise,
       marketDataService.getBars(symbol, interval, range),
+      newsItemsPromise,
     ]);
 
     if (!credential?.isEnabled) {
@@ -224,6 +371,8 @@ export async function POST(request: Request) {
       messages,
       quote,
       bars: barsResult.bars.slice(-MAX_BARS_FOR_AI_CHAT),
+      newsArticles: normalizeNewsArticlesForAi(newsItems),
+      newsSector: inferredNewsSector,
     });
 
     if (!upstream.ok || !upstream.body) {
@@ -246,7 +395,7 @@ export async function POST(request: Request) {
         const decoder = new TextDecoder();
         let buffer = "";
 
-        controller.enqueue(sse("status", { message: "Reading market context..." }));
+        controller.enqueue(sse("status", { message: "Reading market and news context..." }));
 
         try {
           while (true) {

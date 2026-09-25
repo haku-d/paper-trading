@@ -11,7 +11,7 @@ import {
   disableAccountExecutionTasks,
   enableAccountExecutionTasks,
 } from "@/lib/scheduler/account-tasks";
-import { enqueueScheduledTask, getAccountSchedulerStatus, setAccountTasksEnabled } from "@/lib/scheduler/task-queue";
+import { enqueueScheduledTask, getAccountSchedulerStatus } from "@/lib/scheduler/task-queue";
 import { isScheduledTaskType } from "@/lib/scheduler/task-types";
 
 export const runtime = "nodejs";
@@ -141,11 +141,10 @@ export async function POST(request: Request) {
         autonomousPaperEngine: true,
       });
     } else if (action === "disable-autonomous-paper") {
-      await setAccountTasksEnabled({
+      await enableAccountExecutionTasks({
         userId: account.userId,
         accountId: account.id,
-        enabled: false,
-        types: ["account.autonomous-paper-engine.tick"],
+        autonomousPaperEngine: false,
       });
     }
   } else {

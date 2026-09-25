@@ -37,7 +37,6 @@ vi.mock("@/lib/scheduler/account-tasks", () => ({
 vi.mock("@/lib/scheduler/task-queue", () => ({
   enqueueScheduledTask: vi.fn(),
   getAccountSchedulerStatus: vi.fn(),
-  setAccountTasksEnabled: vi.fn(),
 }));
 
 import { auth } from "@/auth";
@@ -88,7 +87,7 @@ describe("POST /api/v1/trade/worker", () => {
     );
   });
 
-  it("enables account-scoped scheduled tasks", async () => {
+  it("enables account-scoped autonomous paper through scheduled tasks", async () => {
     const res = await POST(jsonRequest({
       action: "enable-autonomous-paper",
       accountId: "acct-1",
@@ -100,6 +99,20 @@ describe("POST /api/v1/trade/worker", () => {
       userId: "user-1",
       accountId: "acct-1",
       autonomousPaperEngine: true,
+    });
+  });
+
+  it("disables account-scoped autonomous paper through the watchlist scan task payload", async () => {
+    const res = await POST(jsonRequest({
+      action: "disable-autonomous-paper",
+      accountId: "acct-1",
+    }));
+
+    expect(res.status).toBe(200);
+    expect(enableAccountExecutionTasksMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "acct-1",
+      autonomousPaperEngine: false,
     });
   });
 });

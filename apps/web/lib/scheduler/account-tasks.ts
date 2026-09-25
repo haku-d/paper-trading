@@ -43,24 +43,28 @@ export async function ensureAccountExecutionTasks(input: {
   if (input.shadowScanner ?? true) {
     baseTypes.push("account.watchlist-scan.tick");
   }
-  if (input.autonomousPaperEngine) {
-    baseTypes.push("account.autonomous-paper-engine.tick");
-  }
+  const tasks = baseTypes.map((type) => ensureRecurringTask({
+    type,
+    userId: input.userId,
+    accountId: input.accountId,
+    intervalMs: DEFAULT_ACCOUNT_TASK_INTERVALS_MS[type],
+    singletonKey: accountTaskKey({ userId: input.userId, accountId: input.accountId, type }),
+    payload: type === "account.watchlist-scan.tick"
+      ? { autonomousPaperEngine: Boolean(input.autonomousPaperEngine) }
+      : null,
+    runAt: input.runAt,
+    enabled: true,
+  }));
 
-  return Promise.all(
-    baseTypes.map((type) => ensureRecurringTask({
-      type,
+  return Promise.all([
+    ...tasks,
+    setAccountTasksEnabled({
       userId: input.userId,
       accountId: input.accountId,
-      intervalMs: DEFAULT_ACCOUNT_TASK_INTERVALS_MS[type],
-      singletonKey: accountTaskKey({ userId: input.userId, accountId: input.accountId, type }),
-      payload: type === "account.watchlist-scan.tick"
-        ? { autonomousPaperEngine: Boolean(input.autonomousPaperEngine) }
-        : null,
-      runAt: input.runAt,
-      enabled: true,
-    })),
-  );
+      enabled: false,
+      types: ["account.autonomous-paper-engine.tick"],
+    }),
+  ]);
 }
 
 export async function enableAccountExecutionTasks(input: Parameters<typeof ensureAccountExecutionTasks>[0]) {

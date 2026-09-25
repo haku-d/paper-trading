@@ -1,16 +1,8 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { crawlNews } from "@/lib/news/crawler";
 import { resolveNewsCrawlerConfig } from "@/lib/news/config";
+import { loadWorkerEnv } from "./env";
 
-function loadEnvFile(path: string): void {
-  if (existsSync(path) && typeof process.loadEnvFile === "function") {
-    process.loadEnvFile(path);
-  }
-}
-
-loadEnvFile(resolve(process.cwd(), ".env"));
-loadEnvFile(resolve(process.cwd(), ".env.local"));
+loadWorkerEnv();
 
 async function main() {
   const config = resolveNewsCrawlerConfig();
