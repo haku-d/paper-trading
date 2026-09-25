@@ -196,6 +196,16 @@ export function calculateCandidateVwap(barsInput: Bar[]): number | null {
   return volumeTotal > 0 ? weightedTotal / volumeTotal : null;
 }
 
+function calculateVwapAtIndex(bars: Bar[], index: number): number | null {
+  if (index < 0 || index >= bars.length) return null;
+  return calculateCandidateVwap(bars.slice(0, index + 1));
+}
+
+function isAboveVwapBias(bars: Bar[], index: number): boolean {
+  const vwap = calculateVwapAtIndex(bars, index);
+  return vwap !== null && bars[index].close >= vwap;
+}
+
 export function calculateSma(values: number[], period: number): number | null {
   if (period <= 0 || values.length < period) return null;
   const window = values.slice(-period);
@@ -445,7 +455,9 @@ function detectBreakoutCandidate(
   const rangeRatio = rangeExpansionRatio(bars, index, options.lookback);
   const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
   if (loc < options.minCloseLocation) return;
+  if (!isAboveVwapBias(bars, index)) return;
 
+  const vwap = calculateVwapAtIndex(bars, index);
   const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
   const rangeConfirmed = rangeRatio !== null && rangeRatio >= options.minRangeExpansionRatio;
   const strength: TradeCandidateStrength = isLatestActive
@@ -458,6 +470,7 @@ function detectBreakoutCandidate(
     close: round(latest.close),
     priorHigh: round(priorHigh),
     closeLocation: round(loc, 4),
+    vwap: vwap === null ? null : round(vwap),
     lookback: options.lookback,
     rangeExpansionRatio: rangeRatio === null ? null : round(rangeRatio, 4),
     volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
@@ -506,7 +519,9 @@ function detectMomentumBreakout(
   if (!higherCloses) return;
   if (!localHighBreak) return;
   if (!rangeConfirmed && !closeConfirmed) return;
+  if (!isAboveVwapBias(bars, index)) return;
 
+  const vwap = calculateVwapAtIndex(bars, index);
   const strength: TradeCandidateStrength = isLatestActive
     ? "watch"
     : volumeConfirmed && rangeConfirmed
@@ -527,6 +542,7 @@ function detectMomentumBreakout(
       bullishCount,
       higherCloses,
       closeLocation: round(loc, 4),
+      vwap: vwap === null ? null : round(vwap),
       rangeExpansionRatio: rangeRatio === null ? null : round(rangeRatio, 4),
       volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
     },
@@ -553,7 +569,9 @@ function detectRangeExpansion(
   const loc = closeLocation(latest);
   if (loc < options.minCloseLocation) return;
   if (latest.close <= compression.high) return;
+  if (!isAboveVwapBias(bars, index)) return;
 
+  const vwap = calculateVwapAtIndex(bars, index);
   const volumeRatio = volumeExpansionRatio(bars, index, options.compressionLookback);
   const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
   const strength: TradeCandidateStrength = isLatestActive
@@ -577,6 +595,7 @@ function detectRangeExpansion(
       compressionPercent: compression.compressionPercent,
       averagePriorRange: compression.averageRange,
       currentRange: round(candleRange(latest)),
+      vwap: vwap === null ? null : round(vwap),
       rangeExpansionRatio: round(rangeRatio, 4),
       closeLocation: round(loc, 4),
       volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
@@ -648,6 +667,9 @@ function detectSmaReclaim(
   if (previous.close > smaPrevious) return;
   if (latest.close <= smaCurrent) return;
 
+  if (!isAboveVwapBias(bars, index)) return;
+
+  const vwap = calculateVwapAtIndex(bars, index);
   const slope = calculateSmaSlope(bars, index, options.smaPeriod);
   const loc = closeLocation(latest);
   const strength: TradeCandidateStrength = isLatestActive
@@ -669,6 +691,7 @@ function detectSmaReclaim(
       previousClose: round(previous.close),
       close: round(latest.close),
       sma: round(smaCurrent),
+      vwap: vwap === null ? null : round(vwap),
       smaSlope: slope === null ? null : round(slope, 4),
       closeLocation: round(loc, 4),
     },
@@ -686,7 +709,9 @@ function detectVolumeExpansionEvidence(
   if (!isBullishCandle(bars[index])) return;
   const ratio = volumeExpansionRatio(bars, index, options.lookback);
   if (ratio === null || ratio < options.minVolumeExpansionRatio) return;
+  if (!isAboveVwapBias(bars, index)) return;
 
+  const vwap = calculateVwapAtIndex(bars, index);
   const strength: TradeCandidateStrength = isLatestActive ? "watch" : "confirmed";
 
   addSignal(signals, enabled, {
@@ -699,6 +724,7 @@ function detectVolumeExpansionEvidence(
     reasons: ["Latest bullish candle printed on expanded volume"],
     evidence: {
       latestVolume: bars[index].volume,
+      vwap: vwap === null ? null : round(vwap),
       volumeExpansionRatio: round(ratio, 4),
       minVolumeExpansionRatio: options.minVolumeExpansionRatio,
     },

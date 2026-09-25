@@ -1,11 +1,13 @@
 import { recordSnapshots } from "@/lib/trading/equity-snapshotter";
 import { syncLiveAccount } from "@/lib/trading/live-account-syncer";
 import { runOrderMonitorTick } from "@/lib/trading/order-monitor";
+import { getNextXtseMarketOpen, getXtseSession } from "@/lib/trading-engine/xtse-calendar";
 import { runWatchlistScannerTick } from "@/worker/watchlist-scanner";
 import { runNewsCrawlerTick } from "@/worker/news-crawler";
 import { isScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
 
-export type ScheduledTaskHandler = (task: ScheduledTaskRecord) => Promise<void>;
+export type ScheduledTaskHandlerResult = { nextRunAt?: Date } | void;
+export type ScheduledTaskHandler = (task: ScheduledTaskRecord) => Promise<ScheduledTaskHandlerResult>;
 
 function requireAccountTask(task: ScheduledTaskRecord): { userId: string; accountId: string } {
   if (!task.accountId) {
@@ -17,6 +19,20 @@ function requireAccountTask(task: ScheduledTaskRecord): { userId: string; accoun
 function payloadFlag(payload: unknown, key: string): boolean | undefined {
   if (!payload || typeof payload !== "object" || !(key in payload)) return undefined;
   return Boolean((payload as Record<string, unknown>)[key]);
+}
+
+function deferScannerUntilMarketOpen(): ScheduledTaskHandlerResult | null {
+  const marketSession = getXtseSession();
+  if (marketSession.isOpen) return null;
+
+  const nextRunAt = getNextXtseMarketOpen();
+  console.log("[WatchlistScanner] Market is closed; deferring scheduled scan", {
+    sessionDate: marketSession.sessionDate,
+    status: marketSession.status,
+    reason: marketSession.reason,
+    nextRunAt: nextRunAt.toISOString(),
+  });
+  return { nextRunAt };
 }
 
 export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
@@ -34,6 +50,9 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
   "account.watchlist-scan.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
+    const deferral = deferScannerUntilMarketOpen();
+    if (deferral) return deferral;
+
     await runWatchlistScannerTick({
       userId,
       accountId,
@@ -42,6 +61,9 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
   "account.autonomous-paper-engine.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
+    const deferral = deferScannerUntilMarketOpen();
+    if (deferral) return deferral;
+
     await runWatchlistScannerTick({
       userId,
       accountId,
@@ -53,10 +75,10 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
 };
 
-export async function runScheduledTaskHandler(task: ScheduledTaskRecord): Promise<void> {
+export async function runScheduledTaskHandler(task: ScheduledTaskRecord): Promise<ScheduledTaskHandlerResult> {
   if (!isScheduledTaskType(task.type)) {
     throw new Error(`Unknown scheduled task type: ${task.type}`);
   }
 
-  await taskHandlers[task.type](task);
+  return taskHandlers[task.type](task);
 }

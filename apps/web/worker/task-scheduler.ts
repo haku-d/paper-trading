@@ -37,9 +37,11 @@ async function schedulerTick(options: Required<TaskSchedulerOptions>) {
     });
 
     for (const task of tasks) {
+      if (!running) break;
+
       try {
-        await runScheduledTaskHandler(task);
-        await completeTask(task);
+        const result = await runScheduledTaskHandler(task);
+        await completeTask(task, new Date(), result?.nextRunAt);
       } catch (error) {
         console.error("[TaskScheduler] Task failed", {
           taskId: task.id,

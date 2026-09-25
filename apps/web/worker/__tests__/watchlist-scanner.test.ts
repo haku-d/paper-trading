@@ -123,6 +123,25 @@ describe("watchlist scanner", () => {
     });
   });
 
+  it("skips a scanner tick when market-hours enforcement is enabled and the market is closed", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const symbols = await runWatchlistScannerTick({
+      userId: "user-1",
+      enforceMarketHours: true,
+      clock: fixedClock("2026-01-15T21:00:00.000Z"),
+    });
+
+    expect(symbols).toEqual([]);
+    expect(runAnalysisMock).not.toHaveBeenCalled();
+    expect(screenMarketSymbolsMock).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith("[WatchlistScanner] Market is closed; skipping scan", {
+      sessionDate: "2026-01-15",
+      status: "CLOSED",
+      reason: null,
+    });
+  });
+
   it("uses the custom screener with the trading profile's price band when an account is provided", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
     screenMarketSymbolsMock.mockResolvedValue(["SHOP.TO", "RY.TO"]);

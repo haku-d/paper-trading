@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getNextXtseMarketOpen,
   getXtseSession,
   isXtseDayOrderExpiryTime,
   isXtseEntryWindowOpen,
@@ -70,5 +71,15 @@ describe("XTSE calendar", () => {
   it("does not expire DAY orders before the regular close and does after close", () => {
     expect(isXtseDayOrderExpiryTime(fixedClock("2026-01-15T20:59:59.000Z"))).toBe(false);
     expect(isXtseDayOrderExpiryTime(fixedClock("2026-01-15T21:00:00.000Z"))).toBe(true);
+  });
+
+  it("resolves the next market open after a regular close", () => {
+    expect(getNextXtseMarketOpen(fixedClock("2026-01-15T21:00:00.000Z")).toISOString())
+      .toBe("2026-01-16T14:30:00.000Z");
+  });
+
+  it("resolves the next market open across weekends and holidays", () => {
+    expect(getNextXtseMarketOpen(fixedClock("2026-07-03T20:00:00.000Z")).toISOString())
+      .toBe("2026-07-06T13:30:00.000Z");
   });
 });

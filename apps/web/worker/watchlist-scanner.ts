@@ -25,6 +25,7 @@ export type WatchlistScannerOptions = {
   symbolLimit?: number;
   autonomousPaperEngine?: boolean;
   clock?: Clock;
+  enforceMarketHours?: boolean;
 };
 
 async function getScannerSymbols(options: WatchlistScannerOptions): Promise<string[]> {
@@ -62,6 +63,18 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
 }
 
 export async function runWatchlistScannerTick(options: WatchlistScannerOptions): Promise<string[]> {
+  if (options.enforceMarketHours) {
+    const session = getXtseSession(options.clock ?? systemClock);
+    if (!session.isOpen) {
+      console.log("[WatchlistScanner] Market is closed; skipping scan", {
+        sessionDate: session.sessionDate,
+        status: session.status,
+        reason: session.reason,
+      });
+      return [];
+    }
+  }
+
   const symbols = await getScannerSymbols(options);
 
   for (const symbol of symbols) {

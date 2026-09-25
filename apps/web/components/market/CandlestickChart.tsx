@@ -204,7 +204,7 @@ function applyBarUpdate(bars: Bar[], updateBar: Bar, interval?: string): Bar[] {
   }
 
   if (normalizedUpdateBar.time > lastBar.time) {
-    return sortedBars;
+    return [...sortedBars, normalizedUpdateBar];
   }
 
   return sortedBars;
@@ -213,8 +213,10 @@ function applyBarUpdate(bars: Bar[], updateBar: Bar, interval?: string): Bar[] {
 /**
  * Fallback for chart intervals the server aggregator doesn't support
  * (e.g. `1wk`). We can't roll interval boundaries client-side without
- * duplicating the server's aggregation logic, so we just keep the trailing
- * bar's close/high/low/volume in sync with each quote tick.
+ * duplicating the server's aggregation logic, so we only keep the trailing
+ * bar's close/high/low in sync with each quote tick. `quote.volume` is
+ * cumulative day volume, not interval volume, so it must not replace the
+ * bar's volume.
  */
 function updateLastBarFromQuote(bars: Bar[], quote: Quote): Bar[] {
   if (bars.length === 0 || !Number.isFinite(quote.price)) return bars;
@@ -227,7 +229,6 @@ function updateLastBarFromQuote(bars: Bar[], quote: Quote): Bar[] {
           high: Math.max(bar.high, quote.price),
           low: Math.min(bar.low, quote.price),
           close: quote.price,
-          volume: Math.max(bar.volume, quote.volume),
         }
       : bar,
   );

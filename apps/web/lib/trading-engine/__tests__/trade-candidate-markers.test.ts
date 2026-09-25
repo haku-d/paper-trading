@@ -232,6 +232,25 @@ describe("trade candidate IN rules", () => {
     expect(detectTradeCandidateSignals(bars).map((signal) => signal.id)).not.toContain("breakout_candidate");
   });
 
+  it("filters bullish candidates when a local bounce remains below session VWAP", () => {
+    const bars = [
+      bar(0, 15, 15.2, 14.8, 15, 1_000_000),
+      bar(1, 11, 11.2, 10.5, 10.7, 100_000),
+      bar(2, 10, 10.25, 9.8, 10.05, 100_000),
+      bar(3, 10.05, 10.35, 9.95, 10.2, 100_000),
+      bar(4, 10.2, 10.5, 10.1, 10.3, 100_000),
+      bar(5, 10.3, 10.8, 10.25, 10.65, 300_000),
+    ];
+
+    const signals = detectTradeCandidateSignals(bars, {
+      lookback: 3,
+      enabledSignalIds: ["breakout_candidate", "momentum_breakout", "range_expansion", "volume_expansion"],
+    });
+
+    expect(calculateCandidateVwap(bars)).toBeGreaterThan(bars.at(-1)!.close);
+    expect(signals).toEqual([]);
+  });
+
   it("detects a momentum breakout for a KEEL.TO-like base → stair-step breakout", () => {
     const bars = [
       bar(0, 10.1, 10.15, 10.05, 10.08, 80_000),

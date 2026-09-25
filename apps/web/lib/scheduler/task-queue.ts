@@ -172,9 +172,13 @@ export async function claimDueTasks(input: {
   return claimed;
 }
 
-export async function completeTask(task: ScheduledTaskRecord, now = new Date()): Promise<ScheduledTaskRecord> {
+export async function completeTask(
+  task: ScheduledTaskRecord,
+  now = new Date(),
+  nextRunAtOverride?: Date,
+): Promise<ScheduledTaskRecord> {
   if (task.intervalMs && task.intervalMs > 0) {
-    const nextRunAt = addMs(now, task.intervalMs);
+    const nextRunAt = nextRunAtOverride ?? addMs(now, task.intervalMs);
     return scheduledTaskDelegate().update({
       where: { id: task.id },
       data: {

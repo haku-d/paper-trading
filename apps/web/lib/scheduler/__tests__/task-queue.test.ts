@@ -151,6 +151,26 @@ describe("task queue", () => {
     });
   });
 
+  it("uses an explicit next run override on completion", async () => {
+    const now = new Date("2026-09-18T21:00:00.000Z");
+    const nextRunAt = new Date("2026-09-21T13:30:00.000Z");
+    const task = makeTask({ intervalMs: 60_000, attempts: 1 });
+    prismaMock.scheduledTask.update.mockResolvedValue(task);
+
+    await completeTask(task, now, nextRunAt);
+
+    expect(prismaMock.scheduledTask.update).toHaveBeenCalledWith({
+      where: { id: task.id },
+      data: expect.objectContaining({
+        status: "scheduled",
+        runAt: nextRunAt,
+        nextRunAt,
+        lastRunAt: now,
+        attempts: 0,
+      }),
+    });
+  });
+
   it("marks tasks failed when max attempts is reached", async () => {
     const task = makeTask({ attempts: 3, maxAttempts: 3 });
     prismaMock.scheduledTask.update.mockResolvedValue(task);

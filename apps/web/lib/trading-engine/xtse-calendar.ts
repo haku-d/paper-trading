@@ -230,6 +230,24 @@ export function getXtseSession(at: Date | Clock = systemClock): XtseSession {
   };
 }
 
+export function getNextXtseMarketOpen(at: Date | Clock = systemClock): Date {
+  const now = at instanceof Date ? at : at.now();
+  const currentSession = getXtseSession(now);
+
+  if (currentSession.openAt && now < currentSession.openAt) {
+    return currentSession.openAt;
+  }
+
+  for (let daysAhead = 1; daysAhead <= 14; daysAhead += 1) {
+    const parts = getZonedParts(addDaysUtc(now, daysAhead));
+    const midday = zonedTimeToUtc(parts.year, parts.month, parts.day, 12, 0);
+    const session = getXtseSession(midday);
+    if (session.openAt) return session.openAt;
+  }
+
+  throw new Error("Unable to resolve next XTSE market open within 14 days");
+}
+
 export function isXtseMarketOpen(clock: Clock = systemClock): boolean {
   return getXtseSession(clock).isOpen;
 }
