@@ -359,6 +359,24 @@ describe("trade candidate OUT rules", () => {
     expect(failed[0]).toMatchObject({ direction: "out", id: "candle_pattern_exit", strength: "confirmed", barIndex: 5 });
   });
 
+  it("detects a local breakdown after an uptrend as a visible OUT candidate", () => {
+    const bars = [
+      bar(0, 10.02, 10.08, 10.0, 10.05),
+      bar(1, 10.05, 10.16, 10.04, 10.14),
+      bar(2, 10.14, 10.27, 10.12, 10.25),
+      bar(3, 10.25, 10.35, 10.22, 10.33),
+      bar(4, 10.33, 10.43, 10.3, 10.41),
+      bar(5, 10.41, 10.44, 10.32, 10.34),
+      bar(6, 10.34, 10.36, 10.24, 10.26),
+      bar(7, 10.26, 10.27, 10.16, 10.17),
+    ];
+
+    const breakdown = detectTradeCandidateSignals(bars, { lookback: 4 })
+      .find((signal) => signal.direction === "out" && signal.sourcePatternId === "failed_breakout");
+
+    expect(breakdown).toMatchObject({ direction: "out", id: "candle_pattern_exit", strength: "confirmed", barIndex: 7 });
+  });
+
   it("does not emit a failed breakout OUT when bearish close stays above prior support", () => {
     const bars = [
       bar(0, 10, 10.2, 9.9, 10.1),
@@ -381,7 +399,7 @@ describe("trade candidate OUT rules", () => {
 
     const vwapLoss = detectTradeCandidateSignals(bars).find((signal) => signal.direction === "out" && signal.sourcePatternId === "vwap_loss");
 
-    expect(vwapLoss).toMatchObject({ direction: "out", id: "candle_pattern_exit" });
+    expect(vwapLoss).toMatchObject({ direction: "out", id: "candle_pattern_exit", strength: "confirmed" });
   });
 
   it("detects an SMA loss OUT when previous close was above SMA", () => {
@@ -395,7 +413,7 @@ describe("trade candidate OUT rules", () => {
 
     const smaLoss = detectTradeCandidateSignals(bars, { smaPeriod: 20 }).find((signal) => signal.direction === "out" && signal.sourcePatternId === "sma_loss");
 
-    expect(smaLoss).toMatchObject({ direction: "out", id: "candle_pattern_exit" });
+    expect(smaLoss).toMatchObject({ direction: "out", id: "candle_pattern_exit", strength: "confirmed" });
   });
 
   it("bridges confirmed bullish engulfing into IN candidates and bearish patterns stay in OUT", () => {

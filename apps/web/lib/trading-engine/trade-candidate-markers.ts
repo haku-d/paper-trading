@@ -109,6 +109,10 @@ export function closeLocation(bar: Bar): number {
   return range > 0 ? (bar.close - bar.low) / range : 0;
 }
 
+function closeNearLowLocation(bar: Bar): number {
+  return 1 - closeLocation(bar);
+}
+
 export function isBullishCandle(bar: Bar): boolean {
   return bar.close > bar.open;
 }
@@ -714,20 +718,22 @@ function detectFailedBreakoutOut(
   const previous = bars[index - 1];
   if (!isBearishCandle(latest)) return;
 
-  const priorSupport = getRecentSwingLow(bars, index - 1, Math.max(options.lookback * 2, options.lookback + 2));
-  if (priorSupport === null) return;
+  const priorWindow = getLocalRange(bars, index, options.lookback);
+  if (!priorWindow) return;
 
+  const priorSupport = priorWindow.low;
   const prevAbove = previous.close > priorSupport;
   const failed = latest.close < priorSupport;
   if (!prevAbove || !failed) return;
 
   const loc = closeLocation(latest);
+  const closeNearLow = closeNearLowLocation(latest);
   const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
   const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
 
   const strength: TradeCandidateStrength = isLatestActive
     ? "watch"
-    : volumeConfirmed || loc >= options.minCloseLocation
+    : volumeConfirmed || closeNearLow >= options.minCloseLocation
       ? "confirmed"
       : "watch";
 
@@ -744,6 +750,7 @@ function detectFailedBreakoutOut(
       close: round(latest.close),
       support: round(priorSupport),
       closeLocation: round(loc, 4),
+      closeNearLow: round(closeNearLow, 4),
       volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
     },
     sourcePatternId: "failed_breakout",
@@ -769,11 +776,12 @@ function detectVwapLossOut(
   if (latest.close >= vwap) return;
 
   const loc = closeLocation(latest);
+  const closeNearLow = closeNearLowLocation(latest);
   const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
   const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
   const strength: TradeCandidateStrength = isLatestActive
     ? "watch"
-    : loc >= options.minCloseLocation || volumeConfirmed
+    : closeNearLow >= options.minCloseLocation || volumeConfirmed
       ? "confirmed"
       : "watch";
 
@@ -791,6 +799,7 @@ function detectVwapLossOut(
       vwap: round(vwap),
       lossDistancePercent: round(((vwap - latest.close) / vwap) * 100, 4),
       closeLocation: round(loc, 4),
+      closeNearLow: round(closeNearLow, 4),
       volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
     },
     sourcePatternId: "vwap_loss",
@@ -817,11 +826,12 @@ function detectSmaLossOut(
   if (latest.close >= smaCurrent) return;
 
   const loc = closeLocation(latest);
+  const closeNearLow = closeNearLowLocation(latest);
   const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
   const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
   const strength: TradeCandidateStrength = isLatestActive
     ? "watch"
-    : loc >= options.minCloseLocation || volumeConfirmed
+    : closeNearLow >= options.minCloseLocation || volumeConfirmed
       ? "confirmed"
       : "watch";
 
@@ -839,6 +849,7 @@ function detectSmaLossOut(
       close: round(latest.close),
       sma: round(smaCurrent),
       closeLocation: round(loc, 4),
+      closeNearLow: round(closeNearLow, 4),
       volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
     },
     sourcePatternId: "sma_loss",
