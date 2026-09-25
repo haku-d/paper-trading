@@ -69,10 +69,12 @@ const DEFAULT_INTERVAL_OPTIONS = [
   { label: "3mo", value: "3mo" },
 ] as const;
 const DEFAULT_SHOW_MOVING_AVERAGE = true;
+const DEFAULT_SHOW_VWAP = true;
 const DEFAULT_SHOW_CANDLE_PATTERNS = false;
 const DEFAULT_MOVING_AVERAGE_PERIODS = [20];
 const MOVING_AVERAGE_PERIOD_OPTIONS = [10, 20, 50, 100, 200];
 const MOVING_AVERAGE_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#f472b6", "#eab308"];
+const VWAP_COLOR = "#fb7185";
 
 export type ChartRange = (typeof PERIODS)[number]["range"];
 
@@ -379,6 +381,27 @@ function calculateSimpleMovingAverage(bars: Bar[], period: number) {
   return result;
 }
 
+function calculateVwap(bars: Bar[]) {
+  const result: Array<{ time: UTCTimestamp; value: number }> = [];
+  let volumeTotal = 0;
+  let weightedTotal = 0;
+
+  bars.forEach((bar) => {
+    if (bar.volume <= 0) return;
+
+    const typicalPrice = (bar.high + bar.low + bar.close) / 3;
+    volumeTotal += bar.volume;
+    weightedTotal += typicalPrice * bar.volume;
+
+    result.push({
+      time: bar.time as UTCTimestamp,
+      value: weightedTotal / volumeTotal,
+    });
+  });
+
+  return result;
+}
+
 function syncMovingAverageSeries(
   chart: IChartApi,
   seriesRefs: Map<number, ISeriesApi<"Line">>,
@@ -424,6 +447,7 @@ interface CandlestickChartProps {
   autoSize?: boolean;
   showVolume?: boolean;
   showMovingAverage?: boolean;
+  showVwap?: boolean;
   showCandlePatterns?: boolean;
   showContinuationCandlePatterns?: boolean;
   enabledCandlePatternIds?: readonly CandlePatternId[];
@@ -439,6 +463,7 @@ interface CandlestickChartProps {
   onIntervalChange?: (interval: string) => void;
   onShowVolumeChange?: (showVolume: boolean) => void;
   onShowMovingAverageChange?: (showMovingAverage: boolean) => void;
+  onShowVwapChange?: (showVwap: boolean) => void;
   onShowCandlePatternsChange?: (show: boolean) => void;
   onShowContinuationCandlePatternsChange?: (show: boolean) => void;
   onEnabledCandlePatternIdsChange?: (ids: CandlePatternId[]) => void;
@@ -459,6 +484,7 @@ export function CandlestickChart({
   autoSize = false,
   showVolume,
   showMovingAverage,
+  showVwap,
   showCandlePatterns,
   showContinuationCandlePatterns,
   enabledCandlePatternIds,
@@ -474,6 +500,7 @@ export function CandlestickChart({
   onIntervalChange,
   onShowVolumeChange,
   onShowMovingAverageChange,
+  onShowVwapChange,
   onShowCandlePatternsChange,
   onShowContinuationCandlePatternsChange,
   onEnabledCandlePatternIdsChange,
@@ -487,12 +514,14 @@ export function CandlestickChart({
   const chartRef = React.useRef<IChartApi | null>(null);
   const seriesRef = React.useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = React.useRef<ISeriesApi<"Histogram"> | null>(null);
+  const vwapSeriesRef = React.useRef<ISeriesApi<"Line"> | null>(null);
   const candlePatternMarkersRef = React.useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const movingAverageSeriesRefs = React.useRef<Map<number, ISeriesApi<"Line">>>(new Map());
   const [internalShowVolume, setInternalShowVolume] = React.useState(showVolume ?? DEFAULT_SHOW_VOLUME);
   const [internalShowMovingAverage, setInternalShowMovingAverage] = React.useState(
     showMovingAverage ?? DEFAULT_SHOW_MOVING_AVERAGE
   );
+  const [internalShowVwap, setInternalShowVwap] = React.useState(showVwap ?? DEFAULT_SHOW_VWAP);
   const [internalShowCandlePatterns, setInternalShowCandlePatterns] = React.useState(
     showCandlePatterns ?? DEFAULT_SHOW_CANDLE_PATTERNS
   );
@@ -605,6 +634,7 @@ export function CandlestickChart({
   }, [movingAveragePeriod, movingAveragePeriods]);
   const effectiveShowVolume = showVolume ?? internalShowVolume;
   const effectiveShowMovingAverage = showMovingAverage ?? internalShowMovingAverage;
+  const effectiveShowVwap = showVwap ?? internalShowVwap;
   const effectiveShowCandlePatterns = showCandlePatterns ?? internalShowCandlePatterns;
   const effectiveShowContinuationCandlePatterns = showContinuationCandlePatterns ?? internalShowContinuationCandlePatterns;
   const effectiveEnabledCandlePatternIds = controlledEnabledCandlePatternIds ?? internalEnabledCandlePatternIds;
@@ -743,9 +773,18 @@ export function CandlestickChart({
       },
     });
 
+    const vwapSeries = chart.addSeries(LineSeries, {
+      color: VWAP_COLOR,
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      title: "VWAP",
+    });
+
     chartRef.current = chart;
     seriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
+    vwapSeriesRef.current = vwapSeries;
     candlePatternMarkersRef.current = createSeriesMarkers(candleSeries, [], { zOrder: "top" });
 
     const handleCrosshairMove = (param: MouseEventParams) => {
@@ -776,6 +815,7 @@ export function CandlestickChart({
       chartRef.current = null;
       seriesRef.current = null;
       volumeSeriesRef.current = null;
+      vwapSeriesRef.current = null;
       movingAverageSeriesRefs.current.clear();
       lastAutoFitKeyRef.current = null;
     };
@@ -783,7 +823,7 @@ export function CandlestickChart({
 
   // Update data when bars change
   React.useEffect(() => {
-    if (!chartRef.current || !seriesRef.current || !volumeSeriesRef.current || !realtimeBars.length) return;
+    if (!chartRef.current || !seriesRef.current || !volumeSeriesRef.current || !vwapSeriesRef.current || !realtimeBars.length) return;
 
     const sorted = realtimeBars;
     seriesRef.current.setData(
@@ -806,6 +846,8 @@ export function CandlestickChart({
         : []
     );
 
+    vwapSeriesRef.current.setData(effectiveShowVwap ? calculateVwap(sorted) : []);
+
     const activeMovingAveragePeriods = effectiveShowMovingAverage ? effectiveMovingAveragePeriods : [];
     syncMovingAverageSeries(chartRef.current, movingAverageSeriesRefs.current, activeMovingAveragePeriods);
     activeMovingAveragePeriods.forEach((period) => {
@@ -817,7 +859,7 @@ export function CandlestickChart({
       chartRef.current.timeScale().fitContent();
       lastAutoFitKeyRef.current = autoFitKey;
     }
-  }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume, autoFitKey]);
+  }, [realtimeBars, effectiveMovingAveragePeriods, effectiveShowMovingAverage, effectiveShowVolume, effectiveShowVwap, autoFitKey]);
 
   React.useEffect(() => {
     candlePatternMarkersRef.current?.setMarkers(effectiveShowAnyCandlePatterns ? tradeCandidateMarkers : []);
@@ -837,6 +879,14 @@ export function CandlestickChart({
     }
 
     onShowMovingAverageChange?.(nextShowMovingAverage);
+  };
+
+  const updateShowVwap = (nextShowVwap: boolean) => {
+    if (showVwap === undefined) {
+      setInternalShowVwap(nextShowVwap);
+    }
+
+    onShowVwapChange?.(nextShowVwap);
   };
 
   const updateShowCandlePatterns = (nextShowCandlePatterns: boolean) => {
@@ -960,6 +1010,15 @@ export function CandlestickChart({
           Volume
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
+          checked={effectiveShowVwap}
+          onCheckedChange={(checked) => updateShowVwap(checked === true)}
+          onSelect={(event) => event.preventDefault()}
+          className="py-2.5 pl-3 pr-10 text-sm [&>span:first-child]:left-auto [&>span:first-child]:right-3 [&>span:first-child]:size-5 [&>span:first-child]:rounded-sm [&>span:first-child]:border [&>span:first-child]:border-muted-foreground"
+        >
+          <span className="h-0.5 w-4 rounded" style={{ backgroundColor: VWAP_COLOR }} />
+          VWAP
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem
           checked={effectiveShowAnyCandlePatterns}
           onCheckedChange={(checked) => updateShowCandleTradeCandidates(checked === true)}
           onSelect={(event) => event.preventDefault()}
@@ -1008,6 +1067,12 @@ export function CandlestickChart({
         <span className="inline-flex items-center gap-1">
           <span className="h-2.5 w-3 rounded-sm bg-emerald-500/35" />
           Volume
+        </span>
+      )}
+      {effectiveShowVwap && (
+        <span className="inline-flex items-center gap-1">
+          <span className="h-0.5 w-4 rounded" style={{ backgroundColor: VWAP_COLOR }} />
+          VWAP
         </span>
       )}
       {effectiveShowAnyCandlePatterns && (
