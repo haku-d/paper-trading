@@ -19,7 +19,7 @@ export const AUTONOMOUS_ENTRY_INTERVAL = "2m";
 export const AUTONOMOUS_ENTRY_RANGE = "1d";
 export const AUTONOMOUS_DAILY_RANGE = "3mo";
 export const AUTONOMOUS_ENTRY_INTERVAL_MS = 2 * 60 * 1000;
-export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 30;
+export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 15;
 
 export type AutonomousChartSignalDataSkipReason =
   | "MARKET_CLOSED"
@@ -366,6 +366,7 @@ export async function runAutonomousChartSignalForSymbol(
       targetPrice: prices.targetPrice,
       asOf,
       profile,
+      minBars: DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS,
     });
     if (!quality.passed) {
       console.debug("[AutonomousChartSignalRunner] Quality rejected", {

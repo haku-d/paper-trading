@@ -47,7 +47,7 @@
         "quality": {
             "minScore": 65,
             "maxCurrentSpreadBps": 75,
-            "minRewardRisk": 2.5,
+            "minRewardRisk": 2,
             "minRewardCents": 2,
             "minStopCents": 2,
             "minStopAtrMultiple": 0.5,
@@ -96,8 +96,8 @@
             }
         },
         "risk": {
-            "riskPerTradePct": 0.75,
-            "maxOpenRiskPct": 1.5,
+            "riskPerTradePct": 1.5,
+            "maxOpenRiskPct": 3,
             "maxDailyLossPct": 1.5,
             "maxDrawdownPct": 5,
             "maxPositions": 2,
