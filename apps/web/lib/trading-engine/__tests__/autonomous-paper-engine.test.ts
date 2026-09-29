@@ -83,6 +83,7 @@ import {
   closeAutonomousPaperTrade,
   createAutonomousPaperEntry,
   executeAutonomousPaperEntryFromAnalysis,
+  executeAutonomousPaperEntryFromChartSignal,
 } from "@/lib/trading-engine/autonomous-paper-engine";
 
 const asOf = new Date("2026-09-08T14:00:00.000Z");
@@ -533,7 +534,7 @@ describe("autonomous paper engine checkpoint", () => {
       accountId: "account-1",
       sessionId: "session-1",
       strategyVersionId: "rules-mvp-1",
-      risk: baseRiskInput({ portfolio: { ...baseRiskInput().portfolio, dayRealizedPnl: "-1000.0000" } }),
+      risk: baseRiskInput({ portfolio: { ...baseRiskInput().portfolio, dayRealizedPnl: "-2500.0000" } }),
       planning: planningInput,
       asOf,
     });
@@ -586,6 +587,134 @@ describe("autonomous paper engine checkpoint", () => {
     expect(closed.riskReleased).toBe(true);
     expect(mocks.applyOcoExitFill).toHaveBeenCalledTimes(1);
     expect(mocks.releaseRiskReservation).toHaveBeenCalledTimes(1);
+  });
+
+  it("executes autonomous paper entry from a valid chart signal", async () => {
+    const result = await executeAutonomousPaperEntryFromChartSignal({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      analysisId: "chart-analysis-1",
+      signal: {
+        id: "momentum_breakout",
+        direction: "in",
+        time: Math.floor(asOf.getTime() / 1000) - 120,
+        barIndex: 10,
+        strength: "strong",
+        confidence: 85,
+        reasons: ["2m momentum breakout"],
+        evidence: { close: 12.6, compressedLow: 12.3 },
+      },
+      quality: {
+        passed: true,
+        rejectedReasons: [],
+        score: 88,
+        factors: [{ name: "signal", score: 25, max: 25, reasons: [] }],
+      },
+      quote: {
+        symbol: "SHOP.TO",
+        shortName: "Shopify",
+        longName: "Shopify Inc.",
+        price: 12.6,
+        previousClose: 12,
+        change: 0.6,
+        changePercent: 5,
+        open: 12,
+        high: 12.8,
+        low: 11.9,
+        volume: 1_000_000,
+        currency: "CAD",
+        exchange: "TOR",
+        exchangeName: "Toronto",
+        marketState: "REGULAR",
+        updatedAt: asOf.toISOString(),
+      },
+      bars: [{ time: Math.floor(asOf.getTime() / 1000) - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
+      dailyBars: [{ time: Math.floor(asOf.getTime() / 1000) - 86_400, open: 12, high: 13, low: 11, close: 12.5, volume: 1_000_000 }],
+      tradingProfile: DEFAULT_TRADING_PROFILE,
+      asOf,
+      sessionId: "session-1",
+    });
+
+    expect(result).not.toBeNull();
+    if (!result) return;
+    expect(result).toEqual(expect.objectContaining({ outcome: "ENTRY_CREATED", tradeId: "trade-1", entryOrderId: "entry-order-1" }));
+    expect(mocks.setupSignalRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        strategyVersionId: "rules-mvp-1",
+        setup: "BREAKOUT",
+        symbol: "SHOP.TO",
+        evidence: expect.objectContaining({ markerId: "momentum_breakout", markerConfidence: 85 }),
+      }),
+    }));
+    expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        inputSnapshot: expect.objectContaining({
+          candidate: expect.objectContaining({ strategyVersion: "chart-signal-v1", score: 88 }),
+        }),
+      }),
+    }));
+    expect(result.outcome).toBe("ENTRY_CREATED");
+    if (result.outcome !== "ENTRY_CREATED") return;
+    expect(result.allocationPreview).toMatchObject({
+      outcome: "APPROVED",
+      buyingPowerRequired: result.riskDecision.buyingPowerRequired,
+    });
+    expect(mocks.orderUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ reservedCash: new Decimal(result.allocationPreview.buyingPowerRequired ?? "0") }),
+    }));
+  });
+
+  it("does not execute chart signal entries when quality fails, direction is out, or strength is watch", async () => {
+    const base = {
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      analysisId: "chart-analysis-1",
+      quote: {
+        symbol: "SHOP.TO",
+        shortName: "Shopify",
+        longName: "Shopify Inc.",
+        price: 12.6,
+        previousClose: 12,
+        change: 0.6,
+        changePercent: 5,
+        open: 12,
+        high: 12.8,
+        low: 11.9,
+        volume: 1_000_000,
+        currency: "CAD" as const,
+        exchange: "TOR",
+        exchangeName: "Toronto",
+        marketState: "REGULAR" as const,
+        updatedAt: asOf.toISOString(),
+      },
+      bars: [{ time: Math.floor(asOf.getTime() / 1000) - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
+      tradingProfile: DEFAULT_TRADING_PROFILE,
+      asOf,
+    };
+
+    const failedQuality = await executeAutonomousPaperEntryFromChartSignal({
+      ...base,
+      signal: { id: "momentum_breakout", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
+      quality: { passed: false, rejectedReasons: ["SIGNAL_BELOW_THRESHOLD"], score: 0, factors: [] },
+    });
+    const outSignal = await executeAutonomousPaperEntryFromChartSignal({
+      ...base,
+      signal: { id: "candle_pattern_exit", direction: "out", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
+      quality: { passed: true, rejectedReasons: [], score: 80, factors: [] },
+    });
+    const watchSignal = await executeAutonomousPaperEntryFromChartSignal({
+      ...base,
+      signal: { id: "momentum_breakout", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "watch", confidence: 85, reasons: [], evidence: {} },
+      quality: { passed: true, rejectedReasons: [], score: 80, factors: [] },
+    });
+
+    expect(failedQuality).toBeNull();
+    expect(outSignal).toBeNull();
+    expect(watchSignal).toBeNull();
+    expect(mocks.riskDecisionRecordUpsert).not.toHaveBeenCalled();
+    expect(mocks.orderUpsert).not.toHaveBeenCalled();
   });
 
   it("executes autonomous paper entry from analysis when setup is triggered", async () => {

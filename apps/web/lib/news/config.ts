@@ -48,6 +48,21 @@ export const NEWS_TOPICS = {
       "Broadcom stock news",
     ],
   },
+  technologyServices: {
+    label: "Technology Services",
+    queries: [
+      "technology services stocks",
+      "software services stocks",
+      "cloud computing stocks",
+      "IT services stocks",
+      "enterprise software stocks",
+      "Microsoft stock news",
+      "Alphabet stock news",
+      "Meta stock news",
+      "Salesforce stock news",
+      "ServiceNow stock news",
+    ],
+  },
 } as const;
 
 export type NewsTopicKey = keyof typeof NEWS_TOPICS;

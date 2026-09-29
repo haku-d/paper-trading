@@ -21,7 +21,7 @@ describe("trading profile contract", () => {
     expect(profile.risk).toMatchObject({
       riskPerTradePct: 0.25,
       maxOpenRiskPct: 1,
-      maxDailyLossPct: 1,
+      maxDailyLossPct: 2,
       maxDrawdownPct: 5,
       maxPositions: 3,
       maxSymbolExposurePct: 25,

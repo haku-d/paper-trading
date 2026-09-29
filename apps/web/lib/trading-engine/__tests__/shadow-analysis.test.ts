@@ -237,6 +237,18 @@ describe("runShadowAnalysisForSymbol", () => {
     executeAutonomousMock.mockResolvedValue({
       outcome: "ENTRY_CREATED",
       riskDecision: { outcome: "APPROVE" } as never,
+      allocationPreview: {
+        symbol: "SHOP.TO",
+        entryPrice: "10.0000",
+        stopPrice: "9.5000",
+        targetPrice: "11.0000",
+        approvedQty: "100",
+        riskAmount: "50.0000",
+        buyingPowerRequired: "1000.0000",
+        buyingPowerPercentOfEquity: 1,
+        outcome: "APPROVED",
+        reasonCodes: [],
+      },
       riskDecisionRecordId: "risk-1",
       reservationId: "res-1",
       planId: "plan-1",

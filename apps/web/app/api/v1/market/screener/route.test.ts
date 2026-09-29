@@ -14,9 +14,15 @@ vi.mock("@/lib/market-data/market-data-service", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/market-active-symbols", () => ({
+  getDayTradingScannerItems: vi.fn(),
+  getProfileActivityScannerItems: vi.fn(),
+}));
+
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { rateLimit } from "@/lib/rate-limit";
+import { getDayTradingScannerItems } from "@/lib/trading-engine/market-active-symbols";
 import { GET } from "./route";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
@@ -24,6 +30,7 @@ const rateLimitMock = rateLimit as ReturnType<typeof vi.fn>;
 const mdsMock = marketDataService as unknown as {
   getMostActiveSymbols: ReturnType<typeof vi.fn>;
 };
+const dayTradingScannerMock = getDayTradingScannerItems as ReturnType<typeof vi.fn>;
 
 function makeRequest(path = "/api/v1/market/screener") {
   return new Request(`http://localhost${path}`);
@@ -98,6 +105,55 @@ describe("GET /api/v1/market/screener", () => {
 
     expect(res.status).toBe(200);
     expect(mdsMock.getMostActiveSymbols).toHaveBeenCalledWith(50);
+  });
+
+  it("returns day-trading scanner rows when requested", async () => {
+    dayTradingScannerMock.mockResolvedValue([
+      {
+        symbol: "ABC.TO",
+        shortName: "ABC Corp",
+        exchange: "TOR",
+        currency: "CAD",
+        price: 12.5,
+        changePercent: 2.4,
+        gapPercent: 3.1,
+        gapSource: "pre_market",
+        volume: 3_000_000,
+        averageDailyVolume: 1_200_000,
+        relativeVolume: 2.5,
+        atr14: 0.35,
+        atrPercent: 2.8,
+        activityScore: 76,
+        rank: 1,
+      },
+    ]);
+
+    const res = await GET(makeRequest("/api/v1/market/screener?mode=day_trading&limit=10&minRelativeVolume=3&minAverageDailyVolume=2000000&minPrice=5&maxPrice=20&minAtrPercent=3"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(dayTradingScannerMock).toHaveBeenCalledWith({
+      limit: 10,
+      criteria: {
+        minRelativeVolume: 3,
+        minAverageDailyVolume: 2_000_000,
+        minPrice: 5,
+        maxPrice: 20,
+        minAtrPercent: 3,
+      },
+    });
+    expect(mdsMock.getMostActiveSymbols).not.toHaveBeenCalled();
+    expect(body).toMatchObject({
+      mode: "day_trading",
+      criteria: {
+        minRelativeVolume: 3,
+        minAverageDailyVolume: 2_000_000,
+        minPrice: 5,
+        maxPrice: 20,
+        minAtrPercent: 3,
+      },
+      items: [{ symbol: "ABC.TO", relativeVolume: 2.5, atrPercent: 2.8 }],
+    });
   });
 
   it("rejects unsupported query values", async () => {

@@ -34,7 +34,10 @@ describe("XTSE calendar", () => {
     expect(session.closeAt?.toISOString()).toBe("2026-07-15T20:00:00.000Z");
   });
 
-  it("uses the configured 09:40-15:30 entry window on regular sessions", () => {
+  it("uses the configured 09:40-15:30 entry window and forced exit on regular sessions", () => {
+    const session = getXtseSession(fixedClock("2026-01-15T15:00:00.000Z"));
+
+    expect(session.forcedExitAt?.toISOString()).toBe("2026-01-15T20:30:00.000Z");
     expect(isXtseEntryWindowOpen(fixedClock("2026-01-15T14:39:00.000Z"))).toBe(false); // 09:39 EST
     expect(isXtseEntryWindowOpen(fixedClock("2026-01-15T14:40:00.000Z"))).toBe(true); // 09:40 EST
     expect(isXtseEntryWindowOpen(fixedClock("2026-01-15T20:29:00.000Z"))).toBe(true); // 15:29 EST
@@ -60,7 +63,7 @@ describe("XTSE calendar", () => {
     expect(session.status).toBe("OPEN");
     expect(session.isEarlyClose).toBe(true);
     expect(session.closeAt?.toISOString()).toBe("2026-12-24T18:00:00.000Z");
-    expect(session.forcedExitAt?.toISOString()).toBe("2026-12-24T17:50:00.000Z");
+    expect(session.forcedExitAt?.toISOString()).toBe("2026-12-24T17:30:00.000Z");
     expect(session.entryCloseAt?.toISOString()).toBe("2026-12-24T17:30:00.000Z");
     expect(isXtseEntryWindowOpen(beforeClose)).toBe(false);
 

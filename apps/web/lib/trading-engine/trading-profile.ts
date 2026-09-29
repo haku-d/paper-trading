@@ -271,7 +271,7 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
   risk: {
     riskPerTradePct: 0.25,
     maxOpenRiskPct: 1,
-    maxDailyLossPct: 1,
+    maxDailyLossPct: 2,
     maxDrawdownPct: 5,
     maxPositions: 3,
     maxSymbolExposurePct: 25,

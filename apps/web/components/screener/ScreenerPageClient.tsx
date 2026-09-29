@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2, RefreshCw } from "lucide-react";
-import { MostActiveScreenerTable } from "@/components/screener/MostActiveScreenerTable";
-import { ScreenerAnalysisPanel } from "@/components/screener/ScreenerAnalysisPanel";
+import { RefreshCw } from "lucide-react";
+import { DayTradingScreenerTable } from "@/components/screener/DayTradingScreenerTable";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,36 +12,39 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type AnalyzeStockSuccess } from "@/lib/analysis/types";
-import { type MostActiveSymbol } from "@/lib/market-data/types";
+import { type DayTradingScannerItem } from "@/lib/trading-engine/market-active-symbols";
 
 const SCREENER_LIMITS = [10, 25, 50, 100] as const;
 
+const DEFAULT_CRITERIA = {
+  minRelativeVolume: "2",
+  minAverageDailyVolume: "1000000",
+  minPrice: "2",
+  maxPrice: "30",
+  minAtrPercent: "2",
+} as const;
+
 type ScreenerLimit = (typeof SCREENER_LIMITS)[number];
+type CriteriaKey = keyof typeof DEFAULT_CRITERIA;
+type CriteriaState = Record<CriteriaKey, string>;
 
 type ScreenerResponse = {
   screen: "most_active";
   region: "CA";
+  mode: "day_trading";
   generatedAt: string;
-  items: MostActiveSymbol[];
+  items: DayTradingScannerItem[];
+  criteria?: Record<CriteriaKey, number>;
   provider: {
     name: string;
     delayed: boolean;
     disclaimer: string;
   };
 };
-
-type AnalyzeStockApiResponse = AnalyzeStockSuccess | { error: string };
-
-type AnalyzeStocksBatchApiResponse = {
-  requested: number;
-  completed: number;
-  failed: number;
-  results: Record<string, AnalyzeStockSuccess>;
-  errors: Record<string, string>;
-} | { error: string };
 
 const fetcher = async (url: string) => {
   const response = await fetch(url);
@@ -61,214 +63,199 @@ function formatTimestamp(value: string): string {
   return date.toLocaleString();
 }
 
+function formatVolume(value: string): string {
+  const number = Number(value || DEFAULT_CRITERIA.minAverageDailyVolume);
+  if (!Number.isFinite(number)) return value;
+  if (number >= 1_000_000) return `${number / 1_000_000}M`;
+  if (number >= 1_000) return `${number / 1_000}K`;
+  return new Intl.NumberFormat("en-US").format(number);
+}
+
+function criteriaValue(criteria: CriteriaState, key: CriteriaKey): string {
+  return criteria[key] || DEFAULT_CRITERIA[key];
+}
+
 export function ScreenerPageClient() {
   const [limit, setLimit] = React.useState<ScreenerLimit>(25);
-  const [selectedSymbol, setSelectedSymbol] = React.useState<string | null>(null);
-  const [analyzingSymbol, setAnalyzingSymbol] = React.useState<string | null>(null);
-  const [isAnalyzingAll, setIsAnalyzingAll] = React.useState(false);
-  const [analyzeAllProgress, setAnalyzeAllProgress] = React.useState({ completed: 0, total: 0 });
-  const [analysisResults, setAnalysisResults] = React.useState<Record<string, AnalyzeStockSuccess>>({});
-  const [analysisErrors, setAnalysisErrors] = React.useState<Record<string, string>>({});
+  const [criteria, setCriteria] = React.useState<CriteriaState>({ ...DEFAULT_CRITERIA });
 
-  const screenerUrl = `/api/v1/market/screener?screen=most_active&region=CA&limit=${limit}`;
+  const screenerUrl = React.useMemo(() => {
+    const params = new URLSearchParams({
+      screen: "most_active",
+      region: "CA",
+      mode: "day_trading",
+      limit: String(limit),
+      ...criteria,
+    });
+
+    return `/api/v1/market/screener?${params.toString()}`;
+  }, [criteria, limit]);
+
   const { data, error, isLoading, isValidating, mutate } = useSWR<ScreenerResponse>(
     screenerUrl,
     fetcher,
     { refreshInterval: 60_000 },
   );
 
-  const selectedResult = selectedSymbol ? analysisResults[selectedSymbol] ?? null : null;
-  const selectedError = selectedSymbol ? analysisErrors[selectedSymbol] ?? null : null;
-  async function analyzeSymbol(symbol: string): Promise<void> {
-    setAnalysisErrors((current) => {
-      const next = { ...current };
-      delete next[symbol];
-      return next;
-    });
-
-    try {
-      const response = await fetch("/api/v1/analysis/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbol,
-          range: "1mo",
-          interval: "5m",
-        }),
-      });
-      const payload = (await response.json()) as AnalyzeStockApiResponse;
-
-      if (!response.ok || "error" in payload) {
-        throw new Error("error" in payload ? payload.error : "Failed to analyze symbol");
-      }
-
-      setAnalysisResults((current) => ({ ...current, [symbol]: payload }));
-    } catch (err) {
-      setAnalysisErrors((current) => ({
-        ...current,
-        [symbol]: err instanceof Error ? err.message : "Failed to analyze symbol",
-      }));
-    }
+  function updateCriteria(key: CriteriaKey, value: string) {
+    setCriteria((current) => ({ ...current, [key]: value }));
   }
 
-  async function handleAnalyze(symbol: string) {
-    setSelectedSymbol(symbol);
-    setAnalyzingSymbol(symbol);
-
-    try {
-      await analyzeSymbol(symbol);
-    } finally {
-      setAnalyzingSymbol((current) => (current === symbol ? null : current));
-    }
+  function resetCriteria() {
+    setCriteria({ ...DEFAULT_CRITERIA });
   }
 
-  async function handleAnalyzeAll() {
-    if (!data?.items.length || isAnalyzingAll) return;
-
-    const symbols = data.items.map((item) => item.symbol);
-    setIsAnalyzingAll(true);
-    setAnalyzeAllProgress({ completed: 0, total: symbols.length });
-    setSelectedSymbol(symbols[0] ?? null);
-    setAnalyzingSymbol(null);
-
-    try {
-      const response = await fetch("/api/v1/analysis/analyze-batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbols,
-          range: "1mo",
-          interval: "5m",
-        }),
-      });
-      const payload = (await response.json()) as AnalyzeStocksBatchApiResponse;
-
-      if (!response.ok || "error" in payload) {
-        throw new Error("error" in payload ? payload.error : "Failed to analyze symbols");
-      }
-
-      setAnalysisResults((current) => ({ ...current, ...payload.results }));
-      setAnalysisErrors((current) => ({ ...current, ...payload.errors }));
-      setAnalyzeAllProgress({ completed: payload.completed + payload.failed, total: payload.requested });
-
-      const firstResultSymbol = Object.keys(payload.results)[0];
-      const firstErrorSymbol = Object.keys(payload.errors)[0];
-      setSelectedSymbol(firstResultSymbol ?? firstErrorSymbol ?? symbols[0] ?? null);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to analyze symbols";
-      setAnalysisErrors((current) => ({
-        ...current,
-        ...Object.fromEntries(symbols.map((symbol) => [symbol, message])),
-      }));
-    } finally {
-      setIsAnalyzingAll(false);
-    }
-  }
+  const minRelativeVolume = criteriaValue(criteria, "minRelativeVolume");
+  const minAverageDailyVolume = criteriaValue(criteria, "minAverageDailyVolume");
+  const minPrice = criteriaValue(criteria, "minPrice");
+  const maxPrice = criteriaValue(criteria, "maxPrice");
+  const minAtrPercent = criteriaValue(criteria, "minAtrPercent");
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden">
       <div className="shrink-0">
         <h1 className="text-2xl font-semibold tracking-tight">Screener</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          View Canada’s most active stocks and run per-symbol trading analysis.
+          Find liquid, volatile Canada-listed stocks matching a day-trading setup.
         </p>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-6 overflow-hidden xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.9fr)]">
-        <Card className="min-h-0 min-w-0 overflow-hidden py-0">
-          <CardHeader className="shrink-0 border-b py-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <CardTitle>Most active stocks</CardTitle>
-                <CardDescription>
-                  Default screen: Canada most-active equities. Provider order is preserved.
-                  {data?.generatedAt ? ` Updated ${formatTimestamp(data.generatedAt)}.` : ""}
-                </CardDescription>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void handleAnalyzeAll()}
-                  disabled={!data?.items.length || isAnalyzingAll || Boolean(analyzingSymbol)}
-                >
-                  {isAnalyzingAll ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-                  {isAnalyzingAll
-                    ? `Analyzing ${analyzeAllProgress.total}`
-                    : "Analyze all"}
-                </Button>
-                <label className="whitespace-nowrap text-sm font-medium" htmlFor="screener-limit">
-                  Rows
-                </label>
-                <Select
-                  id="screener-limit"
-                  className="w-24"
-                  value={String(limit)}
-                  onChange={(event) => setLimit(Number(event.target.value) as ScreenerLimit)}
-                >
-                  {SCREENER_LIMITS.map((value) => (
-                    <SelectItem key={value} value={String(value)}>
-                      {value}
-                    </SelectItem>
-                  ))}
-                </Select>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="outline"
-                  aria-label="Refresh screener results"
-                  title="Refresh"
-                  onClick={() => void mutate()}
-                  disabled={isValidating}
-                >
-                  <RefreshCw className={isValidating ? "size-4 animate-spin" : "size-4"} aria-hidden="true" />
-                </Button>
-              </div>
+      <Card className="min-h-0 min-w-0 flex-1 overflow-hidden py-0">
+        <CardHeader className="shrink-0 border-b py-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <CardTitle>Day-trading candidates</CardTitle>
+              <CardDescription>
+                Configure the screening criteria below. Results refresh as values change.
+                {data?.generatedAt ? ` Updated ${formatTimestamp(data.generatedAt)}.` : ""}
+              </CardDescription>
             </div>
-          </CardHeader>
-          <CardContent className="relative min-h-0 flex-1 overflow-auto p-0">
-            {isLoading ? (
-              <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading screener results">
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <Skeleton key={index} className="h-12 w-full" />
+            <div className="flex shrink-0 items-center gap-2">
+              <Label className="whitespace-nowrap" htmlFor="screener-limit">
+                Rows
+              </Label>
+              <Select
+                id="screener-limit"
+                className="w-24"
+                value={String(limit)}
+                onChange={(event) => setLimit(Number(event.target.value) as ScreenerLimit)}
+              >
+                {SCREENER_LIMITS.map((value) => (
+                  <SelectItem key={value} value={String(value)}>
+                    {value}
+                  </SelectItem>
                 ))}
-              </div>
-            ) : error ? (
-              <div className="p-6 text-sm text-muted-foreground" role="alert">
-                {error instanceof Error ? error.message : "Failed to load screener results"}
-              </div>
-            ) : !data || data.items.length === 0 ? (
-              <div className="p-6 text-sm text-muted-foreground">
-                No most-active stocks were returned for Canada. Try refreshing later.
-              </div>
-            ) : (
-              <MostActiveScreenerTable
-                items={data.items}
-                selectedSymbol={selectedSymbol}
-                analyzingSymbol={analyzingSymbol}
-                analysisResults={analysisResults}
-                onAnalyze={handleAnalyze}
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <aside className="min-h-0 min-w-0 overflow-auto">
-          <div className="space-y-3">
-            <ScreenerAnalysisPanel
-              symbol={selectedSymbol}
-              result={selectedResult}
-              error={selectedError}
-              isLoading={Boolean(selectedSymbol && analyzingSymbol === selectedSymbol)}
-            />
-            {data?.provider.disclaimer ? (
-              <p className="px-1 text-xs text-muted-foreground">
-                {data.provider.disclaimer}
-              </p>
-            ) : null}
+              </Select>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                aria-label="Refresh screener results"
+                title="Refresh"
+                onClick={() => void mutate()}
+                disabled={isValidating}
+              >
+                <RefreshCw className={isValidating ? "size-4 animate-spin" : "size-4"} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
-        </aside>
-      </div>
+
+          <div className="grid gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="space-y-1.5">
+              <Label htmlFor="min-relative-volume">Min RVOL</Label>
+              <Input
+                id="min-relative-volume"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.1"
+                value={criteria.minRelativeVolume}
+                onChange={(event) => updateCriteria("minRelativeVolume", event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="min-average-daily-volume">Min avg volume</Label>
+              <Input
+                id="min-average-daily-volume"
+                type="number"
+                inputMode="numeric"
+                min="0"
+                step="100000"
+                value={criteria.minAverageDailyVolume}
+                onChange={(event) => updateCriteria("minAverageDailyVolume", event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="min-price">Min price</Label>
+              <Input
+                id="min-price"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={criteria.minPrice}
+                onChange={(event) => updateCriteria("minPrice", event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="max-price">Max price</Label>
+              <Input
+                id="max-price"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={criteria.maxPrice}
+                onChange={(event) => updateCriteria("maxPrice", event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="min-atr-percent">Min ATR %</Label>
+              <Input
+                id="min-atr-percent"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.1"
+                value={criteria.minAtrPercent}
+                onChange={(event) => updateCriteria("minAtrPercent", event.target.value)}
+              />
+            </div>
+            <div className="flex items-end">
+              <Button type="button" variant="outline" className="w-full" onClick={resetCriteria}>
+                Reset
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="relative min-h-0 flex-1 overflow-auto p-0">
+          {isLoading ? (
+            <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading screener results">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <Skeleton key={index} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="p-6 text-sm text-muted-foreground" role="alert">
+              {error instanceof Error ? error.message : "Failed to load screener results"}
+            </div>
+          ) : !data || data.items.length === 0 ? (
+            <div className="p-6 text-sm text-muted-foreground">
+              No stocks currently match the day-trading criteria. Try refreshing during active market hours or loosening the filters.
+            </div>
+          ) : (
+            <div className="min-w-max">
+              <div className="grid gap-2 border-b bg-muted/20 p-3 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+                <span><strong className="text-foreground">RVOL:</strong> &gt; {minRelativeVolume}x</span>
+                <span><strong className="text-foreground">Avg volume:</strong> &gt; {formatVolume(minAverageDailyVolume)}</span>
+                <span><strong className="text-foreground">Price:</strong> CAD {minPrice}–{maxPrice}</span>
+                <span><strong className="text-foreground">ATR(14):</strong> &gt; {minAtrPercent}% of price</span>
+              </div>
+              <DayTradingScreenerTable items={data.items} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

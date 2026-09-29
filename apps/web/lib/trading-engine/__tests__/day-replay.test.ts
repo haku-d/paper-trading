@@ -883,7 +883,7 @@ describe("buildDayReplayTimelineFromRules", () => {
 
   it("exits at the profile day-end forced exit before a later observation deadline", () => {
     const analyze = alwaysTriggeringAnalyze();
-    const start = Math.floor(new Date("2026-09-15T19:25:00.000Z").getTime() / 1000);
+    const start = Math.floor(new Date("2026-09-15T19:05:00.000Z").getTime() / 1000);
     const profile = {
       ...DEFAULT_TRADING_PROFILE,
       observation: { ...DEFAULT_TRADING_PROFILE.observation, windowBars: 10 },
@@ -908,7 +908,7 @@ describe("buildDayReplayTimelineFromRules", () => {
       intradayBars: bars,
     }, { analyze: analyze as never });
 
-    expect(timeline[5].barTime).toBe("2026-09-15T19:50:00.000Z");
+    expect(timeline[5].barTime).toBe("2026-09-15T19:30:00.000Z");
     expect(timeline[5]).toMatchObject({ decision: "EXIT_EOD", positionState: "CLOSED", realizedPnl: "20.0000" });
     expect(timeline[5].trade).toMatchObject({ exitReason: "eod", exitDetail: "End-of-day forced exit time reached" });
   });

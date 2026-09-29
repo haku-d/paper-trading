@@ -6,6 +6,7 @@
 
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { monitorAccountDailyLoss } from "@/lib/trading-engine/daily-loss-monitor";
 import { isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
 
 let _interval: ReturnType<typeof setInterval> | null = null;
@@ -55,6 +56,17 @@ export async function recordSnapshots(options: EquitySnapshotterOptions = {}): P
           snapshotAt: new Date(),
         },
       });
+
+      const monitorResult = await monitorAccountDailyLoss({ accountId: account.id });
+      if (monitorResult.outcome === "HALTED") {
+        console.warn("[EquitySnapshotter] Daily loss limit breached; account entries paused", {
+          accountId: account.id,
+          killSwitchId: monitorResult.killSwitchId,
+          lossPercent: monitorResult.lossPercent,
+          thresholdPercent: monitorResult.thresholdPercent,
+          created: monitorResult.created,
+        });
+      }
     } catch (err) {
       console.error(`[EquitySnapshotter] Failed for account ${account.id}:`, err);
     }

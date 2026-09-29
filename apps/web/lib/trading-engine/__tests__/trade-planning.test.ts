@@ -86,7 +86,7 @@ describe("buildDeterministicTradePlan", () => {
       policyVersionId: "risk-policy.v1",
       symbol: "SHOP.TO",
       direction: "LONG",
-      timeExitAt: "2026-09-08T19:50:00.000Z",
+      timeExitAt: "2026-09-08T19:30:00.000Z",
       // Bar-aligned deadline: end of entry bar (14:05) + 3 observation bars
       // = 14:20. The previous ms-aligned formula produced 14:15 which landed
       // in the same wall-clock window as the entry bar's close.
@@ -167,7 +167,7 @@ describe("buildDeterministicTradePlan", () => {
 
     expect(result.outcome).toBe("PLANNED");
     if (result.outcome !== "PLANNED") return;
-    expect(result.plan.timeExitAt).toBe("2026-12-24T17:50:00.000Z");
+    expect(result.plan.timeExitAt).toBe("2026-12-24T17:30:00.000Z");
   });
 
   it("rounds quantity down to the lot size and keeps every leg full-position sized", () => {

@@ -14,8 +14,13 @@ vi.mock("@/lib/market-data/market-data-service", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/daily-loss-monitor", () => ({
+  monitorAccountDailyLoss: vi.fn(),
+}));
+
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
+import { monitorAccountDailyLoss } from "@/lib/trading-engine/daily-loss-monitor";
 
 type EquitySnapshotterModule = typeof import("@/lib/trading/equity-snapshotter");
 
@@ -29,10 +34,12 @@ describe("equity-snapshotter", () => {
   const mdsMock = marketDataService as unknown as {
     getQuotes: ReturnType<typeof vi.fn>;
   };
+  const monitorMock = monitorAccountDailyLoss as ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    monitorMock.mockResolvedValue({ outcome: "OK", accountId: "acct-1" });
     vi.resetModules();
     snapshotter = await import("@/lib/trading/equity-snapshotter");
   });
@@ -77,6 +84,7 @@ describe("equity-snapshotter", () => {
         }),
       }),
     );
+    expect(monitorMock).toHaveBeenCalledWith({ accountId: "acct-1" });
   });
 
   it("restricts snapshotting to the selected account when accountId is specified", async () => {
@@ -102,6 +110,7 @@ describe("equity-snapshotter", () => {
         }),
       }),
     );
+    expect(monitorMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
   });
 
   it("records snapshots directly via recordSnapshots with accountId", async () => {
@@ -152,6 +161,33 @@ describe("equity-snapshotter", () => {
         }),
       }),
     );
+  });
+
+  it("logs when daily loss monitor halts an account", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.setSystemTime(new Date("2024-01-08T15:00:00.000Z")); // Monday 10:00 Toronto
+    prismaMock.account.findMany.mockResolvedValue([
+      { id: "acct-1", cashBalance: "1000" },
+    ]);
+    prismaMock.position.findMany.mockResolvedValue([]);
+    monitorMock.mockResolvedValueOnce({
+      outcome: "HALTED",
+      accountId: "acct-1",
+      killSwitchId: "kill-1",
+      lossPercent: 2.1,
+      thresholdPercent: 2,
+      created: true,
+    });
+
+    await snapshotter.recordSnapshots();
+
+    expect(warnSpy).toHaveBeenCalledWith("[EquitySnapshotter] Daily loss limit breached; account entries paused", {
+      accountId: "acct-1",
+      killSwitchId: "kill-1",
+      lossPercent: 2.1,
+      thresholdPercent: 2,
+      created: true,
+    });
   });
 
   it("logs account-scoped errors and continues processing other accounts", async () => {

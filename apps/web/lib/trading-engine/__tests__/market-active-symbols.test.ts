@@ -21,6 +21,7 @@ import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import {
   getDayGainersMarketSymbols,
+  getDayTradingScannerItems,
   getMandateEligibleMarketSymbols,
   getMostActiveMarketSymbols,
   screenMarketSymbols,
@@ -82,6 +83,17 @@ function makeDailyBars(close = 10, volume = 500_000, length = 20) {
     open: close,
     high: close,
     low: close,
+    close,
+    volume,
+  }));
+}
+
+function makeVolatileDailyBars(close = 12.5, volume = 1_200_000, length = 25) {
+  return Array.from({ length }, (_, index) => ({
+    time: 1_700_000_000 + index * 86_400,
+    open: close - 0.1,
+    high: close + 0.35,
+    low: close - 0.35,
     close,
     volume,
   }));
@@ -311,6 +323,100 @@ describe("screenMarketSymbols", () => {
       count: 75,
       priceMin: DEFAULT_TRADING_PROFILE.mandate.minPriceCad,
       priceMax: DEFAULT_TRADING_PROFILE.mandate.maxPriceCad,
+    });
+  });
+});
+
+describe("getDayTradingScannerItems", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns TSX common shares matching day-trading criteria", async () => {
+    marketDataMock.screenSymbols.mockResolvedValue([
+      makeCandidate("PASS.TO", 12.5, 3_000_000),
+      makeCandidate("LOWRVOL.TO", 12.5, 900_000),
+      makeCandidate("EXPENSIVE.TO", 45, 5_000_000),
+      makeCandidate("ETF", 12.5, 5_000_000),
+    ]);
+    marketDataMock.getQuote.mockImplementation(async (symbol: string) => {
+      const price = symbol === "EXPENSIVE.TO" ? 45 : 12.5;
+      return {
+        ...makeQuote(symbol, price),
+        previousClose: 12,
+        open: 12.36,
+        volume: symbol === "LOWRVOL.TO" ? 1_500_000 : 3_000_000,
+        avgVolume: 1_200_000,
+        marketState: "CLOSED" as const,
+        preMarketChangePercent: 8,
+      };
+    });
+    marketDataMock.getBars.mockImplementation(async (_symbol: string, interval: string) => ({
+      bars: interval === "1d"
+        ? makeVolatileDailyBars(12.5, 1_200_000)
+        : makeDailyBars(12.5, 100_000, 12),
+    }));
+
+    const rows = await getDayTradingScannerItems({ limit: 10 });
+
+    expect(rows).toMatchObject([
+      {
+        symbol: "PASS.TO",
+        price: 12.5,
+        gapPercent: 8,
+        gapSource: "pre_market",
+        relativeVolume: 2.5,
+        atrPercent: 5.6,
+        rank: 1,
+      },
+    ]);
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 100,
+      priceMin: 2,
+      priceMax: 30,
+    });
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("PASS.TO");
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("LOWRVOL.TO");
+    expect(marketDataMock.getQuote).toHaveBeenCalledWith("EXPENSIVE.TO");
+    expect(marketDataMock.getQuote).not.toHaveBeenCalledWith("ETF");
+  });
+
+  it("uses custom day-trading criteria for price band and filters", async () => {
+    marketDataMock.screenSymbols.mockResolvedValue([
+      makeCandidate("PASS.TO", 8, 4_000_000),
+      makeCandidate("LOWATR.TO", 8, 4_000_000),
+      makeCandidate("LOWRVOL.TO", 8, 2_000_000),
+    ]);
+    marketDataMock.getQuote.mockImplementation(async (symbol: string) => ({
+      ...makeQuote(symbol, 8),
+      volume: symbol === "LOWRVOL.TO" ? 2_000_000 : 4_000_000,
+      avgVolume: 1_000_000,
+      marketState: "CLOSED" as const,
+    }));
+    marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string) => ({
+      bars: interval === "1d"
+        ? makeVolatileDailyBars(8, 1_000_000).map((bar) => symbol === "LOWATR.TO" ? { ...bar, high: 8.04, low: 7.96 } : bar)
+        : makeDailyBars(8, 100_000, 12),
+    }));
+
+    const rows = await getDayTradingScannerItems({
+      limit: 10,
+      criteria: {
+        minRelativeVolume: 3,
+        minAverageDailyVolume: 900_000,
+        minPrice: 5,
+        maxPrice: 10,
+        minAtrPercent: 5,
+      },
+    });
+
+    expect(rows.map((row) => row.symbol)).toEqual(["PASS.TO"]);
+    expect(marketDataMock.screenSymbols).toHaveBeenCalledWith({
+      sortField: "dayvolume",
+      count: 100,
+      priceMin: 5,
+      priceMax: 10,
     });
   });
 });

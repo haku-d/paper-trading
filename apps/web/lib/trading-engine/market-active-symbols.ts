@@ -181,6 +181,30 @@ function calculateActivityScore(input: {
   return Math.round(percentAdvScore + accelerationScore + velocityScore + moveScore + structureScore);
 }
 
+function calculateDayTradingScore(input: {
+  relativeVolume: number;
+  averageDailyVolume: number;
+  atrPercent: number;
+}): number {
+  const rvolScore = Math.min(input.relativeVolume / 5, 1) * 45;
+  const liquidityScore = Math.min(input.averageDailyVolume / 5_000_000, 1) * 25;
+  const atrScore = Math.min(input.atrPercent / 5, 1) * 30;
+
+  return Math.round(rvolScore + liquidityScore + atrScore);
+}
+
+function getPremarketOrOpenGapPercent(quote: Quote): { gapPercent: number | null; gapSource: DayTradingScannerItem["gapSource"] } {
+  if (typeof quote.preMarketChangePercent === "number" && Number.isFinite(quote.preMarketChangePercent)) {
+    return { gapPercent: quote.preMarketChangePercent, gapSource: "pre_market" };
+  }
+
+  if (quote.previousClose > 0 && quote.open > 0) {
+    return { gapPercent: ((quote.open - quote.previousClose) / quote.previousClose) * 100, gapSource: "open" };
+  }
+
+  return { gapPercent: null, gapSource: "open" };
+}
+
 export interface ProfileActivityScannerItem {
   symbol: string;
   shortName: string;
@@ -206,6 +230,40 @@ export interface ProfileActivityScannerItem {
   activityScore: number;
   rank: number;
 }
+
+export interface DayTradingScannerItem {
+  symbol: string;
+  shortName: string;
+  exchange: string;
+  currency: string;
+  price: number;
+  changePercent: number;
+  gapPercent: number | null;
+  gapSource: "pre_market" | "open";
+  volume: number;
+  averageDailyVolume: number;
+  relativeVolume: number;
+  atr14: number;
+  atrPercent: number;
+  activityScore: number;
+  rank: number;
+}
+
+export interface DayTradingScannerCriteria {
+  minRelativeVolume: number;
+  minAverageDailyVolume: number;
+  minPrice: number;
+  maxPrice: number;
+  minAtrPercent: number;
+}
+
+export const DEFAULT_DAY_TRADING_SCANNER_CRITERIA: DayTradingScannerCriteria = {
+  minRelativeVolume: 2,
+  minAverageDailyVolume: 1_000_000,
+  minPrice: 2,
+  maxPrice: 30,
+  minAtrPercent: 2,
+};
 
 export type MandateEligibleMarketSymbolsOptions = Omit<ScreenMarketSymbolsOptions, "userId"> & {
   /** User id for DB profile lookup. Optional when `profile` is provided. */
@@ -344,6 +402,89 @@ export async function getProfileActivityScannerItems(options: MandateEligibleMar
     } catch (error) {
       console.warn(
         "[market-active-symbols] Failed profile activity scan; skipping symbol",
+        { symbol, error: error instanceof Error ? error.message : String(error) },
+      );
+    }
+  }
+
+  return rows
+    .sort((left, right) => right.activityScore - left.activityScore)
+    .slice(0, limit)
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
+export async function getDayTradingScannerItems(options: {
+  limit?: number;
+  candidateLimit?: number;
+  sortBy?: ScreenerSortField;
+  criteria?: Partial<DayTradingScannerCriteria>;
+} = {}): Promise<DayTradingScannerItem[]> {
+  const limit = options.limit ?? 50;
+  const sortBy: ScreenerSortField = options.sortBy ?? "dayvolume";
+  const criteria = { ...DEFAULT_DAY_TRADING_SCANNER_CRITERIA, ...options.criteria };
+  const candidateLimit = options.candidateLimit ?? Math.max(limit * 10, limit);
+  const candidates = await marketDataService.screenSymbols({
+    sortField: sortBy,
+    count: candidateLimit,
+    priceMin: criteria.minPrice,
+    priceMax: criteria.maxPrice,
+  });
+  const symbols = filterTsxCommonShares(candidates, candidateLimit);
+  const rows: DayTradingScannerItem[] = [];
+
+  for (const symbol of symbols) {
+    const candidate = candidates.find((item) => item.symbol.trim().toUpperCase() === symbol);
+
+    try {
+      const [quote, intraday, daily] = await Promise.all([
+        marketDataService.getQuote(symbol),
+        marketDataService.getBars(symbol, "5m", "1d"),
+        marketDataService.getBars(symbol, "1d", "1y"),
+      ]);
+      const completedDailyBars = getCompletedDailyBarsForMandate(daily.bars, quote.marketState, new Date());
+      const dailyFeatures = calculateTechnicalFeatures(completedDailyBars, quote);
+      const price = quote.price > 0 ? quote.price : candidate?.regularMarketPrice ?? 0;
+      const lastDailyBars = completedDailyBars.slice(-20);
+      const averageDailyVolume = average(lastDailyBars.map((bar) => bar.volume))
+        ?? quote.avgVolume
+        ?? candidate?.averageDailyVolume3Month
+        ?? 0;
+      const sessionVolume = sum(intraday.bars.map((bar) => bar.volume));
+      const currentVolume = Math.max(quote.volume ?? 0, candidate?.volume ?? 0, sessionVolume);
+      const relativeVolume = averageDailyVolume > 0 ? currentVolume / averageDailyVolume : null;
+      const { gapPercent, gapSource } = getPremarketOrOpenGapPercent(quote);
+      const atr14 = dailyFeatures?.atr14 ?? null;
+      const atrPercent = atr14 && price > 0 ? (atr14 / price) * 100 : null;
+
+      if (price < criteria.minPrice || price > criteria.maxPrice) continue;
+      if (averageDailyVolume < criteria.minAverageDailyVolume) continue;
+      if (!relativeVolume || relativeVolume <= criteria.minRelativeVolume) continue;
+      if (!atr14 || !atrPercent || atrPercent < criteria.minAtrPercent) continue;
+
+      rows.push({
+        symbol,
+        shortName: quote.shortName || quote.longName || candidate?.shortName || symbol,
+        exchange: quote.exchange || quote.exchangeName || candidate?.exchange || "",
+        currency: quote.currency || candidate?.currency || "CAD",
+        price: round(price) ?? price,
+        changePercent: round(quote.changePercent) ?? quote.changePercent,
+        gapPercent: round(gapPercent) ?? gapPercent,
+        gapSource,
+        volume: Math.round(currentVolume),
+        averageDailyVolume: Math.round(averageDailyVolume),
+        relativeVolume: round(relativeVolume) ?? relativeVolume,
+        atr14: round(atr14) ?? atr14,
+        atrPercent: round(atrPercent) ?? atrPercent,
+        activityScore: calculateDayTradingScore({
+          relativeVolume,
+          averageDailyVolume,
+          atrPercent,
+        }),
+        rank: 0,
+      });
+    } catch (error) {
+      console.warn(
+        "[market-active-symbols] Failed day-trading scan; skipping symbol",
         { symbol, error: error instanceof Error ? error.message : String(error) },
       );
     }

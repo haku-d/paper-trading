@@ -21,6 +21,8 @@ import { type EntryPlannerInput } from "@/lib/validations/analysis";
 import { type TradingProfileSnapshot } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
 import { type Bar, type Quote } from "@/lib/market-data/types";
+import { type TradeCandidateSignal } from "./trade-candidate-markers";
+import { buildChartSignalAllocationPreview, type ChartSignalAllocationPreview, type ChartSignalQualityDecision } from "./chart-signal-entry";
 import { z } from "zod";
 
 type PlannedOrder = z.infer<typeof PlannedOrderSchema>;
@@ -38,11 +40,12 @@ function db(): AutonomousPaperEnginePrisma {
 export type AutonomousPaperLifecycleResult =
   | { outcome: "DISABLED" }
   | { outcome: "BLOCKED"; reasonCodes: string[] }
-  | { outcome: "RISK_REJECTED"; decision: RiskDecision }
+  | { outcome: "RISK_REJECTED"; decision: RiskDecision; allocationPreview?: ChartSignalAllocationPreview }
   | { outcome: "PLANNING_REJECTED"; reasonCodes: string[] }
   | {
       outcome: "ENTRY_CREATED";
       riskDecision: Extract<RiskDecision, { outcome: "APPROVE" }>;
+      allocationPreview: ChartSignalAllocationPreview;
       riskDecisionRecordId: string;
       reservationId: string;
       planId: string;
@@ -371,6 +374,17 @@ export async function createAutonomousPaperEntry(input: {
     occurredAt: input.asOf,
   });
 
+  const allocationPreview = buildChartSignalAllocationPreview(input.risk);
+  console.log("[AutonomousPaperEngine] Allocation preview", {
+    symbol: allocationPreview.symbol,
+    outcome: allocationPreview.outcome,
+    approvedQty: allocationPreview.approvedQty,
+    riskAmount: allocationPreview.riskAmount,
+    buyingPowerRequired: allocationPreview.buyingPowerRequired,
+    buyingPowerPercentOfEquity: allocationPreview.buyingPowerPercentOfEquity,
+    reasonCodes: allocationPreview.reasonCodes,
+  });
+
   const riskDecision = evaluateRiskDecision(input.risk);
   const riskDecisionRecord = await persistRiskDecisionRecord({
     accountId: input.accountId,
@@ -400,7 +414,7 @@ export async function createAutonomousPaperEntry(input: {
       symbol: input.risk.candidate.symbol,
       reasonCodes: riskDecision.reasonCodes,
     });
-    return { outcome: "RISK_REJECTED", decision: riskDecision };
+    return { outcome: "RISK_REJECTED", decision: riskDecision, allocationPreview };
   }
 
   const reservation = await reserveRiskForApprovedDecision({
@@ -534,6 +548,7 @@ export async function createAutonomousPaperEntry(input: {
   return {
     outcome: "ENTRY_CREATED",
     riskDecision,
+    allocationPreview,
     riskDecisionRecordId: riskDecisionRecord.id,
     reservationId: reservation.reservation.id,
     planId: planRecord.id,
@@ -710,44 +725,34 @@ export async function closeAutonomousPaperTrade(input: {
   };
 }
 
-export async function executeAutonomousPaperEntryFromAnalysis(input: {
+type AutonomousEntrySetup = "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK";
+
+type PreparedAutonomousEntryInput = {
   userId: string;
   accountId: string;
   symbol: string;
   analysisId: string;
-  decisionEvidence: RulesBasedDecisionEvidence;
+  strategyVersionId: string;
+  setup: AutonomousEntrySetup;
   quote: Quote;
   bars: Bar[];
   dailyBars?: Bar[];
-  planner?: EntryPlannerInput;
   tradingProfile: TradingProfileSnapshot;
-  asOf?: Date;
+  riskProfile?: TradingProfileSnapshot;
+  asOf: Date;
   sessionId?: string;
   enabled?: boolean;
-}): Promise<AutonomousPaperLifecycleResult | null> {
-  const asOf = input.asOf ?? new Date();
-  const triggeredSignal = input.decisionEvidence.setupSignals.find((s) => s.state === "triggered");
-  if (!triggeredSignal) return null;
+  entryPrice: number;
+  stopPrice: number;
+  targetPrice: number;
+  score: number;
+  scoreFactors: unknown;
+  evidence: Record<string, string | number | boolean | null>;
+  reason: string;
+  barTime?: Date;
+};
 
-  const qualityPassed = Boolean(input.decisionEvidence.quality?.passed);
-  const earlyEntry = evaluateEarlyEntryOverride(input.decisionEvidence, input.tradingProfile);
-  if (!qualityPassed && !earlyEntry.allowed) return null;
-
-  const setupNameMap: Record<SetupName, "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK"> = {
-    breakout: "BREAKOUT",
-    breakout_retest: "BREAKOUT_RETEST",
-    vwap_reclaim: "VWAP_RECLAIM",
-    pullback_in_trend: "TREND_PULLBACK",
-    range_break_compression: "RANGE_BREAK",
-  };
-  const setup = setupNameMap[triggeredSignal.setup] ?? "BREAKOUT";
-
-  const latestClose = input.quote.price > 0 ? input.quote.price : (input.bars.at(-1)?.close ?? 0);
-  const atr = Number(triggeredSignal.evidence.atr14 ?? latestClose * 0.02);
-  const entryPrice = input.planner?.entryPrice ?? latestClose;
-  const stopPrice = input.planner?.stopLossPrice ?? Math.max(0.01, entryPrice - atr);
-  const targetPrice = input.planner?.targetPrice ?? (entryPrice + (entryPrice - stopPrice) * 2);
-
+async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntryInput): Promise<AutonomousPaperLifecycleResult> {
   const account = await prisma.account.findUnique({
     where: { id: input.accountId },
     select: { id: true, currency: true, cashBalance: true, initialBalance: true },
@@ -785,27 +790,17 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
     ? dailyBars.slice(-20).reduce((sum, b) => sum + b.volume, 0) / Math.min(dailyBars.length, 20)
     : input.quote.volume || 1_000_000;
 
-  const riskProfile = earlyEntry.allowed && earlyEntry.riskMultiplier !== 1
-    ? {
-      ...input.tradingProfile,
-      risk: {
-        ...input.tradingProfile.risk,
-        riskPerTradePct: input.tradingProfile.risk.riskPerTradePct * earlyEntry.riskMultiplier,
-      },
-    }
-    : input.tradingProfile;
-
   const riskInput: RiskEvaluationInput = {
     candidate: {
       analysisId: input.analysisId,
       userId: input.userId,
       accountId: input.accountId,
       symbol: input.symbol,
-      strategyVersion: "rules-mvp-1",
+      strategyVersion: input.strategyVersionId,
       profileVersionId: input.tradingProfile.profileVersionId,
-      barTime: asOf.toISOString(),
+      barTime: (input.barTime ?? input.asOf).toISOString(),
       qualityPassed: true as const,
-      score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
+      score: input.score,
     },
     account: {
       id: input.accountId,
@@ -816,9 +811,9 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
     proposedTrade: {
       symbol: input.symbol,
       direction: "long",
-      entryPrice: entryPrice.toFixed(4),
-      stopPrice: stopPrice.toFixed(4),
-      targetPrice: targetPrice.toFixed(4),
+      entryPrice: input.entryPrice.toFixed(4),
+      stopPrice: input.stopPrice.toFixed(4),
+      targetPrice: input.targetPrice.toFixed(4),
       latestPrice: input.quote.price.toFixed(4),
       estimatedSlippageBps: 10,
     },
@@ -839,46 +834,47 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
       killSwitchActive: false,
       inputsStale: false,
     },
-    profile: riskProfile,
-    asOf: asOf.toISOString(),
+    profile: input.riskProfile ?? input.tradingProfile,
+    asOf: input.asOf.toISOString(),
   };
 
-  const expiresAt = new Date(asOf.getTime() + 10 * 60 * 1000);
+  const expiresAt = new Date(input.asOf.getTime() + 10 * 60 * 1000);
+  const barTime = input.barTime ?? input.asOf;
   const decisionRecords = await ensureAutonomousDecisionRecords({
     analysisId: input.analysisId,
     profile: input.tradingProfile,
     symbol: input.symbol,
-    setup,
-    barTime: asOf,
-    entryPrice,
-    stopPrice,
-    targetPrice,
+    setup: input.setup,
+    barTime,
+    entryPrice: input.entryPrice,
+    stopPrice: input.stopPrice,
+    targetPrice: input.targetPrice,
     expiresAt,
-    evidence: triggeredSignal.evidence,
-    score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
-    scoreFactors: input.decisionEvidence.quality?.scoreCard?.factors ?? [],
+    evidence: input.evidence,
+    score: input.score,
+    scoreFactors: input.scoreFactors,
   });
 
   const signalContract = {
     contractVersion: STRATEGY_CONTRACT_VERSION as typeof STRATEGY_CONTRACT_VERSION,
     signalId: decisionRecords.signalId,
     profileVersionId: input.tradingProfile.profileVersionId,
-    strategyVersionId: "rules-mvp-1",
-    setup,
+    strategyVersionId: input.strategyVersionId,
+    setup: input.setup,
     direction: "LONG" as const,
     symbol: input.symbol,
-    barTime: asOf.toISOString(),
+    barTime: barTime.toISOString(),
     state: "TRIGGERED" as const,
-    triggerPrice: entryPrice.toFixed(4),
-    invalidationPrice: stopPrice.toFixed(4),
-    targetPrice: targetPrice.toFixed(4),
+    triggerPrice: input.entryPrice.toFixed(4),
+    invalidationPrice: input.stopPrice.toFixed(4),
+    targetPrice: input.targetPrice.toFixed(4),
     expiresAt: expiresAt.toISOString(),
     evidence: [
       {
-        code: `SETUP_${setup}_TRIGGERED`,
+        code: `SETUP_${input.setup}_TRIGGERED`,
         passed: true,
-        message: triggeredSignal.reasons[0] ?? `${setup} triggered`,
-        measured: (triggeredSignal.evidence ?? {}) as Record<string, string | number | boolean | null>,
+        message: input.reason,
+        measured: input.evidence,
       },
     ],
   };
@@ -895,15 +891,193 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
     },
   };
 
-  const sessionId = input.sessionId ?? await ensureMarketSession(asOf);
+  const sessionId = input.sessionId ?? await ensureMarketSession(input.asOf);
 
   return createAutonomousPaperEntry({
     enabled: input.enabled ?? true,
     accountId: input.accountId,
     sessionId,
-    strategyVersionId: "rules-mvp-1",
+    strategyVersionId: input.strategyVersionId,
     risk: riskInput,
     planning: planningInput,
+    asOf: input.asOf,
+  });
+}
+
+function chartSignalSetup(signal: TradeCandidateSignal): AutonomousEntrySetup | null {
+  if (signal.direction !== "in" || signal.strength === "watch") return null;
+  switch (signal.id) {
+    case "momentum_breakout":
+    case "breakout_candidate":
+    case "volume_expansion":
+      return "BREAKOUT";
+    case "range_expansion":
+      return "RANGE_BREAK";
+    case "vwap_reclaim":
+      return "VWAP_RECLAIM";
+    case "sma_reclaim":
+      return "TREND_PULLBACK";
+    case "candle_pattern_entry":
+      return "BREAKOUT_RETEST";
+    default:
+      return null;
+  }
+}
+
+function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = signal.evidence[key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
+  }
+  return null;
+}
+
+function deriveChartSignalPrices(input: {
+  signal: TradeCandidateSignal;
+  quote: Quote;
+  bars: Bar[];
+  planner?: EntryPlannerInput;
+  profile: TradingProfileSnapshot;
+}): { entryPrice: number; stopPrice: number; targetPrice: number } {
+  const latestBar = input.bars.at(-1);
+  const entryPrice = input.planner?.entryPrice ?? (input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0);
+  const evidenceStop = finiteEvidenceNumber(input.signal, ["compressedLow", "support", "sma", "vwap", "low"]);
+  const fallbackStop = Math.max(0.01, entryPrice - Math.max(entryPrice * 0.02, input.profile.quality.minStopCents / 100));
+  const stopPrice = input.planner?.stopLossPrice ?? (evidenceStop && evidenceStop < entryPrice ? evidenceStop : fallbackStop);
+  const targetPrice = input.planner?.targetPrice ?? (entryPrice + (entryPrice - stopPrice) * input.profile.quality.minRewardRisk);
+  return { entryPrice, stopPrice, targetPrice };
+}
+
+export async function executeAutonomousPaperEntryFromChartSignal(input: {
+  userId: string;
+  accountId: string;
+  symbol: string;
+  analysisId: string;
+  signal: TradeCandidateSignal;
+  quality: ChartSignalQualityDecision;
+  quote: Quote;
+  bars: Bar[];
+  dailyBars?: Bar[];
+  planner?: EntryPlannerInput;
+  tradingProfile: TradingProfileSnapshot;
+  asOf?: Date;
+  sessionId?: string;
+  enabled?: boolean;
+}): Promise<AutonomousPaperLifecycleResult | null> {
+  if (!input.quality.passed) return null;
+  const setup = chartSignalSetup(input.signal);
+  if (!setup) return null;
+  const asOf = input.asOf ?? new Date();
+  const { entryPrice, stopPrice, targetPrice } = deriveChartSignalPrices({
+    signal: input.signal,
+    quote: input.quote,
+    bars: input.bars,
+    planner: input.planner,
+    profile: input.tradingProfile,
+  });
+  const evidence = {
+    markerId: input.signal.id,
+    markerDirection: input.signal.direction,
+    markerStrength: input.signal.strength,
+    markerConfidence: input.signal.confidence,
+    markerTime: input.signal.time,
+    markerBarIndex: input.signal.barIndex,
+    ...input.signal.evidence,
+  } satisfies Record<string, string | number | boolean | null>;
+
+  return executePreparedAutonomousPaperEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    symbol: input.symbol,
+    analysisId: input.analysisId,
+    strategyVersionId: "chart-signal-v1",
+    setup,
+    quote: input.quote,
+    bars: input.bars,
+    dailyBars: input.dailyBars,
+    tradingProfile: input.tradingProfile,
     asOf,
+    sessionId: input.sessionId,
+    enabled: input.enabled,
+    entryPrice,
+    stopPrice,
+    targetPrice,
+    score: input.quality.score,
+    scoreFactors: input.quality.factors,
+    evidence,
+    reason: input.signal.reasons[0] ?? `${input.signal.id} triggered`,
+    barTime: new Date(input.signal.time * 1000),
+  });
+}
+
+export async function executeAutonomousPaperEntryFromAnalysis(input: {
+  userId: string;
+  accountId: string;
+  symbol: string;
+  analysisId: string;
+  decisionEvidence: RulesBasedDecisionEvidence;
+  quote: Quote;
+  bars: Bar[];
+  dailyBars?: Bar[];
+  planner?: EntryPlannerInput;
+  tradingProfile: TradingProfileSnapshot;
+  asOf?: Date;
+  sessionId?: string;
+  enabled?: boolean;
+}): Promise<AutonomousPaperLifecycleResult | null> {
+  const asOf = input.asOf ?? new Date();
+  const triggeredSignal = input.decisionEvidence.setupSignals.find((s) => s.state === "triggered");
+  if (!triggeredSignal) return null;
+
+  const qualityPassed = Boolean(input.decisionEvidence.quality?.passed);
+  const earlyEntry = evaluateEarlyEntryOverride(input.decisionEvidence, input.tradingProfile);
+  if (!qualityPassed && !earlyEntry.allowed) return null;
+
+  const setupNameMap: Record<SetupName, AutonomousEntrySetup> = {
+    breakout: "BREAKOUT",
+    breakout_retest: "BREAKOUT_RETEST",
+    vwap_reclaim: "VWAP_RECLAIM",
+    pullback_in_trend: "TREND_PULLBACK",
+    range_break_compression: "RANGE_BREAK",
+  };
+  const setup = setupNameMap[triggeredSignal.setup] ?? "BREAKOUT";
+  const latestClose = input.quote.price > 0 ? input.quote.price : (input.bars.at(-1)?.close ?? 0);
+  const atr = Number(triggeredSignal.evidence.atr14 ?? latestClose * 0.02);
+  const entryPrice = input.planner?.entryPrice ?? latestClose;
+  const stopPrice = input.planner?.stopLossPrice ?? Math.max(0.01, entryPrice - atr);
+  const targetPrice = input.planner?.targetPrice ?? (entryPrice + (entryPrice - stopPrice) * 2);
+  const riskProfile = earlyEntry.allowed && earlyEntry.riskMultiplier !== 1
+    ? {
+      ...input.tradingProfile,
+      risk: {
+        ...input.tradingProfile.risk,
+        riskPerTradePct: input.tradingProfile.risk.riskPerTradePct * earlyEntry.riskMultiplier,
+      },
+    }
+    : input.tradingProfile;
+
+  return executePreparedAutonomousPaperEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    symbol: input.symbol,
+    analysisId: input.analysisId,
+    strategyVersionId: "rules-mvp-1",
+    setup,
+    quote: input.quote,
+    bars: input.bars,
+    dailyBars: input.dailyBars,
+    tradingProfile: input.tradingProfile,
+    riskProfile,
+    asOf,
+    sessionId: input.sessionId,
+    enabled: input.enabled,
+    entryPrice,
+    stopPrice,
+    targetPrice,
+    score: input.decisionEvidence.quality?.scoreCard?.total ?? 80,
+    scoreFactors: input.decisionEvidence.quality?.scoreCard?.factors ?? [],
+    evidence: triggeredSignal.evidence,
+    reason: triggeredSignal.reasons[0] ?? `${setup} triggered`,
+    barTime: asOf,
   });
 }

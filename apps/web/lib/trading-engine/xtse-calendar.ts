@@ -205,7 +205,7 @@ export function getXtseSession(at: Date | Clock = systemClock): XtseSession {
 
   const isEarlyClose = isEarlyCloseDate(parts);
   const closeMinute = isEarlyClose ? 13 * 60 : 16 * 60;
-  const forcedExitMinute = isEarlyClose ? 12 * 60 + 50 : 15 * 60 + 50;
+  const forcedExitMinute = closeMinute - 30;
   const entryCloseMinute = Math.min(15 * 60 + 30, closeMinute - 30);
   const currentMinute = minutesSinceMidnight(parts);
   const openMinute = 9 * 60 + 30;

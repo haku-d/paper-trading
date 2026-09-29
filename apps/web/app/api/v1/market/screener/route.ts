@@ -3,7 +3,10 @@ import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { rateLimit } from "@/lib/rate-limit";
-import { getProfileActivityScannerItems } from "@/lib/trading-engine/market-active-symbols";
+import {
+  getDayTradingScannerItems,
+  getProfileActivityScannerItems,
+} from "@/lib/trading-engine/market-active-symbols";
 import { ScreenerQuerySchema } from "@/lib/validations/market";
 
 export async function GET(request: Request) {
@@ -24,6 +27,11 @@ export async function GET(request: Request) {
     region: searchParams.get("region") ?? undefined,
     limit: searchParams.get("limit") ?? undefined,
     mode: searchParams.get("mode") ?? undefined,
+    minRelativeVolume: searchParams.get("minRelativeVolume") ?? undefined,
+    minAverageDailyVolume: searchParams.get("minAverageDailyVolume") ?? undefined,
+    minPrice: searchParams.get("minPrice") ?? undefined,
+    maxPrice: searchParams.get("maxPrice") ?? undefined,
+    minAtrPercent: searchParams.get("minAtrPercent") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -33,7 +41,24 @@ export async function GET(request: Request) {
     );
   }
 
-  const { screen, region, limit, mode } = parsed.data;
+  const {
+    screen,
+    region,
+    limit,
+    mode,
+    minRelativeVolume,
+    minAverageDailyVolume,
+    minPrice,
+    maxPrice,
+    minAtrPercent,
+  } = parsed.data;
+  const dayTradingCriteria = {
+    minRelativeVolume,
+    minAverageDailyVolume,
+    minPrice,
+    maxPrice,
+    minAtrPercent,
+  };
 
   try {
     if (mode === "profile_activity") {
@@ -55,6 +80,31 @@ export async function GET(request: Request) {
           delayed: true,
           disclaimer:
             "Scanner rows are filtered by the active trading-profile mandate. Market data may be delayed or unavailable and is provided for informational use only.",
+        },
+      });
+    }
+
+    if (mode === "day_trading") {
+      const items = await getDayTradingScannerItems({ limit, criteria: dayTradingCriteria });
+
+      return NextResponse.json({
+        screen,
+        region,
+        mode,
+        generatedAt: new Date().toISOString(),
+        items,
+        criteria: {
+          minRelativeVolume,
+          minAverageDailyVolume,
+          minPrice,
+          maxPrice,
+          minAtrPercent,
+        },
+        provider: {
+          name: "yahoo-finance",
+          delayed: true,
+          disclaimer:
+            "Day-trading scanner uses delayed Yahoo Finance data and is provided for informational use only.",
         },
       });
     }
