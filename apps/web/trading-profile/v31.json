@@ -101,7 +101,7 @@
             "maxDailyLossPct": 1.5,
             "maxDrawdownPct": 5,
             "maxPositions": 2,
-            "maxSymbolExposurePct": 35,
+            "maxSymbolExposurePct": 80,
             "maxGrossExposurePct": 100,
             "maxLiquidityParticipationPct": 2,
             "maxSectorExposurePct": 50,
