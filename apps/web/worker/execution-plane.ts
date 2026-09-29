@@ -21,15 +21,17 @@ export interface ExecutionPlaneWorkerConfig {
   shadowScanner: boolean;
   autonomousPaperEngine: boolean;
   scannerUserId?: string | null;
+  scannerAccountId?: string | null;
 }
 
 const DEFAULT_CONFIG: ExecutionPlaneWorkerConfig = {
   orderDispatch: true,
   equitySnapshots: true,
   liveAccountSync: true,
-  shadowScanner: true,
+  shadowScanner: false,
   autonomousPaperEngine: false,
   scannerUserId: null,
+  scannerAccountId: null,
 };
 
 let running = false;
@@ -44,13 +46,16 @@ function envFlag(value: string | undefined): boolean {
 export function resolveExecutionPlaneWorkerConfig(
   env: Record<string, string | undefined> = process.env,
 ): ExecutionPlaneWorkerConfig {
+  const autonomousPaperEngine = envFlag(env.TRADING_ENGINE_AUTONOMOUS_PAPER);
   return {
     orderDispatch: !envFlag(env.TRADING_WORKER_DISABLE_ORDER_DISPATCH),
     equitySnapshots: !envFlag(env.TRADING_WORKER_DISABLE_EQUITY_SNAPSHOTS),
     liveAccountSync: !envFlag(env.TRADING_WORKER_DISABLE_LIVE_ACCOUNT_SYNC),
-    shadowScanner: !envFlag(env.TRADING_WORKER_DISABLE_SHADOW_SCANNER),
-    autonomousPaperEngine: envFlag(env.TRADING_ENGINE_AUTONOMOUS_PAPER),
+    shadowScanner: !envFlag(env.TRADING_WORKER_DISABLE_SHADOW_SCANNER)
+      && (envFlag(env.TRADING_WORKER_ENABLE_SHADOW_SCANNER) || autonomousPaperEngine),
+    autonomousPaperEngine,
     scannerUserId: null,
+    scannerAccountId: null,
   };
 }
 
@@ -68,13 +73,15 @@ export function startExecutionPlaneWorker(
   if (config.orderDispatch) startOrderMonitor();
   if (config.equitySnapshots) startEquitySnapshotter();
   if (config.liveAccountSync) startLiveAccountSyncer();
-  if (config.shadowScanner && config.scannerUserId) {
+  const scannerEnabled = config.shadowScanner || config.autonomousPaperEngine;
+  if (scannerEnabled && config.scannerUserId) {
     startWatchlistScanner({
       userId: config.scannerUserId,
+      accountId: config.scannerAccountId,
       autonomousPaperEngine: config.autonomousPaperEngine,
     });
-  } else if (config.shadowScanner) {
-    console.warn("[ExecutionPlaneWorker] Shadow scanner enabled but no user is selected; start the worker from an authenticated session so analyses can be persisted for that user.");
+  } else if (scannerEnabled) {
+    console.warn("[ExecutionPlaneWorker] Scanner enabled but no user is selected; start the worker from an authenticated session so analyses can be persisted for that user.");
   }
 
   if (config.autonomousPaperEngine) {
@@ -137,7 +144,7 @@ export async function runExecutionPlaneWorker(
     orderDispatch: config.orderDispatch,
     equitySnapshots: config.equitySnapshots,
     liveAccountSync: config.liveAccountSync,
-    shadowScanner: config.shadowScanner,
+    shadowScanner: config.shadowScanner || config.autonomousPaperEngine,
     autonomousPaperEngine: config.autonomousPaperEngine,
   });
   await ensureNewsCrawlerTask();

@@ -5,7 +5,9 @@ import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
 const mocks = vi.hoisted(() => ({
   monitorAccountDailyLoss: vi.fn(),
   executeAutonomousPaperEntryFromChartSignal: vi.fn(),
+  executeAutonomousPaperExitFromChartSignal: vi.fn(),
   detectTradeCandidateSignals: vi.fn(),
+  getOrCreateActiveTradingProfile: vi.fn(),
   orderCount: vi.fn(),
   tradePlanRecordCount: vi.fn(),
   tradeEpisodeCount: vi.fn(),
@@ -34,10 +36,15 @@ vi.mock("@/lib/trading-engine/daily-loss-monitor", () => ({
 
 vi.mock("@/lib/trading-engine/autonomous-paper-engine", () => ({
   executeAutonomousPaperEntryFromChartSignal: mocks.executeAutonomousPaperEntryFromChartSignal,
+  executeAutonomousPaperExitFromChartSignal: mocks.executeAutonomousPaperExitFromChartSignal,
 }));
 
 vi.mock("@/lib/trading-engine/trade-candidate-markers", () => ({
   detectTradeCandidateSignals: mocks.detectTradeCandidateSignals,
+}));
+
+vi.mock("@/lib/trading-engine/trading-profile-repository", () => ({
+  getOrCreateActiveTradingProfile: mocks.getOrCreateActiveTradingProfile,
 }));
 
 import { marketDataService } from "@/lib/market-data/market-data-service";
@@ -301,6 +308,13 @@ describe("runAutonomousChartSignalForSymbol", () => {
       return barsResult(symbol, interval, range, data);
     });
     mocks.detectTradeCandidateSignals.mockReturnValue([entrySignal()]);
+    mocks.getOrCreateActiveTradingProfile.mockResolvedValue({
+      snapshot: {
+        ...DEFAULT_TRADING_PROFILE,
+        profileId: "profile-1",
+        profileVersionId: "profile-version-1",
+      },
+    });
     mocks.orderCount.mockResolvedValue(0);
     mocks.tradePlanRecordCount.mockResolvedValue(0);
     mocks.tradeEpisodeCount.mockResolvedValue(0);
@@ -324,6 +338,12 @@ describe("runAutonomousChartSignalForSymbol", () => {
       tradeId: "trade-1",
       entryOrderId: "order-1",
     });
+    mocks.executeAutonomousPaperExitFromChartSignal.mockResolvedValue({
+      outcome: "EXIT_CREATED",
+      tradeId: "trade-1",
+      exitOrderId: "exit-order-1",
+      reasonCodes: [],
+    });
   });
 
   it("requires an account before autonomous chart-signal execution", async () => {
@@ -345,6 +365,11 @@ describe("runAutonomousChartSignalForSymbol", () => {
     expect(result).toMatchObject({ outcome: "ENTRY_CREATED", symbol: "SHOP.TO", lifecycle: { entryOrderId: "order-1" } });
     expect(mocks.detectTradeCandidateSignals).toHaveBeenCalledWith(expect.any(Array), { activeLastBar: false });
     expect(mocks.orderCount).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ accountId: "account-1", symbol: "SHOP.TO" }) }));
+    expect(mocks.getOrCreateActiveTradingProfile).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "account-1",
+      actorId: "user-1",
+    });
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).toHaveBeenCalledWith(expect.objectContaining({
       userId: "user-1",
       accountId: "account-1",
@@ -352,8 +377,36 @@ describe("runAutonomousChartSignalForSymbol", () => {
       analysisId: `chart-signal:SHOP.TO:${bar(29).time}`,
       signal: expect.objectContaining({ id: "momentum_breakout" }),
       quality: expect.objectContaining({ passed: true }),
+      tradingProfile: expect.objectContaining({
+        profileId: "profile-1",
+        profileVersionId: "profile-version-1",
+      }),
       asOf,
       enabled: true,
+    }));
+  });
+
+  it("uses an explicitly supplied trading profile without resolving the active account profile", async () => {
+    const suppliedProfile = {
+      ...DEFAULT_TRADING_PROFILE,
+      profileId: "supplied-profile",
+      profileVersionId: "supplied-version",
+    };
+
+    await runAutonomousChartSignalForSymbol({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      asOf,
+      tradingProfile: suppliedProfile,
+    });
+
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).toHaveBeenCalledWith(expect.objectContaining({
+      tradingProfile: expect.objectContaining({
+        profileId: "supplied-profile",
+        profileVersionId: "supplied-version",
+      }),
     }));
   });
 
@@ -386,7 +439,36 @@ describe("runAutonomousChartSignalForSymbol", () => {
     }));
   });
 
-  it("logs out signals and does not create entries for out-only signals", async () => {
+  it("creates an exit order when an out signal appears for an open trade", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    const outSignal = entrySignal({ id: "candle_pattern_exit", direction: "out", confidence: 80 });
+    mocks.detectTradeCandidateSignals.mockReturnValueOnce([outSignal]);
+
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      asOf,
+      sequenceState: { hasOpenTrade: true, hasOpenPosition: true },
+    });
+
+    expect(result).toMatchObject({ outcome: "EXIT_CREATED", symbol: "SHOP.TO", lifecycle: { exitOrderId: "exit-order-1" } });
+    expect(mocks.executeAutonomousPaperExitFromChartSignal).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      signal: outSignal,
+      asOf,
+    });
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Exit signal selected", expect.objectContaining({
+      symbol: "SHOP.TO",
+      markerId: "candle_pattern_exit",
+      direction: "out",
+    }));
+  });
+
+  it("logs out signals and does not create entries for out-only signals when no trade is open", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
     mocks.detectTradeCandidateSignals.mockReturnValueOnce([
       entrySignal({ id: "vwap_loss_exit", direction: "out", confidence: 70 }),

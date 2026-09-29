@@ -36,6 +36,18 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
   return watchlistSymbols;
 }
 
+function autonomousResultLogFields(result: Awaited<ReturnType<typeof runAutonomousChartSignalForSymbol>>) {
+  return {
+    result: result.outcome,
+    ...("reasonCodes" in result ? { reasonCodes: result.reasonCodes } : {}),
+    ...("reason" in result ? { reason: result.reason } : {}),
+    ...("sequenceOutcome" in result ? { sequenceOutcome: result.sequenceOutcome } : {}),
+    ...("quality" in result ? { rejectedReasons: result.quality.rejectedReasons, score: result.quality.score } : {}),
+    ...("lifecycle" in result ? { lifecycleOutcome: result.lifecycle.outcome } : {}),
+    ...("error" in result ? { error: result.error } : {}),
+  };
+}
+
 export async function runWatchlistScannerTick(options: WatchlistScannerOptions): Promise<string[]> {
   if (options.enforceMarketHours) {
     const session = getXtseSession(options.clock ?? systemClock);
@@ -67,7 +79,7 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
           symbol,
           scannedAt: scannedAt.toISOString(),
           elapsedMs: Date.now() - startedAtMs,
-          result: result.outcome,
+          ...autonomousResultLogFields(result),
         });
       } else {
         const result = await runShadowAnalysisForSymbol({

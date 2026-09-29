@@ -100,6 +100,35 @@ type QualityDecisionRow = {
   decidedAt: Date;
   reasonCodes: unknown;
   inputSnapshot: unknown;
+  signal?: {
+    setup: string;
+    direction: string;
+    state: string;
+    triggerPrice: Decimal;
+    invalidationPrice: Decimal;
+    targetPrice: Decimal;
+    evidence: unknown;
+    reasonCodes: unknown;
+  } | null;
+  scoreCard?: {
+    total: number;
+    factors: unknown;
+  } | null;
+  riskDecisions?: Array<{
+    id: string;
+    outcome: string;
+    reasonCodes: unknown;
+    decidedAt: Date;
+  }>;
+  tradePlans?: Array<{
+    id: string;
+    status: string;
+    createdAt: Date;
+    orderLegs?: Array<{
+      role: string;
+      orderId: string | null;
+    }>;
+  }>;
 };
 
 type JournalRow = {
@@ -287,7 +316,59 @@ export async function listEngineDecisions(input: {
   };
   const [totalItems, rows] = await Promise.all([
     db().qualityDecisionRecord.count({ where }),
-    db().qualityDecisionRecord.findMany({ where, orderBy: { decidedAt: "desc" }, skip, take: pageSize }),
+    db().qualityDecisionRecord.findMany({
+      where,
+      orderBy: { decidedAt: "desc" },
+      skip,
+      take: pageSize,
+      include: {
+        signal: {
+          select: {
+            setup: true,
+            direction: true,
+            state: true,
+            triggerPrice: true,
+            invalidationPrice: true,
+            targetPrice: true,
+            evidence: true,
+            reasonCodes: true,
+          },
+        },
+        scoreCard: {
+          select: {
+            total: true,
+            factors: true,
+          },
+        },
+        riskDecisions: {
+          where: { accountId: input.accountId },
+          orderBy: { decidedAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            outcome: true,
+            reasonCodes: true,
+            decidedAt: true,
+          },
+        },
+        tradePlans: {
+          where: { accountId: input.accountId },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            orderLegs: {
+              select: {
+                role: true,
+                orderId: true,
+              },
+            },
+          },
+        },
+      },
+    }),
   ]);
 
   return {
@@ -303,6 +384,40 @@ export async function listEngineDecisions(input: {
       decidedAt: decision.decidedAt.toISOString(),
       reasonCodes: decision.reasonCodes,
       inputSnapshot: decision.inputSnapshot,
+      signal: decision.signal
+        ? {
+          setup: decision.signal.setup,
+          direction: decision.signal.direction,
+          state: decision.signal.state,
+          triggerPrice: decimalString(decision.signal.triggerPrice),
+          invalidationPrice: decimalString(decision.signal.invalidationPrice),
+          targetPrice: decimalString(decision.signal.targetPrice),
+          evidence: decision.signal.evidence,
+          reasonCodes: decision.signal.reasonCodes,
+        }
+        : null,
+      scoreCard: decision.scoreCard
+        ? {
+          total: decision.scoreCard.total,
+          factors: decision.scoreCard.factors,
+        }
+        : null,
+      riskDecision: decision.riskDecisions?.[0]
+        ? {
+          id: decision.riskDecisions[0].id,
+          outcome: decision.riskDecisions[0].outcome,
+          reasonCodes: decision.riskDecisions[0].reasonCodes,
+          decidedAt: decision.riskDecisions[0].decidedAt.toISOString(),
+        }
+        : null,
+      tradePlan: decision.tradePlans?.[0]
+        ? {
+          id: decision.tradePlans[0].id,
+          status: decision.tradePlans[0].status,
+          createdAt: decision.tradePlans[0].createdAt.toISOString(),
+          entryOrderId: decision.tradePlans[0].orderLegs?.find((leg) => leg.role === "ENTRY")?.orderId ?? null,
+        }
+        : null,
     })),
     pagination: { page, pageSize, totalItems, totalPages: Math.ceil(totalItems / pageSize) },
   };

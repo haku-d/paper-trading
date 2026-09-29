@@ -20,6 +20,7 @@ vi.mock("@/worker/execution-plane", () => ({
       shadowScanner: true,
       autonomousPaperEngine: false,
       scannerUserId: null,
+      scannerAccountId: null,
     },
     scanner: { running: false, userId: null },
     processId: 123,
@@ -34,18 +35,24 @@ vi.mock("@/lib/scheduler/account-tasks", () => ({
   enableAccountExecutionTasks: vi.fn(),
 }));
 
+vi.mock("@/lib/auth/resolve-account", () => ({
+  resolveAccount: vi.fn(),
+}));
+
 vi.mock("@/lib/scheduler/task-queue", () => ({
   enqueueScheduledTask: vi.fn(),
   getAccountSchedulerStatus: vi.fn(),
 }));
 
 import { auth } from "@/auth";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 import { assertUserAccount, enableAccountExecutionTasks } from "@/lib/scheduler/account-tasks";
 import { startExecutionPlaneWorker } from "@/worker/execution-plane";
 import { POST } from "./route";
 
 const authMock = vi.mocked(auth);
 const startExecutionPlaneWorkerMock = vi.mocked(startExecutionPlaneWorker);
+const resolveAccountMock = vi.mocked(resolveAccount);
 const assertUserAccountMock = vi.mocked(assertUserAccount);
 const enableAccountExecutionTasksMock = vi.mocked(enableAccountExecutionTasks);
 
@@ -61,6 +68,7 @@ describe("POST /api/v1/trade/worker", () => {
     vi.clearAllMocks();
     delete process.env.VERCEL;
     authMock.mockResolvedValue({ user: { id: "user-1" } } as never);
+    resolveAccountMock.mockResolvedValue({ id: "acct-1", userId: "user-1", mode: "SANDBOX" } as never);
     assertUserAccountMock.mockResolvedValue({ id: "acct-1", userId: "user-1", mode: "SANDBOX" });
   });
 
@@ -75,16 +83,47 @@ describe("POST /api/v1/trade/worker", () => {
     expect(startExecutionPlaneWorkerMock).not.toHaveBeenCalled();
   });
 
-  it("starts the worker outside Vercel", async () => {
+  it("starts the worker outside Vercel with the resolved account for autonomous scans", async () => {
     const res = await POST(jsonRequest({ action: "start", autonomousPaperEngine: true }));
 
     expect(res.status).toBe(200);
+    expect(resolveAccountMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: null,
+      scopes: ["sandbox:read", "sandbox:write"],
+      mode: "session",
+    }, expect.any(Request));
     expect(startExecutionPlaneWorkerMock).toHaveBeenCalledWith(
       expect.objectContaining({
         autonomousPaperEngine: true,
         scannerUserId: "user-1",
+        scannerAccountId: "acct-1",
       }),
     );
+  });
+
+  it("validates an explicit account before starting the worker", async () => {
+    const res = await POST(jsonRequest({ action: "start", autonomousPaperEngine: true, accountId: "acct-explicit" }));
+
+    expect(res.status).toBe(200);
+    expect(assertUserAccountMock).toHaveBeenCalledWith({ userId: "user-1", accountId: "acct-explicit" });
+    expect(resolveAccountMock).not.toHaveBeenCalled();
+    expect(startExecutionPlaneWorkerMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scannerAccountId: "acct-1",
+      }),
+    );
+  });
+
+  it("rejects autonomous worker start when no account can be resolved", async () => {
+    resolveAccountMock.mockResolvedValue(null);
+
+    const res = await POST(jsonRequest({ action: "start", autonomousPaperEngine: true }));
+    const body = await res.json();
+
+    expect(res.status).toBe(422);
+    expect(body.error).toBe("An account is required to start autonomous paper scanning");
+    expect(startExecutionPlaneWorkerMock).not.toHaveBeenCalled();
   });
 
   it("enables account-scoped autonomous paper through scheduled tasks", async () => {

@@ -30,7 +30,7 @@ vi.mock("@/lib/trading-engine/risk-reservations", () => ({
 import { prisma } from "@/lib/db";
 import { getExecutionPlaneWorkerStatus } from "@/worker/execution-plane";
 import { getEngineExecutionPermissions } from "../risk-reservations";
-import { getEngineDashboardStatus } from "../dashboard";
+import { getEngineDashboardStatus, listEngineDecisions } from "../dashboard";
 
 const prismaMock = vi.mocked(prisma);
 const workerStatusMock = getExecutionPlaneWorkerStatus as ReturnType<typeof vi.fn>;
@@ -39,6 +39,8 @@ const killSwitchCountMock = prismaMock.engineKillSwitch.count as ReturnType<type
 const reservationCountMock = prismaMock.riskReservation.count as ReturnType<typeof vi.fn>;
 const reservationAggregateMock = prismaMock.riskReservation.aggregate as ReturnType<typeof vi.fn>;
 const dailyRiskFindManyMock = prismaMock.dailyRiskState.findMany as ReturnType<typeof vi.fn>;
+const qualityDecisionCountMock = prismaMock.qualityDecisionRecord.count as ReturnType<typeof vi.fn>;
+const qualityDecisionFindManyMock = prismaMock.qualityDecisionRecord.findMany as ReturnType<typeof vi.fn>;
 
 describe("getEngineDashboardStatus", () => {
   beforeEach(() => {
@@ -93,6 +95,76 @@ describe("getEngineDashboardStatus", () => {
       dayRealizedPnl: "-2000.0000",
       locked: true,
       lockReason: ENGINE_DAILY_LOSS_LIMIT_EXCEEDED,
+    });
+  });
+});
+
+describe("listEngineDecisions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    qualityDecisionCountMock.mockResolvedValue(1);
+  });
+
+  it("returns downstream risk and entry plan state for chart-signal decisions", async () => {
+    qualityDecisionFindManyMock.mockResolvedValue([
+      {
+        id: "quality-1",
+        signalId: "signal-1",
+        scoreCardId: "score-1",
+        profileVersionId: "profile-1",
+        strategyVersionId: "strategy-1",
+        outcome: "PASS",
+        symbol: "USA.TO",
+        barTime: new Date("2026-09-29T15:00:00.000Z"),
+        decidedAt: new Date("2026-09-29T15:00:00.000Z"),
+        reasonCodes: [],
+        inputSnapshot: {},
+        signal: {
+          setup: "VWAP_RECLAIM",
+          direction: "LONG",
+          state: "TRIGGERED",
+          triggerPrice: new Decimal("10.1234"),
+          invalidationPrice: new Decimal("9.5000"),
+          targetPrice: new Decimal("11.2500"),
+          evidence: { markerId: "vwap_reclaim" },
+          reasonCodes: [],
+        },
+        scoreCard: {
+          total: 100,
+          factors: { momentum: 1 },
+        },
+        riskDecisions: [
+          {
+            id: "risk-1",
+            outcome: "APPROVE",
+            reasonCodes: [],
+            decidedAt: new Date("2026-09-29T15:00:03.000Z"),
+          },
+        ],
+        tradePlans: [
+          {
+            id: "plan-1",
+            status: "PLANNED",
+            createdAt: new Date("2026-09-29T15:00:04.000Z"),
+            orderLegs: [{ role: "ENTRY", orderId: "order-1" }],
+          },
+        ],
+      },
+    ]);
+
+    const result = await listEngineDecisions({ accountId: "acct-1" });
+
+    expect(qualityDecisionFindManyMock).toHaveBeenCalledWith(expect.objectContaining({
+      include: expect.objectContaining({
+        riskDecisions: expect.objectContaining({ where: { accountId: "acct-1" } }),
+        tradePlans: expect.objectContaining({ where: { accountId: "acct-1" } }),
+      }),
+    }));
+    expect(result.data[0]).toMatchObject({
+      signal: { setup: "VWAP_RECLAIM", triggerPrice: "10.1234" },
+      scoreCard: { total: 100 },
+      riskDecision: { id: "risk-1", outcome: "APPROVE" },
+      tradePlan: { id: "plan-1", status: "PLANNED", entryOrderId: "order-1" },
     });
   });
 });

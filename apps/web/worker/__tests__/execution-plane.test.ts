@@ -55,9 +55,26 @@ describe("execution-plane worker", () => {
       orderDispatch: true,
       equitySnapshots: true,
       liveAccountSync: true,
-      shadowScanner: true,
+      shadowScanner: false,
       autonomousPaperEngine: false,
       scannerUserId: null,
+      scannerAccountId: null,
+    });
+  });
+
+  it("enables scanner scheduling when autonomous-paper is requested", () => {
+    expect(
+      worker.resolveExecutionPlaneWorkerConfig({
+        TRADING_ENGINE_AUTONOMOUS_PAPER: "true",
+      }),
+    ).toEqual({
+      orderDispatch: true,
+      equitySnapshots: true,
+      liveAccountSync: true,
+      shadowScanner: true,
+      autonomousPaperEngine: true,
+      scannerUserId: null,
+      scannerAccountId: null,
     });
   });
 
@@ -77,6 +94,7 @@ describe("execution-plane worker", () => {
       shadowScanner: false,
       autonomousPaperEngine: true,
       scannerUserId: null,
+      scannerAccountId: null,
     });
   });
 
@@ -104,6 +122,7 @@ describe("execution-plane worker", () => {
       shadowScanner: false,
       autonomousPaperEngine: false,
       scannerUserId: null,
+      scannerAccountId: null,
     });
 
     expect(startOrderMonitorMock).not.toHaveBeenCalled();
@@ -119,9 +138,10 @@ describe("execution-plane worker", () => {
       orderDispatch: true,
       equitySnapshots: true,
       liveAccountSync: true,
-      shadowScanner: true,
+      shadowScanner: false,
       autonomousPaperEngine: true,
       scannerUserId: "user-1",
+      scannerAccountId: "acct-1",
     });
 
     expect(logSpy).toHaveBeenCalledWith(
@@ -129,7 +149,11 @@ describe("execution-plane worker", () => {
     );
     expect(warnSpy).not.toHaveBeenCalled();
     expect(startOrderMonitorMock).toHaveBeenCalledTimes(1);
-    expect(startWatchlistScannerMock).toHaveBeenCalledWith({ userId: "user-1", autonomousPaperEngine: true });
+    expect(startWatchlistScannerMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "acct-1",
+      autonomousPaperEngine: true,
+    });
   });
 
   it("stops services in reverse order", () => {

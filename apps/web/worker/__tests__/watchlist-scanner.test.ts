@@ -260,6 +260,65 @@ describe("watchlist scanner", () => {
     }));
   });
 
+  it("logs autonomous block reason codes", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAutonomousChartSignalMock.mockResolvedValue({
+      outcome: "BLOCKED",
+      symbol: "SHOP.TO",
+      reasonCodes: ["ACCOUNT_REQUIRED"],
+    } as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", autonomousPaperEngine: true });
+
+    expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Autonomous chart-signal scan completed", expect.objectContaining({
+      symbol: "SHOP.TO",
+      result: "BLOCKED",
+      reasonCodes: ["ACCOUNT_REQUIRED"],
+    }));
+  });
+
+  it("logs autonomous quality rejection reasons", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAutonomousChartSignalMock.mockResolvedValue({
+      outcome: "QUALITY_REJECTED",
+      symbol: "SHOP.TO",
+      signal: { id: "momentum_breakout" },
+      quality: { passed: false, rejectedReasons: ["QUOTE_STALE_OR_INVALID"], score: 55, factors: [] },
+    } as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", accountId: "acct-1", autonomousPaperEngine: true });
+
+    expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Autonomous chart-signal scan completed", expect.objectContaining({
+      symbol: "SHOP.TO",
+      result: "QUALITY_REJECTED",
+      rejectedReasons: ["QUOTE_STALE_OR_INVALID"],
+      score: 55,
+    }));
+  });
+
+  it("logs autonomous sequence block reasons", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    runAutonomousChartSignalMock.mockResolvedValue({
+      outcome: "SEQUENCE_IGNORED",
+      symbol: "SHOP.TO",
+      signal: { id: "momentum_breakout" },
+      sequenceOutcome: "PYRAMIDING_DISABLED",
+      reason: "Open trade already exists",
+    } as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", accountId: "acct-1", autonomousPaperEngine: true });
+
+    expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Autonomous chart-signal scan completed", expect.objectContaining({
+      symbol: "SHOP.TO",
+      result: "SEQUENCE_IGNORED",
+      sequenceOutcome: "PYRAMIDING_DISABLED",
+      reason: "Open trade already exists",
+    }));
+  });
+
   it("keeps non-autonomous mode on shadow analysis", async () => {
     vi.spyOn(console, "debug").mockImplementation(() => {});
     getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);

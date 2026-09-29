@@ -29,19 +29,32 @@ export async function ensureAccountExecutionTasks(input: {
   autonomousPaperEngine?: boolean;
   runAt?: Date;
 }) {
+  const orderDispatch = input.orderDispatch ?? true;
+  const equitySnapshots = input.equitySnapshots ?? true;
+  const liveAccountSync = input.liveAccountSync ?? true;
+  const watchlistScanner = Boolean(input.shadowScanner || input.autonomousPaperEngine);
   const baseTypes: AccountScheduledTaskType[] = [];
+  const disabledTypes: AccountScheduledTaskType[] = ["account.autonomous-paper-engine.tick"];
 
-  if (input.orderDispatch ?? true) {
+  if (orderDispatch) {
     baseTypes.push("account.order-monitor.tick");
+  } else {
+    disabledTypes.push("account.order-monitor.tick");
   }
-  if (input.equitySnapshots ?? true) {
+  if (equitySnapshots) {
     baseTypes.push("account.equity-snapshot.tick");
+  } else {
+    disabledTypes.push("account.equity-snapshot.tick");
   }
-  if (input.liveAccountSync ?? true) {
+  if (liveAccountSync) {
     baseTypes.push("account.live-account-sync.tick");
+  } else {
+    disabledTypes.push("account.live-account-sync.tick");
   }
-  if (input.shadowScanner ?? true) {
+  if (watchlistScanner) {
     baseTypes.push("account.watchlist-scan.tick");
+  } else {
+    disabledTypes.push("account.watchlist-scan.tick");
   }
   const tasks = baseTypes.map((type) => ensureRecurringTask({
     type,
@@ -62,7 +75,7 @@ export async function ensureAccountExecutionTasks(input: {
       userId: input.userId,
       accountId: input.accountId,
       enabled: false,
-      types: ["account.autonomous-paper-engine.tick"],
+      types: disabledTypes,
     }),
   ]);
 }
@@ -102,7 +115,7 @@ export async function reconcileScheduledAccountTasks(input: {
       orderDispatch: input.orderDispatch ?? true,
       equitySnapshots: input.equitySnapshots ?? true,
       liveAccountSync: input.liveAccountSync ?? true,
-      shadowScanner: input.shadowScanner ?? true,
+      shadowScanner: input.shadowScanner ?? false,
       autonomousPaperEngine: input.autonomousPaperEngine ?? false,
       runAt: input.runAt,
     });

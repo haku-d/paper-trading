@@ -11,6 +11,7 @@ import {
   disableAccountExecutionTasks,
   enableAccountExecutionTasks,
 } from "@/lib/scheduler/account-tasks";
+import { resolveAccount } from "@/lib/auth/resolve-account";
 import { enqueueScheduledTask, getAccountSchedulerStatus } from "@/lib/scheduler/task-queue";
 import { isScheduledTaskType } from "@/lib/scheduler/task-types";
 
@@ -87,11 +88,36 @@ export async function POST(request: Request) {
     const autonomousPaperEngine = typeof body === "object" && body !== null && "autonomousPaperEngine" in body
       ? Boolean((body as Record<string, unknown>).autonomousPaperEngine)
       : config.autonomousPaperEngine;
+    const requestedAccountId = typeof bodyRecord?.accountId === "string" ? bodyRecord.accountId : null;
+    let scannerAccountId = requestedAccountId;
+
+    if (requestedAccountId) {
+      const account = await assertUserAccount({ userId: session.user.id, accountId: requestedAccountId });
+      if (!account) {
+        return NextResponse.json({ error: "Account not found" }, { status: 404 });
+      }
+      scannerAccountId = account.id;
+    } else if (autonomousPaperEngine) {
+      const account = await resolveAccount({
+        userId: session.user.id,
+        accountId: null,
+        scopes: ["sandbox:read", "sandbox:write"],
+        mode: "session",
+      }, request);
+      if (!account) {
+        return NextResponse.json(
+          { error: "An account is required to start autonomous paper scanning" },
+          { status: 422 },
+        );
+      }
+      scannerAccountId = account.id;
+    }
 
     startExecutionPlaneWorker({
       ...config,
       autonomousPaperEngine,
       scannerUserId: session.user.id,
+      scannerAccountId,
     });
   } else if (action === "stop") {
     stopExecutionPlaneWorker();

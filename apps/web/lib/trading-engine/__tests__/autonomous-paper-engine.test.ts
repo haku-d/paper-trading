@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   dailyRiskStateFindFirst: vi.fn(),
   strategyVersionUpsert: vi.fn(),
   riskPolicyVersionUpsert: vi.fn(),
+  tradingProfileVersionFindUnique: vi.fn(),
+  getOrCreateActiveTradingProfile: vi.fn(),
   setupSignalRecordUpsert: vi.fn(),
   scoreCardRecordUpsert: vi.fn(),
   qualityDecisionRecordUpsert: vi.fn(),
@@ -23,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   getEngineExecutionPermissions: vi.fn(),
   reserveRiskForApprovedDecision: vi.fn(),
   releaseRiskReservation: vi.fn(),
+  expireRiskReservations: vi.fn(),
   createOrLinkTradeEpisodeForPlan: vi.fn(),
   applyOcoExitFill: vi.fn(),
   journalSignalTriggered: vi.fn(),
@@ -45,6 +48,7 @@ vi.mock("@/lib/db", () => ({
     dailyRiskState: { findFirst: mocks.dailyRiskStateFindFirst },
     strategyVersion: { upsert: mocks.strategyVersionUpsert },
     riskPolicyVersion: { upsert: mocks.riskPolicyVersionUpsert },
+    tradingProfileVersion: { findUnique: mocks.tradingProfileVersionFindUnique },
     setupSignalRecord: { upsert: mocks.setupSignalRecordUpsert },
     scoreCardRecord: { upsert: mocks.scoreCardRecordUpsert },
     qualityDecisionRecord: { upsert: mocks.qualityDecisionRecordUpsert },
@@ -53,10 +57,15 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+vi.mock("@/lib/trading-engine/trading-profile-repository", () => ({
+  getOrCreateActiveTradingProfile: mocks.getOrCreateActiveTradingProfile,
+}));
+
 vi.mock("@/lib/trading-engine/risk-reservations", () => ({
   getEngineExecutionPermissions: mocks.getEngineExecutionPermissions,
   reserveRiskForApprovedDecision: mocks.reserveRiskForApprovedDecision,
   releaseRiskReservation: mocks.releaseRiskReservation,
+  expireRiskReservations: mocks.expireRiskReservations,
 }));
 
 vi.mock("@/lib/trading-engine/journal", () => ({
@@ -180,9 +189,18 @@ function seedHappyPathMocks() {
   });
   mocks.positionFindMany.mockResolvedValue([]);
   mocks.riskReservationAggregate.mockResolvedValue({ _sum: { riskAmount: null } });
+  mocks.expireRiskReservations.mockResolvedValue(0);
   mocks.dailyRiskStateFindFirst.mockResolvedValue(null);
-  mocks.strategyVersionUpsert.mockResolvedValue({ id: "rules-mvp-1" });
-  mocks.riskPolicyVersionUpsert.mockResolvedValue({ id: "risk-policy.v1" });
+  mocks.strategyVersionUpsert.mockImplementation(async (args: { create: { id: string } }) => ({ id: args.create.id }));
+  mocks.riskPolicyVersionUpsert.mockImplementation(async (args: { create: { id: string } }) => ({ id: args.create.id }));
+  mocks.tradingProfileVersionFindUnique.mockResolvedValue({ id: DEFAULT_TRADING_PROFILE.profileVersionId });
+  mocks.getOrCreateActiveTradingProfile.mockResolvedValue({
+    snapshot: {
+      ...DEFAULT_TRADING_PROFILE,
+      profileId: "profile-1",
+      profileVersionId: "profile-version-1",
+    },
+  });
   mocks.setupSignalRecordUpsert.mockResolvedValue({ id: "signal-record-1" });
   mocks.scoreCardRecordUpsert.mockResolvedValue({ id: "score-card-record-1" });
   mocks.qualityDecisionRecordUpsert.mockResolvedValue({ id: "quality-record-1" });
@@ -590,6 +608,9 @@ describe("autonomous paper engine checkpoint", () => {
   });
 
   it("executes autonomous paper entry from a valid chart signal", async () => {
+    mocks.strategyVersionUpsert.mockResolvedValueOnce({ id: "strategy-row-1" });
+    mocks.riskPolicyVersionUpsert.mockResolvedValueOnce({ id: "risk-policy-row-1" });
+
     const result = await executeAutonomousPaperEntryFromChartSignal({
       userId: "user-1",
       accountId: "account-1",
@@ -639,9 +660,13 @@ describe("autonomous paper engine checkpoint", () => {
     expect(result).not.toBeNull();
     if (!result) return;
     expect(result).toEqual(expect.objectContaining({ outcome: "ENTRY_CREATED", tradeId: "trade-1", entryOrderId: "entry-order-1" }));
+    expect(mocks.expireRiskReservations).toHaveBeenCalledWith({ accountId: "account-1", now: asOf });
+    expect(mocks.expireRiskReservations.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.riskReservationAggregate.mock.invocationCallOrder[0],
+    );
     expect(mocks.setupSignalRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({
-        strategyVersionId: "rules-mvp-1",
+        strategyVersionId: "strategy-row-1",
         setup: "BREAKOUT",
         symbol: "SHOP.TO",
         evidence: expect.objectContaining({ markerId: "momentum_breakout", markerConfidence: 85 }),
@@ -650,9 +675,15 @@ describe("autonomous paper engine checkpoint", () => {
     expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({
         inputSnapshot: expect.objectContaining({
-          candidate: expect.objectContaining({ strategyVersion: "chart-signal-v1", score: 88 }),
+          candidate: expect.objectContaining({ strategyVersion: "strategy-row-1", score: 88 }),
         }),
       }),
+    }));
+    expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ policyVersionId: "risk-policy-row-1" }),
+    }));
+    expect(mocks.journalSignalTriggered).toHaveBeenCalledWith(expect.objectContaining({
+      strategyVersionId: "strategy-row-1",
     }));
     expect(result.outcome).toBe("ENTRY_CREATED");
     if (result.outcome !== "ENTRY_CREATED") return;
@@ -662,6 +693,81 @@ describe("autonomous paper engine checkpoint", () => {
     });
     expect(mocks.orderUpsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ reservedCash: new Decimal(result.allocationPreview.buyingPowerRequired ?? "0") }),
+    }));
+  });
+
+  it("replaces a stale chart-signal profile snapshot before persisting decision records", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.tradingProfileVersionFindUnique.mockResolvedValueOnce(null);
+    mocks.strategyVersionUpsert.mockResolvedValueOnce({ id: "strategy-row-1" });
+    mocks.riskPolicyVersionUpsert.mockResolvedValueOnce({ id: "risk-policy-row-1" });
+
+    const result = await executeAutonomousPaperEntryFromChartSignal({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      analysisId: "chart-analysis-stale-profile",
+      signal: {
+        id: "momentum_breakout",
+        direction: "in",
+        time: Math.floor(asOf.getTime() / 1000) - 120,
+        barIndex: 10,
+        strength: "strong",
+        confidence: 85,
+        reasons: ["2m momentum breakout"],
+        evidence: { close: 12.6, compressedLow: 12.3 },
+      },
+      quality: {
+        passed: true,
+        rejectedReasons: [],
+        score: 88,
+        factors: [{ name: "signal", score: 25, max: 25, reasons: [] }],
+      },
+      quote: {
+        symbol: "SHOP.TO",
+        shortName: "Shopify",
+        longName: "Shopify Inc.",
+        price: 12.6,
+        previousClose: 12,
+        change: 0.6,
+        changePercent: 5,
+        open: 12,
+        high: 12.8,
+        low: 11.9,
+        volume: 1_000_000,
+        currency: "CAD",
+        exchange: "TOR",
+        exchangeName: "Toronto",
+        marketState: "REGULAR",
+        updatedAt: asOf.toISOString(),
+      },
+      bars: [{ time: Math.floor(asOf.getTime() / 1000) - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
+      dailyBars: [{ time: Math.floor(asOf.getTime() / 1000) - 86_400, open: 12, high: 13, low: 11, close: 12.5, volume: 1_000_000 }],
+      tradingProfile: {
+        ...DEFAULT_TRADING_PROFILE,
+        profileId: "stale-profile",
+        profileVersionId: "missing-version",
+      },
+      asOf,
+      sessionId: "session-1",
+    });
+
+    expect(result).toMatchObject({ outcome: "ENTRY_CREATED" });
+    expect(mocks.getOrCreateActiveTradingProfile).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "account-1",
+      actorId: "user-1",
+    });
+    expect(mocks.riskPolicyVersionUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ profileVersionId: "profile-version-1" }),
+      update: expect.objectContaining({ profileVersionId: "profile-version-1" }),
+    }));
+    expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ profileVersionId: "profile-version-1" }),
+    }));
+    expect(warnSpy).toHaveBeenCalledWith("[AutonomousPaperEngine] Replaced stale trading profile snapshot with active persisted profile", expect.objectContaining({
+      staleProfileVersionId: "missing-version",
+      activeProfileVersionId: "profile-version-1",
     }));
   });
 

@@ -3,7 +3,11 @@ import { marketDataService } from "@/lib/market-data/market-data-service";
 import { type Bar, type BarMeta, type Quote } from "@/lib/market-data/types";
 import { type EntryPlannerInput } from "@/lib/validations/analysis";
 import { monitorAccountDailyLoss, type DailyLossMonitorResult } from "./daily-loss-monitor";
-import { executeAutonomousPaperEntryFromChartSignal, type AutonomousPaperLifecycleResult } from "./autonomous-paper-engine";
+import {
+  executeAutonomousPaperEntryFromChartSignal,
+  executeAutonomousPaperExitFromChartSignal,
+  type AutonomousPaperLifecycleResult,
+} from "./autonomous-paper-engine";
 import {
   classifyChartEntrySequence,
   evaluateChartSignalQuality,
@@ -13,6 +17,7 @@ import {
 } from "./chart-signal-entry";
 import { detectTradeCandidateSignals, type TradeCandidateSignal } from "./trade-candidate-markers";
 import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
+import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
 
 export const AUTONOMOUS_ENTRY_INTERVAL = "2m";
@@ -106,6 +111,7 @@ export type RunAutonomousChartSignalForSymbolOptions = {
 
 export type AutonomousChartSignalRunnerResult =
   | { outcome: "ENTRY_CREATED"; symbol: string; signal: TradeCandidateSignal; lifecycle: Extract<AutonomousPaperLifecycleResult, { outcome: "ENTRY_CREATED" }> }
+  | { outcome: "EXIT_CREATED"; symbol: string; signal: TradeCandidateSignal; lifecycle: Extract<AutonomousPaperLifecycleResult, { outcome: "EXIT_CREATED" }> }
   | { outcome: "NO_SIGNAL"; symbol: string; reason: string; signals?: TradeCandidateSignal[] }
   | { outcome: "SEQUENCE_IGNORED"; symbol: string; signal: TradeCandidateSignal; sequenceOutcome: string; reason: string }
   | { outcome: "QUALITY_REJECTED"; symbol: string; signal: TradeCandidateSignal; quality: ChartSignalQualityDecision }
@@ -183,6 +189,18 @@ function deriveRunnerChartSignalPrices(input: {
   const stopPrice = evidenceStop && evidenceStop < entryPrice ? evidenceStop : fallbackStop;
   const targetPrice = entryPrice + (entryPrice - stopPrice) * input.profile.quality.minRewardRisk;
   return { entryPrice, stopPrice, targetPrice };
+}
+
+function latestActionableOutSignal(signals: readonly TradeCandidateSignal[], bars: readonly Bar[]): TradeCandidateSignal | null {
+  const latestBar = bars.at(-1);
+  if (!latestBar) return null;
+  return [...signals]
+    .filter((signal) =>
+      signal.direction === "out"
+      && signal.strength !== "watch"
+      && (signal.time === latestBar.time || signal.barIndex === bars.length - 1)
+    )
+    .sort((left, right) => right.time - left.time || right.confidence - left.confidence)[0] ?? null;
 }
 
 function signalLogFields(signal: TradeCandidateSignal) {
@@ -297,13 +315,17 @@ export async function runAutonomousChartSignalForSymbol(
 ): Promise<AutonomousChartSignalRunnerResult> {
   const symbol = options.symbol.trim().toUpperCase();
   const asOf = options.asOf ?? new Date();
-  const profile = options.tradingProfile ?? DEFAULT_TRADING_PROFILE;
 
   if (!options.accountId) {
     return { outcome: "BLOCKED", symbol, reasonCodes: ["ACCOUNT_REQUIRED"] };
   }
 
   try {
+    const profile = options.tradingProfile ?? (await getOrCreateActiveTradingProfile({
+      userId: options.userId,
+      accountId: options.accountId,
+      actorId: options.userId,
+    })).snapshot;
     const data = await loadAutonomousChartSignalData({
       symbol,
       asOf,
@@ -314,6 +336,28 @@ export async function runAutonomousChartSignalForSymbol(
     }
 
     const signals = detectTradeCandidateSignals(data.bars, { activeLastBar: false });
+    const sequenceState = options.sequenceState ?? await loadAutonomousChartSignalSequenceState({
+      accountId: options.accountId,
+      symbol,
+    });
+    const exitSignal = latestActionableOutSignal(signals, data.bars);
+    if (exitSignal && (sequenceState.hasOpenTrade || sequenceState.hasOpenPosition)) {
+      console.debug("[AutonomousChartSignalRunner] Exit signal selected", {
+        symbol,
+        ...signalLogFields(exitSignal),
+      });
+      const lifecycle = await executeAutonomousPaperExitFromChartSignal({
+        userId: options.userId,
+        accountId: options.accountId,
+        symbol,
+        signal: exitSignal,
+        asOf,
+      });
+      if (lifecycle.outcome === "EXIT_CREATED") return { outcome: "EXIT_CREATED", symbol, signal: exitSignal, lifecycle };
+      if (lifecycle.outcome === "BLOCKED") return { outcome: "BLOCKED", symbol, signal: exitSignal, reasonCodes: lifecycle.reasonCodes };
+      return { outcome: "ERROR", symbol, error: `Unsupported exit lifecycle outcome: ${lifecycle.outcome}` };
+    }
+
     const selection = selectChartEntrySignal(signals, data.bars);
     if (selection.action === "SKIPPED") {
       console.debug("[AutonomousChartSignalRunner] Signal skipped", {
@@ -329,10 +373,6 @@ export async function runAutonomousChartSignalForSymbol(
       ...signalLogFields(selection.signal),
     });
 
-    const sequenceState = options.sequenceState ?? await loadAutonomousChartSignalSequenceState({
-      accountId: options.accountId,
-      symbol,
-    });
     const sequence = classifyChartEntrySequence(selection.signal, sequenceState);
     if (sequence.outcome !== "ENTER") {
       console.debug("[AutonomousChartSignalRunner] Sequence ignored", {
