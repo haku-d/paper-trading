@@ -41,7 +41,11 @@ vi.mock("@/lib/auth/resolve-account", () => ({
 
 vi.mock("@/lib/scheduler/task-queue", () => ({
   enqueueScheduledTask: vi.fn(),
-  getAccountSchedulerStatus: vi.fn(),
+  getAccountSchedulerStatus: vi.fn(() => Promise.resolve([])),
+}));
+
+vi.mock("@/lib/scheduler/worker-heartbeat", () => ({
+  getActiveWorkerHeartbeat: vi.fn(() => Promise.resolve(null)),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -54,14 +58,16 @@ import { auth } from "@/auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { prisma } from "@/lib/db";
 import { assertUserAccount, enableAccountExecutionTasks } from "@/lib/scheduler/account-tasks";
+import { getActiveWorkerHeartbeat } from "@/lib/scheduler/worker-heartbeat";
 import { startExecutionPlaneWorker } from "@/worker/execution-plane";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const authMock = vi.mocked(auth);
 const startExecutionPlaneWorkerMock = vi.mocked(startExecutionPlaneWorker);
 const resolveAccountMock = vi.mocked(resolveAccount);
 const assertUserAccountMock = vi.mocked(assertUserAccount);
 const enableAccountExecutionTasksMock = vi.mocked(enableAccountExecutionTasks);
+const getActiveWorkerHeartbeatMock = vi.mocked(getActiveWorkerHeartbeat);
 const userFindUniqueMock = vi.mocked(prisma.user.findUnique);
 
 function jsonRequest(body: unknown) {
@@ -70,6 +76,37 @@ function jsonRequest(body: unknown) {
     body: JSON.stringify(body),
   });
 }
+
+describe("GET /api/v1/trade/worker", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.mockResolvedValue({ user: { id: "user-1" } } as never);
+  });
+
+  it("reports online when a dedicated worker heartbeat is fresh", async () => {
+    getActiveWorkerHeartbeatMock.mockResolvedValue({
+      id: "heartbeat-1",
+      workerId: "execution-plane:worker",
+      processId: 456,
+      status: "running",
+      startedAt: new Date("2026-09-30T12:00:00.000Z"),
+      lastSeenAt: new Date("2026-09-30T12:00:05.000Z"),
+      stoppedAt: null,
+      config: null,
+      lastError: null,
+      createdAt: new Date("2026-09-30T12:00:00.000Z"),
+      updatedAt: new Date("2026-09-30T12:00:05.000Z"),
+    } as never);
+
+    const res = await GET(new Request("http://localhost/api/v1/trade/worker?accountId=acct-1"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.worker.running).toBe(true);
+    expect(body.worker.processId).toBe(456);
+    expect(body.worker.startedAt).toBe("2026-09-30T12:00:00.000Z");
+  });
+});
 
 describe("POST /api/v1/trade/worker", () => {
   beforeEach(() => {

@@ -15,6 +15,7 @@ import { resolveAccount } from "@/lib/auth/resolve-account";
 import { prisma } from "@/lib/db";
 import { enqueueScheduledTask, getAccountSchedulerStatus } from "@/lib/scheduler/task-queue";
 import { isScheduledTaskType } from "@/lib/scheduler/task-types";
+import { getActiveWorkerHeartbeat } from "@/lib/scheduler/worker-heartbeat";
 import { getNextWeekdayTimeInZone } from "@/lib/trading-engine/xtse-calendar";
 
 export const runtime = "nodejs";
@@ -56,6 +57,28 @@ async function requireSession() {
   return session?.user?.id ? session : null;
 }
 
+async function getWorkerStatus() {
+  const worker = getExecutionPlaneWorkerStatus();
+  if (worker.running) return worker;
+
+  let heartbeat: Awaited<ReturnType<typeof getActiveWorkerHeartbeat>>;
+  try {
+    heartbeat = await getActiveWorkerHeartbeat();
+  } catch (error) {
+    console.error("[TradeWorkerAPI] Failed to read worker heartbeat:", error);
+    return worker;
+  }
+  if (!heartbeat) return worker;
+
+  return {
+    ...worker,
+    running: true,
+    startedAt: heartbeat.startedAt.toISOString(),
+    stoppedAt: null,
+    processId: heartbeat.processId,
+  };
+}
+
 export async function GET(request: Request) {
   const session = await requireSession();
   if (!session) {
@@ -69,7 +92,7 @@ export async function GET(request: Request) {
     : null;
 
   return NextResponse.json({
-    worker: getExecutionPlaneWorkerStatus(),
+    worker: await getWorkerStatus(),
     scheduler: await getExecutionPlaneSchedulerStatus(),
     accountTasks,
   });
@@ -215,7 +238,7 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({
-    worker: getExecutionPlaneWorkerStatus(),
+    worker: await getWorkerStatus(),
     scheduler: await getExecutionPlaneSchedulerStatus(),
   });
 }

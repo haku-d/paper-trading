@@ -1,7 +1,8 @@
-import { resolveExecutionPlaneWorkerConfig } from "./worker/execution-plane";
-import { startEquitySnapshotter, stopEquitySnapshotter } from "./lib/trading/equity-snapshotter";
-import { startLiveAccountSyncer, stopLiveAccountSyncer } from "./lib/trading/live-account-syncer";
-import { startOrderMonitor, stopOrderMonitor } from "./lib/trading/order-monitor";
+import {
+  resolveExecutionPlaneWorkerConfig,
+  startExecutionPlaneWorker,
+  stopExecutionPlaneWorker,
+} from "./worker/execution-plane";
 
 function inProcessWorkerDisabled() {
   if (process.env.VERCEL === "1") return true;
@@ -16,17 +17,11 @@ export function registerNodeInstrumentation() {
     return;
   }
 
-  const config = resolveExecutionPlaneWorkerConfig();
-
-  if (config.orderDispatch) startOrderMonitor();
-  if (config.equitySnapshots) startEquitySnapshotter();
-  if (config.liveAccountSync) startLiveAccountSyncer();
+  startExecutionPlaneWorker(resolveExecutionPlaneWorkerConfig());
 }
 
 export function cleanupNodeInstrumentation() {
   if (inProcessWorkerDisabled()) return;
 
-  stopEquitySnapshotter();
-  stopOrderMonitor();
-  stopLiveAccountSyncer();
+  stopExecutionPlaneWorker();
 }

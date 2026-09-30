@@ -1,39 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const workerConfig = {
+  orderDispatch: true,
+  equitySnapshots: true,
+  liveAccountSync: true,
+  shadowScanner: true,
+  autonomousPaperEngine: false,
+  scannerUserId: null,
+};
+
 vi.mock("./worker/execution-plane", () => ({
-  resolveExecutionPlaneWorkerConfig: vi.fn(() => ({
-    orderDispatch: true,
-    equitySnapshots: true,
-    liveAccountSync: true,
-    shadowScanner: true,
-    autonomousPaperEngine: false,
-    scannerUserId: null,
-  })),
+  resolveExecutionPlaneWorkerConfig: vi.fn(() => workerConfig),
+  startExecutionPlaneWorker: vi.fn(),
+  stopExecutionPlaneWorker: vi.fn(),
 }));
 
-vi.mock("./lib/trading/equity-snapshotter", () => ({
-  startEquitySnapshotter: vi.fn(),
-  stopEquitySnapshotter: vi.fn(),
-}));
+import {
+  startExecutionPlaneWorker,
+  stopExecutionPlaneWorker,
+} from "./worker/execution-plane";
+import { cleanupNodeInstrumentation, registerNodeInstrumentation } from "./instrumentation-node";
 
-vi.mock("./lib/trading/live-account-syncer", () => ({
-  startLiveAccountSyncer: vi.fn(),
-  stopLiveAccountSyncer: vi.fn(),
-}));
-
-vi.mock("./lib/trading/order-monitor", () => ({
-  startOrderMonitor: vi.fn(),
-  stopOrderMonitor: vi.fn(),
-}));
-
-import { startEquitySnapshotter } from "./lib/trading/equity-snapshotter";
-import { startLiveAccountSyncer } from "./lib/trading/live-account-syncer";
-import { startOrderMonitor } from "./lib/trading/order-monitor";
-import { registerNodeInstrumentation } from "./instrumentation-node";
-
-const startEquitySnapshotterMock = vi.mocked(startEquitySnapshotter);
-const startLiveAccountSyncerMock = vi.mocked(startLiveAccountSyncer);
-const startOrderMonitorMock = vi.mocked(startOrderMonitor);
+const startExecutionPlaneWorkerMock = vi.mocked(startExecutionPlaneWorker);
+const stopExecutionPlaneWorkerMock = vi.mocked(stopExecutionPlaneWorker);
 
 describe("registerNodeInstrumentation", () => {
   beforeEach(() => {
@@ -47,16 +36,19 @@ describe("registerNodeInstrumentation", () => {
 
     registerNodeInstrumentation();
 
-    expect(startOrderMonitorMock).not.toHaveBeenCalled();
-    expect(startEquitySnapshotterMock).not.toHaveBeenCalled();
-    expect(startLiveAccountSyncerMock).not.toHaveBeenCalled();
+    expect(startExecutionPlaneWorkerMock).not.toHaveBeenCalled();
   });
 
-  it("starts in-process workers outside Vercel", () => {
+  it("starts the in-process execution-plane worker outside Vercel", () => {
     registerNodeInstrumentation();
 
-    expect(startOrderMonitorMock).toHaveBeenCalledTimes(1);
-    expect(startEquitySnapshotterMock).toHaveBeenCalledTimes(1);
-    expect(startLiveAccountSyncerMock).toHaveBeenCalledTimes(1);
+    expect(startExecutionPlaneWorkerMock).toHaveBeenCalledTimes(1);
+    expect(startExecutionPlaneWorkerMock).toHaveBeenCalledWith(workerConfig);
+  });
+
+  it("stops the in-process execution-plane worker on cleanup", () => {
+    cleanupNodeInstrumentation();
+
+    expect(stopExecutionPlaneWorkerMock).toHaveBeenCalledTimes(1);
   });
 });

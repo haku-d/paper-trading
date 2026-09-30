@@ -1,5 +1,6 @@
 import { claimDueTasks, completeTask, failTask, getSchedulerStatus } from "@/lib/scheduler/task-queue";
 import { runScheduledTaskHandler } from "@/lib/scheduler/task-registry";
+import { markWorkerStopped, recordWorkerHeartbeat } from "@/lib/scheduler/worker-heartbeat";
 
 export type TaskSchedulerOptions = {
   workerId: string;
@@ -14,6 +15,7 @@ let tickInFlight = false;
 let activeOptions: Required<TaskSchedulerOptions> | null = null;
 let lastTickAt: string | null = null;
 let lastError: string | null = null;
+let schedulerStartedAt: Date | null = null;
 
 function normalizeOptions(options: TaskSchedulerOptions): Required<TaskSchedulerOptions> {
   return {
@@ -27,7 +29,25 @@ function normalizeOptions(options: TaskSchedulerOptions): Required<TaskScheduler
 async function schedulerTick(options: Required<TaskSchedulerOptions>) {
   if (tickInFlight) return;
   tickInFlight = true;
-  lastTickAt = new Date().toISOString();
+  const tickStartedAt = new Date();
+  lastTickAt = tickStartedAt.toISOString();
+
+  try {
+    await recordWorkerHeartbeat({
+      workerId: options.workerId,
+      processId: process.pid,
+      startedAt: schedulerStartedAt ?? tickStartedAt,
+      config: {
+        pollIntervalMs: options.pollIntervalMs,
+        claimLimit: options.claimLimit,
+        staleLockMs: options.staleLockMs,
+      },
+      now: tickStartedAt,
+      lastError,
+    });
+  } catch (error) {
+    console.error("[TaskScheduler] Heartbeat update failed:", error);
+  }
 
   try {
     const tasks = await claimDueTasks({
@@ -68,6 +88,7 @@ export function startTaskScheduler(options: TaskSchedulerOptions): void {
 
   activeOptions = normalizeOptions(options);
   running = true;
+  schedulerStartedAt = new Date();
   console.log("[TaskScheduler] Starting", activeOptions);
 
   void schedulerTick(activeOptions);
@@ -85,11 +106,22 @@ export async function stopTaskScheduler(): Promise<void> {
   }
 
   running = false;
+  const stoppedOptions = activeOptions;
   activeOptions = null;
 
   while (tickInFlight) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
+
+  if (stoppedOptions) {
+    try {
+      await markWorkerStopped({ workerId: stoppedOptions.workerId, lastError });
+    } catch (error) {
+      console.error("[TaskScheduler] Failed to mark worker stopped:", error);
+    }
+  }
+
+  schedulerStartedAt = null;
 
   console.log("[TaskScheduler] Stopped");
 }

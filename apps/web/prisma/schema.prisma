@@ -192,6 +192,23 @@ model Account {
 
 }
 
+model WorkerHeartbeat {
+  id           String    @id @default(cuid())
+  workerId     String    @unique
+  processId    Int
+  status       String    @default("running")
+  startedAt    DateTime
+  lastSeenAt   DateTime
+  stoppedAt    DateTime?
+  config       Json?
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, lastSeenAt])
+  @@map("worker_heartbeats")
+}
+
 model ScheduledTask {
   id           String    @id @default(cuid())
   type         String
