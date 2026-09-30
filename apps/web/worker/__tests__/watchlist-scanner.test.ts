@@ -161,6 +161,8 @@ describe("watchlist scanner", () => {
     expect(getWatchlistSymbolsMock).toHaveBeenCalledWith("user-1", 25);
     expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected watchlist symbols", {
       source: "watchlist",
+      userId: "user-1",
+      accountId: "acct-1",
       count: 2,
       symbols: ["WATCH.TO", "RY.TO"],
     });
@@ -195,6 +197,8 @@ describe("watchlist scanner", () => {
     expect(getWatchlistSymbolsMock).toHaveBeenCalledWith("user-1", 25);
     expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected watchlist symbols", {
       source: "watchlist",
+      userId: "user-1",
+      accountId: null,
       count: 1,
       symbols: ["WATCH.TO"],
     });
@@ -212,6 +216,8 @@ describe("watchlist scanner", () => {
     expect(getWatchlistSymbolsMock).toHaveBeenCalledWith("user-1", 25);
     expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected watchlist symbols", {
       source: "watchlist",
+      userId: "user-1",
+      accountId: null,
       count: 0,
       symbols: [],
     });

@@ -30,6 +30,8 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
 
   console.debug("[WatchlistScanner] Selected watchlist symbols", {
     source: "watchlist",
+    userId: options.userId,
+    accountId: options.accountId ?? null,
     count: watchlistSymbols.length,
     symbols: watchlistSymbols,
   });
