@@ -2,6 +2,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 
 export type EngineJournalEventType =
+  | "UNIVERSE_SCANNED"
   | "SIGNAL_TRIGGERED"
   | "SIGNAL_REJECTED"
   | "TRADE_PLANNED"
@@ -13,7 +14,8 @@ export type EngineJournalEventType =
   | "RISK_RELEASED"
   | "ENGINE_FAULT"
   | "STOP_PROTECTION_INTERRUPTED"
-  | "LEDGER_DRIFT_RECONCILED";
+  | "LEDGER_DRIFT_RECONCILED"
+  | "DAILY_REPORT_GENERATED";
 
 type JsonValue = unknown;
 
@@ -137,6 +139,48 @@ export function calculateTradeJournalMetrics(input: {
     mfe: optionalDecimalString(input.mfe),
     holdTimeSeconds,
   };
+}
+
+export async function journalUniverseScanned(input: {
+  userId: string;
+  accountId: string;
+  sessionDate: string;
+  symbols: string[];
+  rankings: JsonValue;
+  occurredAt: Date;
+}): Promise<EngineJournalEntryRecord> {
+  const refreshBucket = Math.floor(input.occurredAt.getTime() / (5 * 60_000));
+  return recordEngineJournalEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    idempotencyKey: `journal:universe-scanned:${input.accountId}:${input.sessionDate}:${refreshBucket}`,
+    eventType: "UNIVERSE_SCANNED",
+    occurredAt: input.occurredAt,
+    payload: {
+      source: "profile_activity",
+      sessionDate: input.sessionDate,
+      count: input.symbols.length,
+      symbols: input.symbols,
+      rankings: input.rankings,
+    },
+  });
+}
+
+export async function journalDailyReportGenerated(input: {
+  userId: string;
+  accountId: string;
+  sessionDate: string;
+  report: JsonValue;
+  occurredAt: Date;
+}): Promise<EngineJournalEntryRecord> {
+  return recordEngineJournalEntry({
+    userId: input.userId,
+    accountId: input.accountId,
+    idempotencyKey: `journal:daily-report:${input.accountId}:${input.sessionDate}`,
+    eventType: "DAILY_REPORT_GENERATED",
+    occurredAt: input.occurredAt,
+    payload: input.report,
+  });
 }
 
 export async function journalSignalTriggered(input: {

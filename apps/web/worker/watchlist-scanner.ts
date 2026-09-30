@@ -1,21 +1,23 @@
+import { getProfileActivityScannerItems } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runAutonomousChartSignalForSymbol } from "@/lib/trading-engine/autonomous-chart-signal-runner";
+import { journalUniverseScanned } from "@/lib/trading-engine/journal";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
 
 const DEFAULT_SCAN_INTERVAL_MS = 60_000;
 const DEFAULT_SYMBOL_LIMIT = 50;
+const DEFAULT_AUTONOMOUS_SYMBOL_LIMIT = 10;
+const AUTONOMOUS_UNIVERSE_REFRESH_MS = 5 * 60_000;
 
 let interval: ReturnType<typeof setInterval> | null = null;
 let runningUserId: string | null = null;
 let tickInFlight = false;
+const autonomousUniverseCache = new Map<string, { expiresAtMs: number; items: Awaited<ReturnType<typeof getProfileActivityScannerItems>> }>();
 
 export type WatchlistScannerOptions = {
   userId: string;
-  /**
-   * Optional account id retained for scheduled account-scoped task payloads.
-   * Candidate selection is always limited to the user's watchlist.
-   */
+  /** Account context used for profile-aware autonomous market discovery. */
   accountId?: string | null;
   intervalMs?: number;
   symbolLimit?: number;
@@ -25,9 +27,61 @@ export type WatchlistScannerOptions = {
 };
 
 async function getScannerSymbols(options: WatchlistScannerOptions): Promise<string[]> {
+  if (options.autonomousPaperEngine) {
+    const symbolLimit = options.symbolLimit ?? DEFAULT_AUTONOMOUS_SYMBOL_LIMIT;
+    const cacheKey = options.accountId ?? `user:${options.userId}`;
+    const nowMs = (options.clock?.now() ?? new Date()).getTime();
+    let cached = autonomousUniverseCache.get(cacheKey);
+
+    if (!cached || cached.expiresAtMs <= nowMs) {
+      const scanAt = options.clock?.now() ?? new Date();
+      const items = await getProfileActivityScannerItems({
+        userId: options.userId,
+        accountId: options.accountId,
+        limit: symbolLimit,
+        candidateLimit: Math.max(symbolLimit * 3, 30),
+      });
+      cached = { expiresAtMs: nowMs + AUTONOMOUS_UNIVERSE_REFRESH_MS, items };
+      autonomousUniverseCache.set(cacheKey, cached);
+
+      if (options.accountId) {
+        try {
+          await journalUniverseScanned({
+            userId: options.userId,
+            accountId: options.accountId,
+            sessionDate: getXtseSession(scanAt).sessionDate,
+            symbols: items.map((item) => item.symbol),
+            rankings: items.map((item) => ({ symbol: item.symbol, rank: item.rank, activityScore: item.activityScore })),
+            occurredAt: scanAt,
+          });
+        } catch (error) {
+          console.error("[WatchlistScanner] Failed to journal autonomous universe", {
+            userId: options.userId,
+            accountId: options.accountId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    }
+
+    const symbols = cached.items.map((item) => item.symbol);
+    console.debug("[WatchlistScanner] Selected autonomous market candidates", {
+      source: "profile_activity",
+      userId: options.userId,
+      accountId: options.accountId ?? null,
+      count: symbols.length,
+      symbols,
+      rankings: cached.items.map((item) => ({
+        symbol: item.symbol,
+        rank: item.rank,
+        activityScore: item.activityScore,
+      })),
+    });
+    return symbols;
+  }
+
   const symbolLimit = options.symbolLimit ?? DEFAULT_SYMBOL_LIMIT;
   const watchlistSymbols = await getCurrentUserWatchlistSymbols(options.userId, symbolLimit);
-
   console.debug("[WatchlistScanner] Selected watchlist symbols", {
     source: "watchlist",
     userId: options.userId,
@@ -153,9 +207,10 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
 
   runningUserId = options.userId;
   const intervalMs = options.intervalMs ?? DEFAULT_SCAN_INTERVAL_MS;
-  const symbolLimit = options.symbolLimit ?? DEFAULT_SYMBOL_LIMIT;
+  const symbolLimit = options.symbolLimit ?? (options.autonomousPaperEngine ? DEFAULT_AUTONOMOUS_SYMBOL_LIMIT : DEFAULT_SYMBOL_LIMIT);
+  const source = options.autonomousPaperEngine ? "ranked market candidates" : "watchlist symbols";
 
-  console.log(`[WatchlistScanner] Starting for user ${options.userId}; polling watchlist symbols every ${intervalMs} ms`);
+  console.log(`[WatchlistScanner] Starting for user ${options.userId}; polling ${source} every ${intervalMs} ms`);
 
   const tickOptions: WatchlistScannerOptions = {
     userId: options.userId,
@@ -174,6 +229,7 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
 }
 
 export function stopWatchlistScanner(): void {
+  autonomousUniverseCache.clear();
   if (!interval) return;
 
   clearInterval(interval);

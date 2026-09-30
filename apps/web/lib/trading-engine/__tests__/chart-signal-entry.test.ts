@@ -49,6 +49,17 @@ function dailyBars(count = 20, volume = 400_000): Bar[] {
   return Array.from({ length: count }, (_, index) => ({ ...bar(index), volume }));
 }
 
+function quietBars(count: number, close = 12.69): Bar[] {
+  return Array.from({ length: count }, (_, index) => ({
+    time: 1_700_000_000 + index * 300,
+    open: close,
+    high: close + 0.01,
+    low: close - 0.01,
+    close,
+    volume: 100_000,
+  }));
+}
+
 function signal(overrides: Partial<TradeCandidateSignal> = {}): TradeCandidateSignal {
   return {
     id: "momentum_breakout",
@@ -187,6 +198,62 @@ describe("evaluateChartSignalQuality", () => {
 
     expect(decision.passed).toBe(false);
     expect(decision.rejectedReasons).toContain("SIGNAL_BELOW_THRESHOLD");
+  });
+
+  it("fails closed outside the configured entry session window", () => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput,
+      asOf: new Date("2026-09-30T18:55:00.000Z"),
+      quote: quote({ updatedAt: "2026-09-30T18:55:00.000Z" }),
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        session: { ...DEFAULT_TRADING_PROFILE.session, entryEndMinutes: 14 * 60 + 30 },
+      },
+    });
+
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain("ENTRY_OUTSIDE_SESSION_WINDOW");
+  });
+
+  it("rejects late VWAP reclaims whose stop and target are too small for price and ATR", () => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput,
+      signal: signal({ id: "vwap_reclaim", strength: "confirmed", confidence: 80 }),
+      bars: quietBars(35, 12.69),
+      quote: quote({ price: 12.69, bidPrice: 12.68, askPrice: 12.70, updatedAt: "2026-09-30T18:55:00.000Z" }),
+      entryPrice: 12.69,
+      stopPrice: 12.67,
+      targetPrice: 12.75,
+      asOf: new Date("2026-09-30T18:55:00.000Z"),
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        session: { ...DEFAULT_TRADING_PROFILE.session, entryEndMinutes: 15 * 60 + 30 },
+      },
+    });
+
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
+  });
+
+  it("scales late VWAP reclaim distance checks by symbol price instead of raw cents", () => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput,
+      signal: signal({ id: "vwap_reclaim", strength: "confirmed", confidence: 80 }),
+      bars: quietBars(35, 500),
+      quote: quote({ price: 500, bidPrice: 499.99, askPrice: 500.01, updatedAt: "2026-09-30T18:05:00.000Z" }),
+      entryPrice: 500,
+      stopPrice: 499.97,
+      targetPrice: 500.10,
+      asOf: new Date("2026-09-30T18:05:00.000Z"),
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        mandate: { ...DEFAULT_TRADING_PROFILE.mandate, maxPriceCad: 1000 },
+        session: { ...DEFAULT_TRADING_PROFILE.session, entryEndMinutes: 15 * 60 + 30 },
+      },
+    });
+
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
   });
 
   it("fails closed on liquidity, spread, mandate price, and forced-exit cutoff violations", () => {

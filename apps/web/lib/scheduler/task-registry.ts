@@ -1,7 +1,8 @@
 import { recordSnapshots } from "@/lib/trading/equity-snapshotter";
 import { syncLiveAccount } from "@/lib/trading/live-account-syncer";
 import { runOrderMonitorTick } from "@/lib/trading/order-monitor";
-import { getNextWeekdayTimeInZone, getNextXtseMarketOpen, getXtseSession } from "@/lib/trading-engine/xtse-calendar";
+import { generateAndJournalDailyEngineReport } from "@/lib/trading-engine/daily-engine-report";
+import { getNextWeekdayTimeInZone, getNextXtseMarketOpen, getXtseSession, type XtseSession } from "@/lib/trading-engine/xtse-calendar";
 import { runWatchlistScannerTick } from "@/worker/watchlist-scanner";
 import { runNewsCrawlerTick } from "@/worker/news-crawler";
 import { isScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
@@ -33,9 +34,30 @@ function parseTimeOfDay(value: string | undefined): { hour: number; minute: numb
   return { hour: Number(match[1]), minute: Number(match[2]) };
 }
 
-function deferScannerUntilMarketOpen(payload?: unknown): ScheduledTaskHandlerResult | null {
-  const now = new Date();
-  const marketSession = getXtseSession(now);
+async function generatePostCloseReport(input: {
+  autonomousPaperEngine: boolean;
+  userId: string;
+  accountId: string;
+  now: Date;
+  marketSession: XtseSession;
+}): Promise<void> {
+  if (
+    !input.autonomousPaperEngine ||
+    input.marketSession.isOpen ||
+    !input.marketSession.isMarketDay ||
+    !input.marketSession.closeAt ||
+    input.now.getTime() < input.marketSession.closeAt.getTime()
+  ) return;
+
+  await generateAndJournalDailyEngineReport({
+    userId: input.userId,
+    accountId: input.accountId,
+    session: input.marketSession,
+    now: input.now,
+  });
+}
+
+function deferScannerUntilMarketOpen(payload: unknown, now: Date, marketSession: XtseSession): ScheduledTaskHandlerResult | null {
   if (marketSession.isOpen) return null;
 
   const schedule = parseTimeOfDay(payloadString(payload, "autonomousPaperStartTime"));
@@ -67,25 +89,24 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
   "account.watchlist-scan.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
-    const deferral = deferScannerUntilMarketOpen(task.payload);
+    const autonomousPaperEngine = payloadFlag(task.payload, "autonomousPaperEngine") ?? false;
+    const now = new Date();
+    const marketSession = getXtseSession(now);
+    await generatePostCloseReport({ autonomousPaperEngine, userId, accountId, now, marketSession });
+    const deferral = deferScannerUntilMarketOpen(task.payload, now, marketSession);
     if (deferral) return deferral;
 
-    await runWatchlistScannerTick({
-      userId,
-      accountId,
-      autonomousPaperEngine: payloadFlag(task.payload, "autonomousPaperEngine") ?? false,
-    });
+    await runWatchlistScannerTick({ userId, accountId, autonomousPaperEngine });
   },
   "account.autonomous-paper-engine.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
-    const deferral = deferScannerUntilMarketOpen(task.payload);
+    const now = new Date();
+    const marketSession = getXtseSession(now);
+    await generatePostCloseReport({ autonomousPaperEngine: true, userId, accountId, now, marketSession });
+    const deferral = deferScannerUntilMarketOpen(task.payload, now, marketSession);
     if (deferral) return deferral;
 
-    await runWatchlistScannerTick({
-      userId,
-      accountId,
-      autonomousPaperEngine: true,
-    });
+    await runWatchlistScannerTick({ userId, accountId, autonomousPaperEngine: true });
   },
   "system.news-crawl.tick": async (task) => {
     await runNewsCrawlerTick({ payload: task.payload });

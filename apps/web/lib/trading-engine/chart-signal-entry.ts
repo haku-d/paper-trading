@@ -25,6 +25,10 @@ const STRENGTH_PRIORITY: Record<TradeCandidateStrength, number> = {
   strong: 2,
 };
 
+const LATE_ENTRY_START_MINUTES = 14 * 60;
+const LATE_VWAP_RECLAIM_MIN_DISTANCE_BPS = 25;
+const LATE_VWAP_RECLAIM_MIN_DISTANCE_ATR_MULTIPLE = 0.75;
+
 export type ChartEntrySignalSkipReason =
   | "NO_CHART_SIGNAL"
   | "OUT_ONLY"
@@ -76,6 +80,8 @@ export type ChartSignalQualityReason =
   | "PRICE_OUTSIDE_MANDATE"
   | "LIQUIDITY_BELOW_ADV"
   | "SPREAD_TOO_WIDE"
+  | "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL"
+  | "ENTRY_OUTSIDE_SESSION_WINDOW"
   | "ENTRY_AFTER_FORCED_EXIT_CUTOFF";
 
 export type ChartSignalQualityFactor = {
@@ -252,6 +258,40 @@ function factor(name: string, passed: boolean, max: number, reason: string): Cha
   return { name, score: passed ? max : 0, max, reasons: passed ? [] : [reason] };
 }
 
+function torontoMinutesAfterMidnight(date: Date): number {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(date);
+  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0");
+  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
+  return hour * 60 + minute;
+}
+
+function isWithinConfiguredEntrySession(date: Date, profile: TradingProfileSnapshot): boolean {
+  const minutes = torontoMinutesAfterMidnight(date);
+  return minutes >= profile.session.entryStartMinutes && minutes <= profile.session.entryEndMinutes;
+}
+
+function isLateEntrySession(date: Date): boolean {
+  return torontoMinutesAfterMidnight(date) >= LATE_ENTRY_START_MINUTES;
+}
+
+function minimumLateVwapReclaimDistance(input: {
+  entryPrice: number;
+  atr14: number | null;
+  profile: TradingProfileSnapshot;
+}): number {
+  return Math.max(
+    input.profile.quality.minStopCents / 100,
+    input.entryPrice * (LATE_VWAP_RECLAIM_MIN_DISTANCE_BPS / 10_000),
+    input.atr14 && input.atr14 > 0 ? input.atr14 * input.profile.quality.minStopAtrMultiple : 0,
+    input.atr14 && input.atr14 > 0 ? input.atr14 * LATE_VWAP_RECLAIM_MIN_DISTANCE_ATR_MULTIPLE : 0,
+  );
+}
+
 function percentOfEquity(amount: string, equity: string): number | null {
   const amountNumber = Number(amount);
   const equityNumber = Number(equity);
@@ -412,9 +452,18 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     (input.targetPrice - input.entryPrice) * 100 + 1e-9 >= profile.quality.minRewardCents &&
     ((input.targetPrice - input.entryPrice) / riskDistance) + 1e-9 >= profile.quality.minRewardRisk &&
     stopDistanceMeetsAtrMinimum;
+  const rewardDistance = input.targetPrice - input.entryPrice;
+  const lateVwapReclaimDistance = minimumLateVwapReclaimDistance({ entryPrice: input.entryPrice, atr14, profile });
+  const lateVwapReclaimDistancePassed = input.signal.id !== "vwap_reclaim" ||
+    !isLateEntrySession(asOf) ||
+    (
+      riskDistance + 1e-9 >= lateVwapReclaimDistance &&
+      rewardDistance + 1e-9 >= lateVwapReclaimDistance * profile.quality.minRewardRisk
+    );
   if (!entryStopTargetValid) addQualityReason(reasons, "INVALID_ENTRY_STOP_TARGET");
   if (!stopDistanceMeetsAtrMinimum) addQualityReason(reasons, "STOP_DISTANCE_OUTSIDE_ATR_RANGE");
-  factors.push(factor("planPrices", entryStopTargetValid, 20, "Entry/stop/target are invalid, below minimum reward-risk, or below minimum stop ATR distance"));
+  if (!lateVwapReclaimDistancePassed) addQualityReason(reasons, "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
+  factors.push(factor("planPrices", entryStopTargetValid && lateVwapReclaimDistancePassed, 20, "Entry/stop/target are invalid, below minimum reward-risk, below minimum stop ATR distance, or too small for a late VWAP reclaim"));
 
   const priceWithinMandate = input.entryPrice >= profile.mandate.minPriceCad && input.entryPrice <= profile.mandate.maxPriceCad;
   if (!priceWithinMandate) addQualityReason(reasons, "PRICE_OUTSIDE_MANDATE");
@@ -434,8 +483,10 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
 
   const session = getXtseSession(asOf);
   const beforeForcedExit = Boolean(session.forcedExitAt && asOf.getTime() < session.forcedExitAt.getTime());
+  const withinEntrySession = isWithinConfiguredEntrySession(asOf, profile);
+  if (!withinEntrySession) addQualityReason(reasons, "ENTRY_OUTSIDE_SESSION_WINDOW");
   if (!beforeForcedExit) addQualityReason(reasons, "ENTRY_AFTER_FORCED_EXIT_CUTOFF");
-  factors.push(factor("session", beforeForcedExit, 5, "Entry is at or after forced-exit cutoff"));
+  factors.push(factor("session", beforeForcedExit && withinEntrySession, 5, "Entry is outside the configured entry session or at/after forced-exit cutoff"));
 
   return {
     passed: reasons.size === 0,

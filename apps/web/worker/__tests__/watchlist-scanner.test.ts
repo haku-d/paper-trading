@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/trading-engine/market-active-symbols", () => ({
   getMostActiveMarketSymbols: vi.fn(),
+  getProfileActivityScannerItems: vi.fn(),
   screenMarketSymbols: vi.fn(),
 }));
 
@@ -13,17 +14,22 @@ vi.mock("@/lib/trading-engine/autonomous-chart-signal-runner", () => ({
   runAutonomousChartSignalForSymbol: vi.fn(),
 }));
 
+vi.mock("@/lib/trading-engine/journal", () => ({
+  journalUniverseScanned: vi.fn(),
+}));
+
 vi.mock("@/lib/trading-engine/shadow-analysis", () => ({
   runShadowAnalysisForSymbol: vi.fn(),
 }));
 
-import { getMostActiveMarketSymbols, screenMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
+import { getMostActiveMarketSymbols, getProfileActivityScannerItems, screenMarketSymbols } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runAutonomousChartSignalForSymbol } from "@/lib/trading-engine/autonomous-chart-signal-runner";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { runWatchlistScannerTick, startWatchlistScanner, stopWatchlistScanner } from "../watchlist-scanner";
 
 const getMarketSymbolsMock = vi.mocked(getMostActiveMarketSymbols);
+const getProfileActivityItemsMock = vi.mocked(getProfileActivityScannerItems);
 const screenMarketSymbolsMock = vi.mocked(screenMarketSymbols);
 const getWatchlistSymbolsMock = vi.mocked(getCurrentUserWatchlistSymbols);
 const runAutonomousChartSignalMock = vi.mocked(runAutonomousChartSignalForSymbol);
@@ -246,9 +252,59 @@ describe("watchlist scanner", () => {
     expect(errorSpy).toHaveBeenCalledWith("[WatchlistScanner] Failed to analyze BAD.TO:", expect.any(Error));
   });
 
+  it("uses ranked market candidates for autonomous trading instead of the user watchlist", async () => {
+    const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
+    getProfileActivityItemsMock.mockResolvedValue([
+      { symbol: "SHOP.TO", rank: 1, activityScore: 91 },
+      { symbol: "RY.TO", rank: 2, activityScore: 84 },
+    ] as never);
+    getWatchlistSymbolsMock.mockResolvedValue(["WATCH.TO"]);
+    runAutonomousChartSignalMock.mockResolvedValue({ outcome: "ENTRY_CREATED", symbol: "SHOP.TO" } as never);
+
+    const symbols = await runWatchlistScannerTick({
+      userId: "user-1",
+      accountId: "acct-1",
+      autonomousPaperEngine: true,
+      symbolLimit: 10,
+    });
+
+    expect(getProfileActivityItemsMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "acct-1",
+      limit: 10,
+      candidateLimit: 30,
+    });
+    expect(getWatchlistSymbolsMock).not.toHaveBeenCalled();
+    expect(symbols).toEqual(["SHOP.TO", "RY.TO"]);
+    expect(debugSpy).toHaveBeenCalledWith("[WatchlistScanner] Selected autonomous market candidates", {
+      source: "profile_activity",
+      userId: "user-1",
+      accountId: "acct-1",
+      count: 2,
+      symbols: ["SHOP.TO", "RY.TO"],
+      rankings: [
+        { symbol: "SHOP.TO", rank: 1, activityScore: 91 },
+        { symbol: "RY.TO", rank: 2, activityScore: 84 },
+      ],
+    });
+  });
+
+  it("reuses ranked autonomous candidates for five minutes", async () => {
+    vi.spyOn(console, "debug").mockImplementation(() => {});
+    const clock = fixedClock("2026-01-15T15:00:00.000Z");
+    getProfileActivityItemsMock.mockResolvedValue([{ symbol: "SHOP.TO", rank: 1, activityScore: 91 }] as never);
+    runAutonomousChartSignalMock.mockResolvedValue({ outcome: "NO_SIGNAL", symbol: "SHOP.TO" } as never);
+
+    await runWatchlistScannerTick({ userId: "user-1", accountId: "acct-1", autonomousPaperEngine: true, clock });
+    await runWatchlistScannerTick({ userId: "user-1", accountId: "acct-1", autonomousPaperEngine: true, clock });
+
+    expect(getProfileActivityItemsMock).toHaveBeenCalledTimes(1);
+    expect(runAutonomousChartSignalMock).toHaveBeenCalledTimes(2);
+  });
+
   it("routes autonomous mode to the direct chart-signal runner instead of shadow analysis", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    getProfileActivityItemsMock.mockResolvedValue([{ symbol: "SHOP.TO", rank: 1, activityScore: 91 }] as never);
     runAutonomousChartSignalMock.mockResolvedValue({ outcome: "ENTRY_CREATED", symbol: "SHOP.TO" } as never);
 
     await runWatchlistScannerTick({ userId: "user-1", accountId: "acct-1", autonomousPaperEngine: true });
@@ -268,7 +324,7 @@ describe("watchlist scanner", () => {
 
   it("logs autonomous block reason codes", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    getProfileActivityItemsMock.mockResolvedValue([{ symbol: "SHOP.TO", rank: 1, activityScore: 91 }] as never);
     runAutonomousChartSignalMock.mockResolvedValue({
       outcome: "BLOCKED",
       symbol: "SHOP.TO",
@@ -286,7 +342,7 @@ describe("watchlist scanner", () => {
 
   it("logs autonomous quality rejection reasons", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    getProfileActivityItemsMock.mockResolvedValue([{ symbol: "SHOP.TO", rank: 1, activityScore: 91 }] as never);
     runAutonomousChartSignalMock.mockResolvedValue({
       outcome: "QUALITY_REJECTED",
       symbol: "SHOP.TO",
@@ -306,7 +362,7 @@ describe("watchlist scanner", () => {
 
   it("logs autonomous sequence block reasons", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    getWatchlistSymbolsMock.mockResolvedValue(["SHOP.TO"]);
+    getProfileActivityItemsMock.mockResolvedValue([{ symbol: "SHOP.TO", rank: 1, activityScore: 91 }] as never);
     runAutonomousChartSignalMock.mockResolvedValue({
       outcome: "SEQUENCE_IGNORED",
       symbol: "SHOP.TO",

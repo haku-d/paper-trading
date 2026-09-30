@@ -366,6 +366,7 @@ enum OrderLegRole {
 }
 
 enum EngineJournalEventType {
+  UNIVERSE_SCANNED
   SIGNAL_TRIGGERED
   SIGNAL_REJECTED
   TRADE_PLANNED
@@ -378,6 +379,7 @@ enum EngineJournalEventType {
   ENGINE_FAULT
   STOP_PROTECTION_INTERRUPTED
   LEDGER_DRIFT_RECONCILED
+  DAILY_REPORT_GENERATED
 }
 
 enum BacktestRunStatus {
