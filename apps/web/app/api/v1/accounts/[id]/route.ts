@@ -1,4 +1,4 @@
-// PATCH /api/v1/accounts/[id] — update name, slippage, or initial balance
+// PATCH /api/v1/accounts/[id] — update name, currency, slippage, or initial balance
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import { RouteIdSchema, ShortTextSchema } from "@/lib/validations/common";
 
 const UpdateAccountSchema = z.object({
   name: ShortTextSchema(100, "Name").optional(),
+  currency: z.enum(["CAD", "USD"]).optional(),
   slippageBps: z
     .number()
     .int()
@@ -77,14 +78,17 @@ export async function PATCH(
     );
   }
 
-  const { name, slippageBps, initialBalance } = parsed.data;
-  if (name === undefined && slippageBps === undefined && initialBalance === undefined) {
+  const { name, currency, slippageBps, initialBalance } = parsed.data;
+  if (name === undefined && currency === undefined && slippageBps === undefined && initialBalance === undefined) {
     return NextResponse.json({ error: "No fields to update" }, { status: 400 });
   }
 
   const updateData: Record<string, unknown> = {};
   if (name !== undefined) updateData.name = name;
-  // slippage and initial balance are sandbox-only concepts
+  // currency, slippage, and initial balance are sandbox-only concepts
+  if (currency !== undefined && account.mode === "SANDBOX") {
+    updateData.currency = currency;
+  }
   if (slippageBps !== undefined && account.mode === "SANDBOX") {
     updateData.slippageBps = slippageBps;
   }

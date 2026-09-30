@@ -61,9 +61,9 @@ describe("PATCH /api/v1/accounts/[id]", () => {
       mode: "api_key",
     });
     prismaMock.account.findFirst.mockResolvedValue({ id: "acct-1", mode: "SANDBOX" });
-    prismaMock.account.update.mockResolvedValue({ id: "acct-1", name: "Renamed" });
+    prismaMock.account.update.mockResolvedValue({ id: "acct-1", name: "Renamed", currency: "CAD" });
 
-    const res = await PATCH(request({ name: "Renamed" }), ctx("acct-1"));
+    const res = await PATCH(request({ name: "Renamed", currency: "CAD" }), ctx("acct-1"));
 
     expect(res.status).toBe(200);
     expect(prismaMock.account.findFirst).toHaveBeenCalledWith({
@@ -71,7 +71,7 @@ describe("PATCH /api/v1/accounts/[id]", () => {
     });
     expect(prismaMock.account.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "acct-1" },
-      data: { name: "Renamed" },
+      data: { name: "Renamed", currency: "CAD" },
     }));
   });
 });

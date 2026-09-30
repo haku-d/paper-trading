@@ -444,6 +444,7 @@ function AccountCard({
   const [account, setAccount] = React.useState(initialAccount);
   const [form, setForm] = React.useState({
     name: initialAccount.name,
+    currency: initialAccount.currency,
     initialBalance: String(initialAccount.initialBalance),
     slippageBps: String(initialAccount.slippageBps),
   });
@@ -468,6 +469,10 @@ function AccountCard({
         toast.error("Slippage must be an integer between 0 and 500 bps");
         return;
       }
+      if (form.currency !== "USD" && form.currency !== "CAD") {
+        toast.error("Account currency must be USD or CAD");
+        return;
+      }
       if (initialBalance < 1000 || initialBalance > 10_000_000) {
         toast.error("Initial balance must be between $1,000 and $10,000,000");
         return;
@@ -482,6 +487,7 @@ function AccountCard({
     try {
       const body: Record<string, unknown> = { name: form.name.trim() };
       if (isSandbox) {
+        body.currency = form.currency;
         body.slippageBps = slippageBps;
         body.initialBalance = initialBalance;
       }
@@ -533,10 +539,10 @@ function AccountCard({
     }
   }
 
-  const fmtUSD = (v: number) =>
+  const fmtAccountCurrency = (v: number) =>
     v.toLocaleString("en-US", {
       style: "currency",
-      currency: "USD",
+      currency: account.currency,
       minimumFractionDigits: 2,
     });
 
@@ -592,7 +598,7 @@ function AccountCard({
               <div className="space-y-2">
                 <Label>Current Cash Balance</Label>
                 <Input
-                  value={fmtUSD(account.cashBalance)}
+                  value={fmtAccountCurrency(account.cashBalance)}
                   disabled
                   className="bg-muted/50 font-mono"
                 />
@@ -607,8 +613,29 @@ function AccountCard({
               {isSandbox && (
                 <>
                   <div className="space-y-2">
+                    <Label htmlFor={`currency-${account.id}`}>Account Currency</Label>
+                    <Select
+                      id={`currency-${account.id}`}
+                      value={form.currency}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, currency: e.target.value }))
+                      }
+                      disabled={saving}
+                    >
+                      {CURRENCIES.filter((currency) => currency.value === "USD" || currency.value === "CAD").map((currency) => (
+                        <SelectItem key={currency.value} value={currency.value}>
+                          {currency.label}
+                        </SelectItem>
+                      ))}
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Used by autonomous paper trading risk and order checks.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
                     <Label htmlFor={`initial-balance-${account.id}`}>
-                      Initial Balance (USD)
+                      Initial Balance ({form.currency})
                     </Label>
                     <Input
                       id={`initial-balance-${account.id}`}
@@ -719,7 +746,7 @@ function AccountCard({
               This will permanently delete all positions, orders, fills, and
               transactions. Cash will be restored to{" "}
               <strong>
-                {fmtUSD(Number(form.initialBalance) || account.initialBalance)}
+                {fmtAccountCurrency(Number(form.initialBalance) || account.initialBalance)}
               </strong>
               .{" "}
               <span className="font-semibold text-foreground">

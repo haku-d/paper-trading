@@ -23,13 +23,14 @@ import {
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
+import { STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
 
 export const AUTONOMOUS_ENTRY_INTERVAL = DEFAULT_AUTONOMOUS_ENTRY_INTERVAL;
 export const AUTONOMOUS_ENTRY_RANGE = "1d";
 export const AUTONOMOUS_DAILY_RANGE = "3mo";
 export const AUTONOMOUS_ENTRY_INTERVAL_MS = 5 * 60 * 1000;
-export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 15;
+export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 3;
 
 export type AutonomousChartSignalDataSkipReason =
   | "MARKET_CLOSED"
@@ -126,15 +127,113 @@ export type AutonomousChartSignalRunnerResult =
   | { outcome: "BLOCKED"; symbol: string; signal?: TradeCandidateSignal; reasonCodes: string[] }
   | { outcome: "ERROR"; symbol: string; error: string };
 
-type SequencePrisma = Omit<typeof prisma, "order" | "position" | "tradeEpisode" | "tradePlanRecord"> & {
+type SequencePrisma = Omit<typeof prisma, "order" | "position" | "tradeEpisode" | "tradePlanRecord" | "strategyVersion" | "scoreCardRecord" | "qualityDecisionRecord"> & {
   order: { count(args: unknown): Promise<number> };
   position: { findUnique(args: unknown): Promise<{ quantity: { toString(): string } | string | number } | null> };
   tradeEpisode: { count(args: unknown): Promise<number> };
   tradePlanRecord: { count(args: unknown): Promise<number> };
+  strategyVersion: { upsert(args: unknown): Promise<{ id: string }> };
+  scoreCardRecord: { upsert(args: unknown): Promise<{ id: string }> };
+  qualityDecisionRecord: { upsert(args: unknown): Promise<{ id: string }> };
 };
 
 function db(): SequencePrisma {
   return prisma as unknown as SequencePrisma;
+}
+
+function latestBarTime(bars: Bar[], fallback: Date) {
+  const latest = [...bars].sort((left, right) => right.time - left.time)[0];
+  return latest ? new Date(latest.time * 1000) : fallback;
+}
+
+function strategyVersionName(key: string): string {
+  if (key === "chart-signal-v1") return "Chart Signal V1";
+  return key;
+}
+
+async function ensureChartSignalStrategyVersion(key = "chart-signal-v1"): Promise<{ id: string }> {
+  return db().strategyVersion.upsert({
+    where: { key },
+    create: {
+      id: key,
+      key,
+      name: strategyVersionName(key),
+      schemaVersion: STRATEGY_CONTRACT_VERSION,
+      config: {},
+      active: true,
+    },
+    update: { active: true },
+    select: { id: true },
+  });
+}
+
+async function persistAutonomousScanDecision(input: {
+  profile: TradingProfileSnapshot;
+  symbol: string;
+  barTime: Date;
+  decidedAt: Date;
+  outcome: "PASS" | "REJECT";
+  reasonCodes: string[];
+  score?: number | null;
+  scoreFactors?: unknown;
+  inputSnapshot?: Record<string, unknown>;
+}): Promise<void> {
+  const strategyVersion = await ensureChartSignalStrategyVersion();
+  const scoreCard = typeof input.score === "number"
+    ? await db().scoreCardRecord.upsert({
+      where: {
+        profileVersionId_strategyVersionId_symbol_barTime: {
+          profileVersionId: input.profile.profileVersionId,
+          strategyVersionId: strategyVersion.id,
+          symbol: input.symbol,
+          barTime: input.barTime,
+        },
+      },
+      create: {
+        profileVersionId: input.profile.profileVersionId,
+        strategyVersionId: strategyVersion.id,
+        symbol: input.symbol,
+        barTime: input.barTime,
+        total: input.score,
+        factors: (input.scoreFactors ?? []) as never,
+      },
+      update: {
+        total: input.score,
+        factors: (input.scoreFactors ?? []) as never,
+      },
+      select: { id: true },
+    })
+    : null;
+
+  await db().qualityDecisionRecord.upsert({
+    where: {
+      profileVersionId_strategyVersionId_symbol_barTime: {
+        profileVersionId: input.profile.profileVersionId,
+        strategyVersionId: strategyVersion.id,
+        symbol: input.symbol,
+        barTime: input.barTime,
+      },
+    },
+    create: {
+      scoreCardId: scoreCard?.id ?? null,
+      profileVersionId: input.profile.profileVersionId,
+      strategyVersionId: strategyVersion.id,
+      outcome: input.outcome,
+      symbol: input.symbol,
+      barTime: input.barTime,
+      decidedAt: input.decidedAt,
+      reasonCodes: input.reasonCodes,
+      inputSnapshot: input.inputSnapshot ?? {},
+    },
+    update: {
+      scoreCardId: scoreCard?.id ?? undefined,
+      outcome: input.outcome,
+      decidedAt: input.decidedAt,
+      reasonCodes: input.reasonCodes,
+      inputSnapshot: input.inputSnapshot ?? {},
+    },
+    select: { id: true },
+  });
 }
 
 export function autonomousEntryIntervalMs(interval: AutonomousEntryInterval): number {
@@ -375,6 +474,15 @@ export async function runAutonomousChartSignalForSymbol(
       enforceMarketOpen: options.enforceMarketOpen,
     });
     if (data.outcome === "SKIPPED") {
+      await persistAutonomousScanDecision({
+        profile,
+        symbol,
+        barTime: asOf,
+        decidedAt: asOf,
+        outcome: "REJECT",
+        reasonCodes: [data.reason],
+        inputSnapshot: { outcome: "NO_SIGNAL", reason: data.reason, error: data.error ?? null },
+      });
       return { outcome: "NO_SIGNAL", symbol, reason: data.reason };
     }
 
@@ -408,6 +516,15 @@ export async function runAutonomousChartSignalForSymbol(
         reason: selection.reason,
         ...(selection.signal ? signalLogFields(selection.signal) : {}),
       });
+      await persistAutonomousScanDecision({
+        profile,
+        symbol,
+        barTime: latestBarTime(data.bars, asOf),
+        decidedAt: asOf,
+        outcome: "REJECT",
+        reasonCodes: [selection.reason],
+        inputSnapshot: { outcome: "NO_SIGNAL", reason: selection.reason, signalsDetected: signals.length },
+      });
       return { outcome: "NO_SIGNAL", symbol, reason: selection.reason, signals };
     }
 
@@ -423,6 +540,15 @@ export async function runAutonomousChartSignalForSymbol(
         ...signalLogFields(selection.signal),
         sequenceOutcome: sequence.outcome,
         reason: sequence.reason,
+      });
+      await persistAutonomousScanDecision({
+        profile,
+        symbol,
+        barTime: new Date(selection.signal.time * 1000),
+        decidedAt: asOf,
+        outcome: "REJECT",
+        reasonCodes: [sequence.reason],
+        inputSnapshot: { outcome: "SEQUENCE_IGNORED", sequenceOutcome: sequence.outcome, signal: selection.signal },
       });
       return {
         outcome: "SEQUENCE_IGNORED",
@@ -457,6 +583,17 @@ export async function runAutonomousChartSignalForSymbol(
         ...signalLogFields(selection.signal),
         rejectedReasons: quality.rejectedReasons,
       });
+      await persistAutonomousScanDecision({
+        profile,
+        symbol,
+        barTime: new Date(selection.signal.time * 1000),
+        decidedAt: asOf,
+        outcome: "REJECT",
+        reasonCodes: quality.rejectedReasons,
+        score: quality.score,
+        scoreFactors: quality.factors,
+        inputSnapshot: { outcome: "QUALITY_REJECTED", signal: selection.signal },
+      });
       return { outcome: "QUALITY_REJECTED", symbol, signal: selection.signal, quality };
     }
 
@@ -481,6 +618,17 @@ export async function runAutonomousChartSignalForSymbol(
         symbol,
         ...signalLogFields(selection.signal),
         lifecycleOutcome: guarded.outcome,
+      });
+      await persistAutonomousScanDecision({
+        profile,
+        symbol,
+        barTime: new Date(selection.signal.time * 1000),
+        decidedAt: asOf,
+        outcome: "REJECT",
+        reasonCodes: [guarded.outcome],
+        score: quality.score,
+        scoreFactors: quality.factors,
+        inputSnapshot: { outcome: "BLOCKED", blockedBy: guarded.outcome, signal: selection.signal },
       });
       return {
         outcome: "BLOCKED",

@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   tradePlanRecordCount: vi.fn(),
   tradeEpisodeCount: vi.fn(),
   positionFindUnique: vi.fn(),
+  strategyVersionUpsert: vi.fn(),
+  scoreCardRecordUpsert: vi.fn(),
+  qualityDecisionRecordUpsert: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -20,6 +23,9 @@ vi.mock("@/lib/db", () => ({
     tradePlanRecord: { count: mocks.tradePlanRecordCount },
     tradeEpisode: { count: mocks.tradeEpisodeCount },
     position: { findUnique: mocks.positionFindUnique },
+    strategyVersion: { upsert: mocks.strategyVersionUpsert },
+    scoreCardRecord: { upsert: mocks.scoreCardRecordUpsert },
+    qualityDecisionRecord: { upsert: mocks.qualityDecisionRecordUpsert },
   },
 }));
 
@@ -184,6 +190,7 @@ describe("loadAutonomousChartSignalData", () => {
     const result = await loadAutonomousChartSignalData({
       symbol: "SHOP.TO",
       asOf: new Date("2026-01-15T15:00:00.000Z"),
+      minBars: 6,
     });
 
     expect(result).toMatchObject({ outcome: "SKIPPED", reason: "INSUFFICIENT_BARS", barsUsed: 5 });
@@ -321,6 +328,9 @@ describe("runAutonomousChartSignalForSymbol", () => {
     mocks.tradePlanRecordCount.mockResolvedValue(0);
     mocks.tradeEpisodeCount.mockResolvedValue(0);
     mocks.positionFindUnique.mockResolvedValue(null);
+    mocks.strategyVersionUpsert.mockResolvedValue({ id: "chart-signal-v1" });
+    mocks.scoreCardRecordUpsert.mockResolvedValue({ id: "score-card-1" });
+    mocks.qualityDecisionRecordUpsert.mockResolvedValue({ id: "quality-decision-1" });
     mocks.monitorAccountDailyLoss.mockResolvedValue({
       outcome: "OK",
       accountId: "account-1",

@@ -819,7 +819,14 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     where: { id: input.accountId },
     select: { id: true, currency: true, cashBalance: true, initialBalance: true },
   });
-  if (!account || account.currency !== "CAD") {
+  const accountCurrency = account?.currency?.trim().toUpperCase() ?? null;
+  if (!account || accountCurrency !== "CAD") {
+    console.warn("[AutonomousPaperEngine] Account blocked for autonomous CAD entry", {
+      accountId: input.accountId,
+      foundAccount: Boolean(account),
+      currency: account?.currency ?? null,
+      normalizedCurrency: accountCurrency,
+    });
     return { outcome: "BLOCKED", reasonCodes: ["ACCOUNT_UNSUPPORTED_OR_MISSING"] };
   }
 
