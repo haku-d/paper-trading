@@ -4,7 +4,7 @@
  *
  * Usage:
  *   pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts \
- *     --profile=DEFAULT --symbol=SHOP.TO --date=2026-09-15 --balance=100000 --json
+ *     --profile=DEFAULT --symbol=SHOP.TO,BB.TO --date=2026-09-15 --balance=100000 --json
  *
  * Notes:
  * - Uses 2m chart candidate signals directly.
@@ -47,6 +47,10 @@ async function main(): Promise<number> {
   }
 
   process.stdout.write((parsed.args.json ? formatChartSignalReplayJson(result) : formatChartSignalReplayPretty(result)) + "\n");
+  if ("errors" in result && result.errors.length > 0) {
+    process.stderr.write(`Chart-signal replay failed for ${result.errors.length} symbol(s).\n`);
+    return 2;
+  }
   return 0;
 }
 

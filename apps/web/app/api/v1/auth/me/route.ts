@@ -8,13 +8,33 @@ import {
 } from "@/lib/validations/auth";
 import { rateLimit } from "@/lib/rate-limit";
 
+type UserProfileRecord = {
+  id: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+  timezone: string;
+  currency: string;
+  autonomousPaperStartTime: string;
+  createdAt?: Date;
+};
+
+type UserProfileDelegate = {
+  findUnique(args: unknown): Promise<UserProfileRecord | null>;
+  update(args: unknown): Promise<UserProfileRecord>;
+};
+
+function userProfileDelegate(): UserProfileDelegate {
+  return (prisma as unknown as { user: UserProfileDelegate }).user;
+}
+
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({
+  const user = await userProfileDelegate().findUnique({
     where: { id: session.user.id },
     select: {
       id: true,
@@ -23,6 +43,7 @@ export async function GET() {
       image: true,
       timezone: true,
       currency: true,
+      autonomousPaperStartTime: true,
       createdAt: true,
     },
   });
@@ -104,17 +125,18 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const { name, timezone, currency } = parsed.data;
+  const { name, timezone, currency, autonomousPaperStartTime } = parsed.data;
   const updateData: Record<string, unknown> = {};
   if (name !== undefined) updateData.name = name ?? null;
   if (timezone !== undefined) updateData.timezone = timezone;
   if (currency !== undefined) updateData.currency = currency;
+  if (autonomousPaperStartTime !== undefined) updateData.autonomousPaperStartTime = autonomousPaperStartTime;
 
   if (Object.keys(updateData).length === 0) {
     return NextResponse.json({ error: "No fields to update" }, { status: 400 });
   }
 
-  const updated = await prisma.user.update({
+  const updated = await userProfileDelegate().update({
     where: { id: session.user.id },
     data: updateData,
     select: {
@@ -124,6 +146,7 @@ export async function PATCH(req: Request) {
       image: true,
       timezone: true,
       currency: true,
+      autonomousPaperStartTime: true,
     },
   });
 

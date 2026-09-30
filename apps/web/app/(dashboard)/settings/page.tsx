@@ -50,6 +50,7 @@ interface ProfileData {
   name: string;
   timezone: string;
   currency: string;
+  autonomousPaperStartTime: string;
 }
 
 interface AccountSettings {
@@ -147,6 +148,7 @@ function ProfileTab({
           name: profile.name || null,
           timezone: profile.timezone,
           currency: profile.currency,
+          autonomousPaperStartTime: profile.autonomousPaperStartTime,
         }),
       });
       const data = await res.json();
@@ -269,6 +271,24 @@ function ProfileTab({
                       </SelectItem>
                     ))}
                   </Select>
+                </div>
+
+                {/* Autonomous start time */}
+                <div className="space-y-2">
+                  <Label htmlFor="autonomous-paper-start-time">Autonomous Start Time</Label>
+                  <Input
+                    id="autonomous-paper-start-time"
+                    type="time"
+                    value={profile.autonomousPaperStartTime}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, autonomousPaperStartTime: e.target.value }))
+                    }
+                    disabled={savingProfile}
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Used with your timezone to schedule autonomous paper trading on weekdays.
+                  </p>
                 </div>
 
                 {/* Currency */}
@@ -795,6 +815,7 @@ function AccountsTab() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-5 sm:grid-cols-2">
+                <FieldSkeleton />
                 <FieldSkeleton />
                 <FieldSkeleton />
                 <FieldSkeleton />
@@ -1603,6 +1624,7 @@ export default function SettingsPage() {
     name: "",
     timezone: "America/New_York",
     currency: "USD",
+    autonomousPaperStartTime: "07:30",
   });
 
   React.useEffect(() => {
@@ -1615,6 +1637,7 @@ export default function SettingsPage() {
             name: data.user.name ?? "",
             timezone: data.user.timezone ?? "America/New_York",
             currency: data.user.currency ?? "USD",
+            autonomousPaperStartTime: data.user.autonomousPaperStartTime ?? "07:30",
           });
         }
       })

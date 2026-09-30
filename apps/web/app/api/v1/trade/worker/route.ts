@@ -12,10 +12,25 @@ import {
   enableAccountExecutionTasks,
 } from "@/lib/scheduler/account-tasks";
 import { resolveAccount } from "@/lib/auth/resolve-account";
+import { prisma } from "@/lib/db";
 import { enqueueScheduledTask, getAccountSchedulerStatus } from "@/lib/scheduler/task-queue";
 import { isScheduledTaskType } from "@/lib/scheduler/task-types";
+import { getNextWeekdayTimeInZone } from "@/lib/trading-engine/xtse-calendar";
 
 export const runtime = "nodejs";
+
+type UserScheduleSettings = {
+  timezone: string;
+  autonomousPaperStartTime: string;
+};
+
+type UserScheduleDelegate = {
+  findUnique(args: unknown): Promise<UserScheduleSettings | null>;
+};
+
+function userScheduleDelegate(): UserScheduleDelegate {
+  return (prisma as unknown as { user: UserScheduleDelegate }).user;
+}
 
 type WorkerAction =
   | "start"
@@ -28,6 +43,12 @@ type WorkerAction =
 
 function isVercelServerlessRuntime() {
   return process.env.VERCEL === "1";
+}
+
+function parseTimeOfDay(value: string) {
+  const match = value.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return { hour: 7, minute: 30 };
+  return { hour: Number(match[1]), minute: Number(match[2]) };
 }
 
 async function requireSession() {
@@ -161,10 +182,21 @@ export async function POST(request: Request) {
     } else if (action === "disable-account-tasks") {
       await disableAccountExecutionTasks({ userId: account.userId, accountId: account.id });
     } else if (action === "enable-autonomous-paper") {
+      const userSettings = await userScheduleDelegate().findUnique({
+        where: { id: session.user.id },
+        select: { timezone: true, autonomousPaperStartTime: true },
+      });
+      const timezone = userSettings?.timezone ?? "America/New_York";
+      const startTime = userSettings?.autonomousPaperStartTime ?? "07:30";
+      const { hour, minute } = parseTimeOfDay(startTime);
+
       await enableAccountExecutionTasks({
         userId: account.userId,
         accountId: account.id,
         autonomousPaperEngine: true,
+        autonomousPaperStartTime: startTime,
+        autonomousPaperStartTimezone: timezone,
+        runAt: getNextWeekdayTimeInZone(hour, minute, timezone),
       });
     } else if (action === "disable-autonomous-paper") {
       await enableAccountExecutionTasks({

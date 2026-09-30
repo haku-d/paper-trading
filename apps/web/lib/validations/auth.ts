@@ -32,6 +32,8 @@ export const CURRENCIES = [
 
 export type Currency = (typeof CURRENCIES)[number]["value"];
 
+const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM in 24-hour time");
+
 export const updateProfileSchema = z.object({
   name: z
     .preprocess(
@@ -49,6 +51,7 @@ export const updateProfileSchema = z.object({
   currency: z
     .enum(["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"])
     .optional(),
+  autonomousPaperStartTime: timeOfDaySchema.optional(),
 });
 
 export const changePasswordSchema = z.object({

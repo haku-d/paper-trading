@@ -131,8 +131,8 @@ describe("evaluateChartSignalQuality", () => {
     bars: Array.from({ length: 35 }, (_, index) => bar(index)),
     dailyBars: dailyBars(),
     entryPrice: 10.2,
-    stopPrice: 9.9,
-    targetPrice: 10.9,
+    stopPrice: 9.8,
+    targetPrice: 11.0,
     asOf: new Date("2026-01-15T15:05:00.000Z"),
   };
 
@@ -166,6 +166,20 @@ describe("evaluateChartSignalQuality", () => {
 
     expect(decision.passed).toBe(false);
     expect(decision.rejectedReasons).toContain("INVALID_ENTRY_STOP_TARGET");
+  });
+
+  it("fails closed when stop distance is too tight versus ATR", () => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput,
+      stopPrice: 10.16,
+      targetPrice: 10.28,
+    });
+
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toEqual(expect.arrayContaining([
+      "INVALID_ENTRY_STOP_TARGET",
+      "STOP_DISTANCE_OUTSIDE_ATR_RANGE",
+    ]));
   });
 
   it("fails closed when the signal is below autonomous threshold", () => {

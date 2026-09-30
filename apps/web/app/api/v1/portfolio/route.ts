@@ -16,6 +16,7 @@ export async function GET(request: Request) {
   if (!account) {
     return NextResponse.json({
       portfolio: {
+        accountId: null,
         equity: 0,
         cash: 0,
         marketValue: 0,
@@ -88,6 +89,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     portfolio: {
+      accountId: account.id,
       equity,
       cash,
       marketValue,

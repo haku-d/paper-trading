@@ -1,7 +1,7 @@
 import { recordSnapshots } from "@/lib/trading/equity-snapshotter";
 import { syncLiveAccount } from "@/lib/trading/live-account-syncer";
 import { runOrderMonitorTick } from "@/lib/trading/order-monitor";
-import { getNextXtseMarketOpen, getXtseSession } from "@/lib/trading-engine/xtse-calendar";
+import { getNextWeekdayTimeInZone, getNextXtseMarketOpen, getXtseSession } from "@/lib/trading-engine/xtse-calendar";
 import { runWatchlistScannerTick } from "@/worker/watchlist-scanner";
 import { runNewsCrawlerTick } from "@/worker/news-crawler";
 import { isScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
@@ -21,11 +21,28 @@ function payloadFlag(payload: unknown, key: string): boolean | undefined {
   return Boolean((payload as Record<string, unknown>)[key]);
 }
 
-function deferScannerUntilMarketOpen(): ScheduledTaskHandlerResult | null {
-  const marketSession = getXtseSession();
+function payloadString(payload: unknown, key: string): string | undefined {
+  if (!payload || typeof payload !== "object" || !(key in payload)) return undefined;
+  const value = (payload as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function parseTimeOfDay(value: string | undefined): { hour: number; minute: number } {
+  const match = value?.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return { hour: 7, minute: 30 };
+  return { hour: Number(match[1]), minute: Number(match[2]) };
+}
+
+function deferScannerUntilMarketOpen(payload?: unknown): ScheduledTaskHandlerResult | null {
+  const now = new Date();
+  const marketSession = getXtseSession(now);
   if (marketSession.isOpen) return null;
 
-  const nextRunAt = getNextXtseMarketOpen();
+  const schedule = parseTimeOfDay(payloadString(payload, "autonomousPaperStartTime"));
+  const scheduleTimezone = payloadString(payload, "autonomousPaperStartTimezone") ?? "America/Toronto";
+  const nextRunAt = marketSession.status === "SCHEDULED" && marketSession.openAt && now < marketSession.openAt
+    ? getNextXtseMarketOpen(now)
+    : getNextWeekdayTimeInZone(schedule.hour, schedule.minute, scheduleTimezone, now);
   console.log("[WatchlistScanner] Market is closed; deferring scheduled scan", {
     sessionDate: marketSession.sessionDate,
     status: marketSession.status,
@@ -50,7 +67,7 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
   "account.watchlist-scan.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
-    const deferral = deferScannerUntilMarketOpen();
+    const deferral = deferScannerUntilMarketOpen(task.payload);
     if (deferral) return deferral;
 
     await runWatchlistScannerTick({
@@ -61,7 +78,7 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
   },
   "account.autonomous-paper-engine.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
-    const deferral = deferScannerUntilMarketOpen();
+    const deferral = deferScannerUntilMarketOpen(task.payload);
     if (deferral) return deferral;
 
     await runWatchlistScannerTick({

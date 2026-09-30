@@ -22,6 +22,7 @@ model User {
   passwordHash  String?           // null for OAuth-only users
   timezone      String    @default("America/New_York")
   currency      String    @default("USD")
+  autonomousPaperStartTime String @default("07:30")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

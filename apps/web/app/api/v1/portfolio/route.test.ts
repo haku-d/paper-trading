@@ -52,6 +52,7 @@ describe("GET /api/v1/portfolio", () => {
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({
       portfolio: {
+        accountId: null,
         equity: 0,
         cash: 0,
         marketValue: 0,
@@ -96,6 +97,7 @@ describe("GET /api/v1/portfolio", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(body.portfolio.accountId).toBe("acct-1");
     expect(body.portfolio.equity).toBe(5440);
     expect(body.portfolio.cash).toBe(5000);
     expect(body.portfolio.marketValue).toBe(440);

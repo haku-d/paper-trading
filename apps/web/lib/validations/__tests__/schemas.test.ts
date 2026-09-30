@@ -32,6 +32,8 @@ describe("shared validation schemas", () => {
       password: "secret",
     }).email).toBe("user@example.com");
     expect(updateProfileSchema.parse({ name: "   " }).name).toBeNull();
+    expect(updateProfileSchema.parse({ autonomousPaperStartTime: "07:30" }).autonomousPaperStartTime).toBe("07:30");
+    expect(updateProfileSchema.safeParse({ autonomousPaperStartTime: "24:00" }).success).toBe(false);
     expect(changePasswordSchema.safeParse({
       currentPassword: "old",
       newPassword: "short",

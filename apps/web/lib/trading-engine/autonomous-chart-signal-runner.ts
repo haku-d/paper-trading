@@ -176,6 +176,20 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
   return null;
 }
 
+function calculateAtr14(bars: readonly Bar[]): number | null {
+  if (bars.length < 15) return null;
+  const trueRanges = bars.slice(1).map((bar, index) => {
+    const previousClose = bars[index].close;
+    return Math.max(
+      bar.high - bar.low,
+      Math.abs(bar.high - previousClose),
+      Math.abs(bar.low - previousClose),
+    );
+  });
+  const recent = trueRanges.slice(-14);
+  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
+}
+
 function deriveRunnerChartSignalPrices(input: {
   signal: TradeCandidateSignal;
   quote: Quote;
@@ -184,10 +198,17 @@ function deriveRunnerChartSignalPrices(input: {
 }): { entryPrice: number; stopPrice: number; targetPrice: number } {
   const latestBar = input.bars.at(-1);
   const entryPrice = input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0;
+  const atr14 = calculateAtr14(input.bars);
+  const minimumStopDistance = Math.max(
+    input.profile.quality.minStopCents / 100,
+    atr14 && atr14 > 0 ? atr14 * input.profile.quality.minStopAtrMultiple : 0,
+  );
+  const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);
   const evidenceStop = finiteEvidenceNumber(input.signal, ["compressedLow", "support", "sma", "vwap", "low"]);
-  const fallbackStop = Math.max(0.01, entryPrice - Math.max(entryPrice * 0.02, input.profile.quality.minStopCents / 100));
-  const stopPrice = evidenceStop && evidenceStop < entryPrice ? evidenceStop : fallbackStop;
-  const targetPrice = entryPrice + (entryPrice - stopPrice) * input.profile.quality.minRewardRisk;
+  const evidenceStopDistance = evidenceStop && evidenceStop < entryPrice ? entryPrice - evidenceStop : null;
+  const stopDistance = Math.max(evidenceStopDistance ?? fallbackStopDistance, minimumStopDistance);
+  const stopPrice = Math.max(0.01, entryPrice - stopDistance);
+  const targetPrice = entryPrice + stopDistance * input.profile.quality.minRewardRisk;
   return { entryPrice, stopPrice, targetPrice };
 }
 

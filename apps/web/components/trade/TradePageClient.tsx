@@ -48,7 +48,21 @@ type WorkerStatus = {
   };
 };
 
+type AccountScheduledTask = {
+  type: string;
+  enabled: boolean;
+  payload: unknown;
+  runAt: string;
+  nextRunAt: string | null;
+};
+
+type WorkerResponse = {
+  worker: WorkerStatus;
+  accountTasks?: AccountScheduledTask[] | null;
+};
+
 type Portfolio = {
+  accountId: string | null;
   equity: number;
   marketValue: number;
   dailyPnl: number;
@@ -180,6 +194,19 @@ function humanizeIdentifier(value: string | null | undefined): string {
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
+}
+
+function taskPayloadFlag(payload: unknown, key: string): boolean | undefined {
+  if (!payload || typeof payload !== "object" || !(key in payload)) return undefined;
+  return Boolean((payload as Record<string, unknown>)[key]);
+}
+
+function isAutonomousPaperScheduled(tasks: AccountScheduledTask[] | null | undefined) {
+  return Boolean(tasks?.some((task) => (
+    task.type === "account.watchlist-scan.tick"
+    && task.enabled
+    && taskPayloadFlag(task.payload, "autonomousPaperEngine") === true
+  )));
 }
 
 function unknownToStringArray(value: unknown): string[] {
@@ -422,13 +449,16 @@ function ScannerDecisionDetail({ event }: { event: EngineEvent | null }) {
 }
 
 export function TradePageClient() {
-  const { data: workerData, isLoading: workerLoading, mutate: mutateWorker } = useSWR<{ worker: WorkerStatus }>("/api/v1/trade/worker", fetcher, { refreshInterval: 3000 });
   const { data: portfolioData, isLoading: portfolioLoading } = useSWR<{ portfolio: Portfolio }>("/api/v1/portfolio", fetcher, { refreshInterval: 5000 });
+  const workerStatusUrl = portfolioData?.portfolio.accountId
+    ? `/api/v1/trade/worker?accountId=${encodeURIComponent(portfolioData.portfolio.accountId)}`
+    : "/api/v1/trade/worker";
+  const { data: workerData, isLoading: workerLoading, mutate: mutateWorker } = useSWR<WorkerResponse>(workerStatusUrl, fetcher, { refreshInterval: 3000 });
   const { data: todayTradesData, isLoading: todayTradesLoading } = useSWR<TodayTradesResponse>("/api/v1/engine/trades/today", fetcher, { refreshInterval: 5000 });
   const { data: engineDecisionData, isLoading: engineDecisionsLoading } = useSWR<EngineDecisionResponse>("/api/v1/engine/decisions?pageSize=100", fetcher, { refreshInterval: 5000 });
   // Profile timezone drives the entry-time column so timestamps render in the
   // operator's local zone. We refresh slowly because the value rarely changes.
-  const { data: profileData } = useSWR<{ user: { timezone: string | null } }>("/api/v1/auth/me", fetcher, { refreshInterval: 60_000 });
+  const { data: profileData } = useSWR<{ user: { timezone: string | null; autonomousPaperStartTime: string | null } }>("/api/v1/auth/me", fetcher, { refreshInterval: 60_000 });
 
   const [updatingWorker, setUpdatingWorker] = React.useState<"start" | "stop" | null>(null);
   const [selectedEventId, setSelectedEventId] = React.useState<string | null>(null);
@@ -444,6 +474,7 @@ export function TradePageClient() {
   const scannerEvents = chartSignalEvents.length ? chartSignalEvents : events;
   const selectedEvent = scannerEvents.find((event) => event.id === selectedEventId) ?? null;
   const userTimeZone = profileData?.user.timezone ?? null;
+  const autonomousStartTime = profileData?.user.autonomousPaperStartTime ?? "07:30";
   const todayTrades = todayTradesData?.trades ?? EMPTY_TODAY_TRADES;
   const todaySummary = todayTradesData?.summary ?? { total: 0, holding: 0, wins: 0, losses: 0, winRate: 0, totalPnl: "0.0000" };
   const todayPnl = Number(todaySummary.totalPnl);
@@ -453,8 +484,15 @@ export function TradePageClient() {
   const passedDecisions = scannerEvents.filter((event) => event.qualityPassed).length;
   const rejectedDecisions = scannerEvents.length - passedDecisions;
   const pnlUp = todayPnl >= 0;
-  const workerAction = worker?.running ? "stop" : "start";
-  const workerButtonLabel = updatingWorker === "start" ? "Starting…" : updatingWorker === "stop" ? "Stopping…" : worker?.running ? "Stop" : "Start autonomous";
+  const autonomousPaperScheduled = isAutonomousPaperScheduled(workerData?.accountTasks);
+  const workerAction = autonomousPaperScheduled ? "stop" : "start";
+  const workerButtonLabel = updatingWorker === "start"
+    ? "Scheduling…"
+    : updatingWorker === "stop"
+      ? "Stopping…"
+      : autonomousPaperScheduled
+        ? "Stop autonomous"
+        : `Schedule ${autonomousStartTime} start`;
 
   // Subscribe to the real-time market stream for every symbol represented in
   // today's trades so the "Current price" column ticks live for every row
@@ -533,20 +571,25 @@ export function TradePageClient() {
   }, [scannerEvents, selectedEventId]);
 
   async function updateWorker(action: "start" | "stop") {
+    if (!portfolio?.accountId) {
+      toast.error("No active account found for autonomous paper scheduling");
+      return;
+    }
+
     setUpdatingWorker(action);
     try {
       const res = await fetch("/api/v1/trade/worker", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action,
-          ...(action === "start" ? { autonomousPaperEngine: true } : {}),
+          action: action === "start" ? "enable-autonomous-paper" : "disable-autonomous-paper",
+          accountId: portfolio.accountId,
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.error ?? `Failed to ${action} worker`);
-      await mutateWorker(json, { revalidate: false });
-      toast.success(action === "start" ? "Execution worker started" : "Execution worker stopped");
+      if (!res.ok) throw new Error(json?.error ?? `Failed to ${action} autonomous schedule`);
+      await mutateWorker(undefined, { revalidate: true });
+      toast.success(action === "start" ? `Autonomous paper scheduled for ${autonomousStartTime} weekdays (${userTimeZone ?? "your timezone"})` : "Autonomous paper schedule stopped");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Worker update failed");
     } finally {
@@ -582,16 +625,17 @@ export function TradePageClient() {
                 {worker.config.autonomousPaperEngine ? "Autonomous enabled" : "Scanner only"}
               </Badge>
             ) : null}
+            {autonomousPaperScheduled ? <Badge variant="success">Weekday {autonomousStartTime} {userTimeZone ?? "local"}</Badge> : null}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Real-time operator console for worker status, scanner decisions, today’s trades, and account P&amp;L.</p>
         </div>
         <Button
-          variant={worker?.running ? "outline" : "default"}
+          variant={autonomousPaperScheduled ? "outline" : "default"}
           className="w-fit shrink-0"
           onClick={() => void updateWorker(workerAction)}
-          disabled={workerLoading || updatingWorker !== null}
+          disabled={workerLoading || portfolioLoading || updatingWorker !== null || !portfolio?.accountId}
         >
-          {worker?.running ? <Power className="size-4" /> : <Play className="size-4" />}
+          {autonomousPaperScheduled ? <Power className="size-4" /> : <Play className="size-4" />}
           {workerButtonLabel}
         </Button>
       </div>

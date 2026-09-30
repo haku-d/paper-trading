@@ -16,7 +16,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { ChevronDownIcon } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import {
@@ -1086,47 +1086,57 @@ export function CandlestickChart({
     </div>
   );
 
+  const controls = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {periodSelector}
+        {intervalSelector}
+      </div>
+      <div className="flex items-center gap-2">
+        {realtimeStatus && (
+          <span
+            aria-live="polite"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 rounded-full",
+                marketStream.status === "open"
+                  ? "bg-emerald-500"
+                  : "bg-muted-foreground",
+                marketStream.status === "connecting" && "animate-pulse",
+              )}
+            />
+            {realtimeStatus}
+          </span>
+        )}
+        {indicatorControls}
+      </div>
+    </div>
+  );
+
   if (!hasBars) {
     return (
       <div className={cn("flex min-h-0 flex-col gap-2", className)}>
-        {periodSelector}
-        <Skeleton
-          className={cn("w-full rounded-lg", autoSize && "flex-1")}
+        {controls}
+        <div
+          className={cn(
+            "flex w-full items-center justify-center rounded-lg border border-dashed bg-card p-6 text-center text-sm text-muted-foreground",
+            autoSize && "flex-1",
+          )}
           style={chartContainerStyle}
-        />
+          role="status"
+        >
+          No chart bars returned for {symbol}.
+        </div>
       </div>
     );
   }
 
   return (
     <div className={cn("flex min-h-0 flex-col gap-2", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {periodSelector}
-          {intervalSelector}
-        </div>
-        <div className="flex items-center gap-2">
-          {realtimeStatus && (
-            <span
-              aria-live="polite"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-1.5 rounded-full",
-                  marketStream.status === "open"
-                    ? "bg-emerald-500"
-                    : "bg-muted-foreground",
-                  marketStream.status === "connecting" && "animate-pulse",
-                )}
-              />
-              {realtimeStatus}
-            </span>
-          )}
-          {indicatorControls}
-        </div>
-      </div>
+      {controls}
 
       {/* Chart container */}
       <div

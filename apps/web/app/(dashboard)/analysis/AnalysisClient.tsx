@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { AlertCircle, BarChart2, Bot, ExternalLink, Info, Loader2, Newspaper, Plus, RefreshCw, Search, Send, Star } from "lucide-react";
+import { AlertCircle, BarChart2, Bot, ExternalLink, Info, Loader2, Newspaper, Plus, RefreshCw, Search, Send, Star, Trash2 } from "lucide-react";
 import { EntryPlanner } from "@/components/analysis/EntryPlanner";
 import { SymbolSearch } from "@/components/market/SymbolSearch";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -779,16 +779,6 @@ function ChartPanel({
         <div className="flex min-h-0 w-full flex-1 items-center justify-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground" role="status">
           <AlertCircle className="size-4" />
           Failed to load chart data for {symbol}.
-        </div>
-      </div>
-    );
-  }
-
-  if (bars.length === 0) {
-    return (
-      <div className="flex h-full min-h-0 w-full p-5">
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground" role="status">
-          No chart bars returned for {symbol}.
         </div>
       </div>
     );
@@ -1842,6 +1832,7 @@ function WatchlistPanel({
 }) {
   const [addSymbolOpen, setAddSymbolOpen] = React.useState(false);
   const [addingSymbol, setAddingSymbol] = React.useState(false);
+  const [removingSymbol, setRemovingSymbol] = React.useState<string | null>(null);
 
   const isLoading = watchlistsLoading || watchlistLoading;
   const error = watchlistsError || watchlistError;
@@ -1877,6 +1868,29 @@ function WatchlistPanel({
       toast.error(`Failed to add ${normalizedSymbol}`);
     } finally {
       setAddingSymbol(false);
+    }
+  }
+
+  async function handleRemoveSymbol(symbol: string) {
+    if (!activeWatchlist || removingSymbol) return;
+
+    setRemovingSymbol(symbol);
+    try {
+      const response = await fetch(
+        `/api/v1/watchlists/${activeWatchlist.id}/symbols/${encodeURIComponent(symbol)}`,
+        { method: "DELETE" },
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to remove symbol");
+      }
+
+      await mutateWatchlist();
+      toast.success(`${symbol} removed from ${activeWatchlist.name}`);
+    } catch {
+      toast.error(`Failed to remove ${symbol} from ${activeWatchlist.name}`);
+    } finally {
+      setRemovingSymbol(null);
     }
   }
 
@@ -1926,7 +1940,9 @@ function WatchlistPanel({
                   symbol={item.symbol}
                   quote={item.quote}
                   selected={selectedSymbol === item.symbol}
+                  removing={removingSymbol === item.symbol}
                   onSelect={onSelect}
+                  onRemove={handleRemoveSymbol}
                 />
               ))}
             </div>
@@ -1963,37 +1979,64 @@ function WatchlistRow({
   symbol,
   quote,
   selected,
+  removing,
   onSelect,
+  onRemove,
 }: {
   symbol: string;
   quote: Quote | null;
   selected: boolean;
+  removing: boolean;
   onSelect: (symbol: string) => void;
+  onRemove: (symbol: string) => void;
 }) {
   const isPositive = (quote?.changePercent ?? 0) >= 0;
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(symbol)}
+    <div
       className={cn(
-        "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors",
+        "group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1 rounded-md text-xs transition-colors",
         selected ? "bg-primary/10 text-primary" : "hover:bg-accent",
       )}
     >
-      <p className="min-w-0 truncate font-mono font-semibold">{symbol}</p>
-      <div className="shrink-0 text-right tabular-nums">
-        <p className="font-medium">{quote ? quote.price.toFixed(2) : "—"}</p>
-        <p
-          className={cn(
-            "text-[11px] font-medium",
-            isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
-          )}
-        >
-          {quote ? `${quote.changePercent >= 0 ? "+" : ""}${quote.changePercent.toFixed(2)}%` : "—"}
-        </p>
-      </div>
-    </button>
+      <button
+        type="button"
+        onClick={() => onSelect(symbol)}
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 pl-2 text-left"
+      >
+        <p className="min-w-0 truncate font-mono font-semibold">{symbol}</p>
+        <div className="shrink-0 text-right tabular-nums">
+          <p className="font-medium">{quote ? quote.price.toFixed(2) : "—"}</p>
+          <p
+            className={cn(
+              "text-[11px] font-medium",
+              isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+            )}
+          >
+            {quote ? `${quote.changePercent >= 0 ? "+" : ""}${quote.changePercent.toFixed(2)}%` : "—"}
+          </p>
+        </div>
+      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={cn(
+          "mr-1 size-7 shrink-0 text-muted-foreground hover:text-destructive hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100",
+          removing ? "opacity-100" : "opacity-0",
+        )}
+        disabled={removing}
+        onClick={() => onRemove(symbol)}
+        aria-label={`Remove ${symbol} from watchlist`}
+        title={`Remove ${symbol} from watchlist`}
+      >
+        {removing ? (
+          <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <Trash2 className="size-3.5" aria-hidden="true" />
+        )}
+      </Button>
+    </div>
   );
 }
 

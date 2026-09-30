@@ -37,17 +37,26 @@ type ZonedParts = {
   weekday: number;
 };
 
-const formatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: XTSE_TIMEZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-  weekday: "short",
-});
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getFormatter(timeZone: string) {
+  const cached = formatterCache.get(timeZone);
+  if (cached) return cached;
+
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  });
+  formatterCache.set(timeZone, formatter);
+  return formatter;
+}
 
 const weekdayNumbers: Record<string, number> = {
   Sun: 0,
@@ -59,9 +68,9 @@ const weekdayNumbers: Record<string, number> = {
   Sat: 6,
 };
 
-export function getZonedParts(date: Date): ZonedParts {
+export function getZonedPartsForTimeZone(date: Date, timeZone: string): ZonedParts {
   const parts = Object.fromEntries(
-    formatter.formatToParts(date).map((part) => [part.type, part.value]),
+    getFormatter(timeZone).formatToParts(date).map((part) => [part.type, part.value]),
   );
 
   return {
@@ -75,6 +84,10 @@ export function getZonedParts(date: Date): ZonedParts {
   };
 }
 
+export function getZonedParts(date: Date): ZonedParts {
+  return getZonedPartsForTimeZone(date, XTSE_TIMEZONE);
+}
+
 function dateKey(parts: Pick<ZonedParts, "year" | "month" | "day">): string {
   return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
 }
@@ -83,12 +96,12 @@ function minutesSinceMidnight(parts: Pick<ZonedParts, "hour" | "minute">): numbe
   return parts.hour * 60 + parts.minute;
 }
 
-function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number): Date {
+function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone = XTSE_TIMEZONE): Date {
   const targetUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
   let utcMillis = targetUtc;
 
   for (let i = 0; i < 3; i += 1) {
-    const actual = getZonedParts(new Date(utcMillis));
+    const actual = getZonedPartsForTimeZone(new Date(utcMillis), timeZone);
     const actualAsUtc = Date.UTC(
       actual.year,
       actual.month - 1,
@@ -228,6 +241,25 @@ export function getXtseSession(at: Date | Clock = systemClock): XtseSession {
     forcedExitAt: zonedTimeToUtc(parts.year, parts.month, parts.day, Math.floor(forcedExitMinute / 60), forcedExitMinute % 60),
     reason: isEarlyClose ? "CHRISTMAS_EVE_EARLY_CLOSE" : null,
   };
+}
+
+export function getNextWeekdayTimeInZone(hour: number, minute: number, timeZone: string, at: Date | Clock = systemClock): Date {
+  const now = at instanceof Date ? at : at.now();
+
+  for (let daysAhead = 0; daysAhead <= 14; daysAhead += 1) {
+    const parts = getZonedPartsForTimeZone(addDaysUtc(now, daysAhead), timeZone);
+    const isWeekday = parts.weekday >= 1 && parts.weekday <= 5;
+    if (!isWeekday) continue;
+
+    const candidate = zonedTimeToUtc(parts.year, parts.month, parts.day, hour, minute, timeZone);
+    if (candidate.getTime() >= now.getTime()) return candidate;
+  }
+
+  throw new Error("Unable to resolve next weekday time within 14 days");
+}
+
+export function getNextXtseWeekdayTime(hour: number, minute: number, at: Date | Clock = systemClock): Date {
+  return getNextWeekdayTimeInZone(hour, minute, XTSE_TIMEZONE, at);
 }
 
 export function getNextXtseMarketOpen(at: Date | Clock = systemClock): Date {

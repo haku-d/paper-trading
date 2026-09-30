@@ -71,6 +71,7 @@ export type ChartSignalQualityReason =
   | "QUOTE_STALE_OR_INVALID"
   | "INSUFFICIENT_BARS"
   | "INVALID_ENTRY_STOP_TARGET"
+  | "STOP_DISTANCE_OUTSIDE_ATR_RANGE"
   | "SIGNAL_BELOW_THRESHOLD"
   | "PRICE_OUTSIDE_MANDATE"
   | "LIQUIDITY_BELOW_ADV"
@@ -216,6 +217,20 @@ function addQualityReason(reasons: Set<ChartSignalQualityReason>, reason: ChartS
 function averageVolume(bars: readonly Bar[]): number {
   if (bars.length === 0) return 0;
   return bars.reduce((sum, bar) => sum + bar.volume, 0) / bars.length;
+}
+
+function calculateAtr14(bars: readonly Bar[]): number | null {
+  if (bars.length < 15) return null;
+  const trueRanges = bars.slice(1).map((bar, index) => {
+    const previousClose = bars[index].close;
+    return Math.max(
+      bar.high - bar.low,
+      Math.abs(bar.high - previousClose),
+      Math.abs(bar.low - previousClose),
+    );
+  });
+  const recent = trueRanges.slice(-14);
+  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
 }
 
 function quoteAgeMs(quote: Quote, asOf: Date): number | null {
@@ -380,6 +395,11 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
   if (!barsValid) addQualityReason(reasons, "INSUFFICIENT_BARS");
   factors.push(factor("bars", barsValid, 10, "Insufficient completed 2m bars"));
 
+  const atr14 = calculateAtr14(input.bars);
+  const riskDistance = input.entryPrice - input.stopPrice;
+  const stopAtrMultiple = atr14 && atr14 > 0 ? riskDistance / atr14 : null;
+  const stopDistanceMeetsAtrMinimum = stopAtrMultiple === null ||
+    stopAtrMultiple + 1e-9 >= profile.quality.minStopAtrMultiple;
   const entryStopTargetValid = Number.isFinite(input.entryPrice) &&
     Number.isFinite(input.stopPrice) &&
     Number.isFinite(input.targetPrice) &&
@@ -388,9 +408,13 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     input.targetPrice > 0 &&
     input.stopPrice < input.entryPrice &&
     input.targetPrice > input.entryPrice &&
-    (input.targetPrice - input.entryPrice) / (input.entryPrice - input.stopPrice) >= profile.quality.minRewardRisk;
+    riskDistance * 100 + 1e-9 >= profile.quality.minStopCents &&
+    (input.targetPrice - input.entryPrice) * 100 + 1e-9 >= profile.quality.minRewardCents &&
+    ((input.targetPrice - input.entryPrice) / riskDistance) + 1e-9 >= profile.quality.minRewardRisk &&
+    stopDistanceMeetsAtrMinimum;
   if (!entryStopTargetValid) addQualityReason(reasons, "INVALID_ENTRY_STOP_TARGET");
-  factors.push(factor("planPrices", entryStopTargetValid, 20, "Entry/stop/target are invalid or below minimum reward-risk"));
+  if (!stopDistanceMeetsAtrMinimum) addQualityReason(reasons, "STOP_DISTANCE_OUTSIDE_ATR_RANGE");
+  factors.push(factor("planPrices", entryStopTargetValid, 20, "Entry/stop/target are invalid, below minimum reward-risk, or below minimum stop ATR distance"));
 
   const priceWithinMandate = input.entryPrice >= profile.mandate.minPriceCad && input.entryPrice <= profile.mandate.maxPriceCad;
   if (!priceWithinMandate) addQualityReason(reasons, "PRICE_OUTSIDE_MANDATE");

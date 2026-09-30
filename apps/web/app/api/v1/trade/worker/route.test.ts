@@ -44,8 +44,15 @@ vi.mock("@/lib/scheduler/task-queue", () => ({
   getAccountSchedulerStatus: vi.fn(),
 }));
 
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    user: { findUnique: vi.fn() },
+  },
+}));
+
 import { auth } from "@/auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
+import { prisma } from "@/lib/db";
 import { assertUserAccount, enableAccountExecutionTasks } from "@/lib/scheduler/account-tasks";
 import { startExecutionPlaneWorker } from "@/worker/execution-plane";
 import { POST } from "./route";
@@ -55,6 +62,7 @@ const startExecutionPlaneWorkerMock = vi.mocked(startExecutionPlaneWorker);
 const resolveAccountMock = vi.mocked(resolveAccount);
 const assertUserAccountMock = vi.mocked(assertUserAccount);
 const enableAccountExecutionTasksMock = vi.mocked(enableAccountExecutionTasks);
+const userFindUniqueMock = vi.mocked(prisma.user.findUnique);
 
 function jsonRequest(body: unknown) {
   return new Request("http://localhost/api/v1/trade/worker", {
@@ -70,6 +78,7 @@ describe("POST /api/v1/trade/worker", () => {
     authMock.mockResolvedValue({ user: { id: "user-1" } } as never);
     resolveAccountMock.mockResolvedValue({ id: "acct-1", userId: "user-1", mode: "SANDBOX" } as never);
     assertUserAccountMock.mockResolvedValue({ id: "acct-1", userId: "user-1", mode: "SANDBOX" });
+    userFindUniqueMock.mockResolvedValue({ timezone: "America/Toronto", autonomousPaperStartTime: "07:30" } as never);
   });
 
   it("does not start the in-process worker on Vercel", async () => {
@@ -126,19 +135,29 @@ describe("POST /api/v1/trade/worker", () => {
     expect(startExecutionPlaneWorkerMock).not.toHaveBeenCalled();
   });
 
-  it("enables account-scoped autonomous paper through scheduled tasks", async () => {
-    const res = await POST(jsonRequest({
-      action: "enable-autonomous-paper",
-      accountId: "acct-1",
-    }));
+  it("enables account-scoped autonomous paper for the next weekday 7:30 scheduled task", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-29T10:00:00.000Z"));
 
-    expect(res.status).toBe(200);
-    expect(assertUserAccountMock).toHaveBeenCalledWith({ userId: "user-1", accountId: "acct-1" });
-    expect(enableAccountExecutionTasksMock).toHaveBeenCalledWith({
-      userId: "user-1",
-      accountId: "acct-1",
-      autonomousPaperEngine: true,
-    });
+    try {
+      const res = await POST(jsonRequest({
+        action: "enable-autonomous-paper",
+        accountId: "acct-1",
+      }));
+
+      expect(res.status).toBe(200);
+      expect(assertUserAccountMock).toHaveBeenCalledWith({ userId: "user-1", accountId: "acct-1" });
+      expect(enableAccountExecutionTasksMock).toHaveBeenCalledWith({
+        userId: "user-1",
+        accountId: "acct-1",
+        autonomousPaperEngine: true,
+        autonomousPaperStartTime: "07:30",
+        autonomousPaperStartTimezone: "America/Toronto",
+        runAt: new Date("2026-09-29T11:30:00.000Z"),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("disables account-scoped autonomous paper through the watchlist scan task payload", async () => {

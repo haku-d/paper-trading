@@ -27,6 +27,8 @@ export async function ensureAccountExecutionTasks(input: {
   liveAccountSync?: boolean;
   shadowScanner?: boolean;
   autonomousPaperEngine?: boolean;
+  autonomousPaperStartTime?: string;
+  autonomousPaperStartTimezone?: string;
   runAt?: Date;
 }) {
   const orderDispatch = input.orderDispatch ?? true;
@@ -63,7 +65,11 @@ export async function ensureAccountExecutionTasks(input: {
     intervalMs: DEFAULT_ACCOUNT_TASK_INTERVALS_MS[type],
     singletonKey: accountTaskKey({ userId: input.userId, accountId: input.accountId, type }),
     payload: type === "account.watchlist-scan.tick"
-      ? { autonomousPaperEngine: Boolean(input.autonomousPaperEngine) }
+      ? {
+        autonomousPaperEngine: Boolean(input.autonomousPaperEngine),
+        ...(input.autonomousPaperStartTime ? { autonomousPaperStartTime: input.autonomousPaperStartTime } : {}),
+        ...(input.autonomousPaperStartTimezone ? { autonomousPaperStartTimezone: input.autonomousPaperStartTimezone } : {}),
+      }
       : null,
     runAt: input.runAt,
     enabled: true,
