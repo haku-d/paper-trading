@@ -393,7 +393,7 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
 
   const barsValid = input.bars.length >= minBars;
   if (!barsValid) addQualityReason(reasons, "INSUFFICIENT_BARS");
-  factors.push(factor("bars", barsValid, 10, "Insufficient completed 2m bars"));
+  factors.push(factor("bars", barsValid, 10, "Insufficient completed entry-interval bars"));
 
   const atr14 = calculateAtr14(input.bars);
   const riskDistance = input.entryPrice - input.stopPrice;

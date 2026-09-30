@@ -51,6 +51,7 @@ import { marketDataService } from "@/lib/market-data/market-data-service";
 import {
   AUTONOMOUS_DAILY_RANGE,
   AUTONOMOUS_ENTRY_INTERVAL,
+  AUTONOMOUS_ENTRY_INTERVAL_MS,
   AUTONOMOUS_ENTRY_RANGE,
   executeAutonomousChartSignalEntryWithDailyLossGuard,
   getCompletedAutonomousEntryBars,
@@ -60,9 +61,9 @@ import {
 
 const marketDataMock = vi.mocked(marketDataService);
 
-function bar(index: number, baseTime = Date.parse("2026-01-15T14:30:00.000Z") / 1000): Bar {
+function bar(index: number, baseTime = Date.parse("2026-01-15T13:00:00.000Z") / 1000): Bar {
   return {
-    time: baseTime + index * 120,
+    time: baseTime + index * (AUTONOMOUS_ENTRY_INTERVAL_MS / 1000),
     open: 10,
     high: 10.5,
     low: 9.8,
@@ -104,13 +105,14 @@ function barsResult(symbol: string, interval: string, range: string, data: Bar[]
 }
 
 describe("getCompletedAutonomousEntryBars", () => {
-  it("excludes the active 2m bar while the market is open", () => {
-    const input = [bar(0), bar(1), bar(2)];
-    const asOf = new Date((bar(2).time * 1000) + 60_000);
+  it("excludes the active entry-interval bar while the market is open", () => {
+    const baseTime = Date.parse("2026-01-15T14:30:00.000Z") / 1000;
+    const input = [bar(0, baseTime), bar(1, baseTime), bar(2, baseTime)];
+    const asOf = new Date((bar(2, baseTime).time * 1000) + 60_000);
 
     expect(getCompletedAutonomousEntryBars(input, asOf).map((candidate) => candidate.time)).toEqual([
-      bar(0).time,
-      bar(1).time,
+      bar(0, baseTime).time,
+      bar(1, baseTime).time,
     ]);
   });
 
@@ -146,7 +148,7 @@ describe("loadAutonomousChartSignalData", () => {
     mocks.executeAutonomousPaperEntryFromChartSignal.mockResolvedValue({ outcome: "ENTRY_CREATED", entryOrderId: "order-1" });
   });
 
-  it("loads quote, 2m bars, and daily bars for an open session", async () => {
+  it("loads quote, entry-interval bars, and daily bars for an open session", async () => {
     const result = await loadAutonomousChartSignalData({
       symbol: "shop.to",
       asOf: new Date("2026-01-15T15:45:00.000Z"),
@@ -173,7 +175,7 @@ describe("loadAutonomousChartSignalData", () => {
     expect(marketDataMock.getBars).not.toHaveBeenCalled();
   });
 
-  it("returns insufficient bars when completed 2m history is too short", async () => {
+  it("returns insufficient bars when completed entry-interval history is too short", async () => {
     marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
       const data = interval === "1d" ? bars(40) : bars(5);
       return barsResult(symbol, interval, range, data);
@@ -354,7 +356,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
   });
 
-  it("loads 2m data, selects a chart signal, checks sequence and quality, then creates an entry", async () => {
+  it("loads entry-interval data, selects a chart signal, checks sequence and quality, then creates an entry", async () => {
     const result = await runAutonomousChartSignalForSymbol({
       userId: "user-1",
       accountId: "account-1",
@@ -391,6 +393,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
       ...DEFAULT_TRADING_PROFILE,
       profileId: "supplied-profile",
       profileVersionId: "supplied-version",
+      autonomous: { entryInterval: "2m" as const },
     };
 
     await runAutonomousChartSignalForSymbol({
@@ -402,6 +405,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
 
     expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(marketDataMock.getBars).toHaveBeenCalledWith("SHOP.TO", "2m", AUTONOMOUS_ENTRY_RANGE);
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).toHaveBeenCalledWith(expect.objectContaining({
       tradingProfile: expect.objectContaining({
         profileId: "supplied-profile",

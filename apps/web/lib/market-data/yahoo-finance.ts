@@ -192,6 +192,19 @@ export async function fetchChart(
   return data;
 }
 
+export async function fetchChartForPeriod(
+  symbol: string,
+  interval: string,
+  period1: number,
+  period2: number
+): Promise<YahooChartResponse> {
+  const encoded = encodeURIComponent(symbol);
+  const path = `/v8/finance/chart/${encoded}?interval=${interval}&period1=${period1}&period2=${period2}&includePrePost=true`;
+  const res = await fetchWithFallback(path);
+  const data = (await res.json()) as YahooChartResponse;
+  return data;
+}
+
 // ─────────────────────────────────────────────────────
 // Meta → Quote mapper
 // ─────────────────────────────────────────────────────
@@ -327,23 +340,22 @@ export async function getQuotes(symbols: string[]): Promise<Quote[]> {
 // getBars — fetch OHLCV bars for a symbol
 // ─────────────────────────────────────────────────────
 
-export async function getBars(
-  symbol: string,
-  interval: string,
-  range: string
-): Promise<{ bars: Bar[]; meta: BarMeta }> {
-  const data = await fetchChart(symbol, interval, range);
-
-  if (data.chart.error) {
+function barsFromChartResponse(input: {
+  data: YahooChartResponse;
+  symbol: string;
+  interval: string;
+  range: string;
+}): { bars: Bar[]; meta: BarMeta } {
+  if (input.data.chart.error) {
     throw new Error(
-      `Yahoo Finance error for ${symbol}: ${data.chart.error.description}`
+      `Yahoo Finance error for ${input.symbol}: ${input.data.chart.error.description}`
     );
   }
-  if (!data.chart.result || data.chart.result.length === 0) {
-    throw new Error(`No chart data returned for symbol: ${symbol}`);
+  if (!input.data.chart.result || input.data.chart.result.length === 0) {
+    throw new Error(`No chart data returned for symbol: ${input.symbol}`);
   }
 
-  const result = data.chart.result[0];
+  const result = input.data.chart.result[0];
   const { meta, timestamp, indicators } = result;
   const quoteIndicator = indicators.quote[0];
 
@@ -377,10 +389,29 @@ export async function getBars(
       symbol: meta.symbol,
       currency: meta.currency ?? "USD",
       exchange: meta.exchangeName ?? "",
-      interval: meta.dataGranularity ?? interval,
-      range: meta.range ?? range,
+      interval: meta.dataGranularity ?? input.interval,
+      range: meta.range ?? input.range,
     },
   };
+}
+
+export async function getBars(
+  symbol: string,
+  interval: string,
+  range: string
+): Promise<{ bars: Bar[]; meta: BarMeta }> {
+  const data = await fetchChart(symbol, interval, range);
+  return barsFromChartResponse({ data, symbol, interval, range });
+}
+
+export async function getBarsForPeriod(
+  symbol: string,
+  interval: string,
+  period1: number,
+  period2: number
+): Promise<{ bars: Bar[]; meta: BarMeta }> {
+  const data = await fetchChartForPeriod(symbol, interval, period1, period2);
+  return barsFromChartResponse({ data, symbol, interval, range: `${period1}:${period2}` });
 }
 
 // ─────────────────────────────────────────────────────

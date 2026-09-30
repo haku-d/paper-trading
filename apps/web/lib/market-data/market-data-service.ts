@@ -8,6 +8,7 @@ import {
   getQuote as yahooGetQuote,
   getQuotes as yahooGetQuotes,
   getBars as yahooGetBars,
+  getBarsForPeriod as yahooGetBarsForPeriod,
   searchSymbols as yahooSearch,
   getMarketClock as yahooGetMarketClock,
   getNews as yahooGetNews,
@@ -236,6 +237,15 @@ export class MarketDataService {
     range: string,
   ): Promise<{ bars: Bar[]; meta: BarMeta }> {
     return yahooGetBars(symbol, interval, range);
+  }
+
+  async getBarsForPeriod(
+    symbol: string,
+    interval: string,
+    period1: number,
+    period2: number,
+  ): Promise<{ bars: Bar[]; meta: BarMeta }> {
+    return yahooGetBarsForPeriod(symbol, interval, period1, period2);
   }
 
   /**

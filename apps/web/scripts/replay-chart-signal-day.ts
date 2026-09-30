@@ -7,7 +7,7 @@
  *     --profile=DEFAULT --symbol=SHOP.TO,BB.TO --date=2026-09-15 --balance=100000 --json
  *
  * Notes:
- * - Uses 2m chart candidate signals directly.
+ * - Uses autonomous entry-interval chart candidate signals directly.
  * - Does not run shadow/rules analysis and does not fetch news.
  * - No DB writes. The result is computed in-process and printed to stdout.
  * - Exit codes: 0 = success, 1 = invalid arguments, 2 = engine/runtime error.

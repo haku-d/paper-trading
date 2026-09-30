@@ -16,14 +16,19 @@ import {
   type ChartSignalQualityDecision,
 } from "./chart-signal-entry";
 import { detectTradeCandidateSignals, type TradeCandidateSignal } from "./trade-candidate-markers";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
+import {
+  DEFAULT_AUTONOMOUS_ENTRY_INTERVAL,
+  DEFAULT_TRADING_PROFILE,
+  type AutonomousEntryInterval,
+  type TradingProfileSnapshot,
+} from "./trading-profile";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
 
-export const AUTONOMOUS_ENTRY_INTERVAL = "2m";
+export const AUTONOMOUS_ENTRY_INTERVAL = DEFAULT_AUTONOMOUS_ENTRY_INTERVAL;
 export const AUTONOMOUS_ENTRY_RANGE = "1d";
 export const AUTONOMOUS_DAILY_RANGE = "3mo";
-export const AUTONOMOUS_ENTRY_INTERVAL_MS = 2 * 60 * 1000;
+export const AUTONOMOUS_ENTRY_INTERVAL_MS = 5 * 60 * 1000;
 export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 15;
 
 export type AutonomousChartSignalDataSkipReason =
@@ -60,6 +65,7 @@ export type LoadAutonomousChartSignalDataOptions = {
   range?: string;
   dailyRange?: string;
   minBars?: number;
+  entryInterval?: AutonomousEntryInterval;
   enforceMarketOpen?: boolean;
 };
 
@@ -131,16 +137,29 @@ function db(): SequencePrisma {
   return prisma as unknown as SequencePrisma;
 }
 
+export function autonomousEntryIntervalMs(interval: AutonomousEntryInterval): number {
+  switch (interval) {
+    case "2m": return 2 * 60 * 1000;
+    case "5m": return 5 * 60 * 1000;
+  }
+}
+
+export function resolveAutonomousEntryInterval(profile: TradingProfileSnapshot): AutonomousEntryInterval {
+  return profile.autonomous.entryInterval;
+}
+
 export function getCompletedAutonomousEntryBars(
   barsInput: readonly Bar[],
   asOf: Date,
   session: XtseSession = getXtseSession(asOf),
+  entryInterval: AutonomousEntryInterval = AUTONOMOUS_ENTRY_INTERVAL,
 ): Bar[] {
   const sorted = [...barsInput].sort((left, right) => left.time - right.time);
   if (!session.isOpen) return sorted;
 
   const asOfMs = asOf.getTime();
-  return sorted.filter((bar) => bar.time * 1000 + AUTONOMOUS_ENTRY_INTERVAL_MS <= asOfMs);
+  const intervalMs = autonomousEntryIntervalMs(entryInterval);
+  return sorted.filter((bar) => bar.time * 1000 + intervalMs <= asOfMs);
 }
 
 export async function executeAutonomousChartSignalEntryWithDailyLossGuard(
@@ -288,13 +307,14 @@ export async function loadAutonomousChartSignalData(
   }
 
   try {
+    const entryInterval = options.entryInterval ?? AUTONOMOUS_ENTRY_INTERVAL;
     const [quote, barsResult, dailyBarsResult] = await Promise.all([
       marketDataService.getQuote(symbol),
-      marketDataService.getBars(symbol, AUTONOMOUS_ENTRY_INTERVAL, options.range ?? AUTONOMOUS_ENTRY_RANGE),
+      marketDataService.getBars(symbol, entryInterval, options.range ?? AUTONOMOUS_ENTRY_RANGE),
       marketDataService.getBars(symbol, "1d", options.dailyRange ?? AUTONOMOUS_DAILY_RANGE),
     ]);
 
-    const bars = getCompletedAutonomousEntryBars(barsResult.bars, asOf, session);
+    const bars = getCompletedAutonomousEntryBars(barsResult.bars, asOf, session, entryInterval);
     const minBars = options.minBars ?? DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS;
     if (bars.length < minBars) {
       return {
@@ -347,9 +367,11 @@ export async function runAutonomousChartSignalForSymbol(
       accountId: options.accountId,
       actorId: options.userId,
     })).snapshot;
+    const entryInterval = resolveAutonomousEntryInterval(profile);
     const data = await loadAutonomousChartSignalData({
       symbol,
       asOf,
+      entryInterval,
       enforceMarketOpen: options.enforceMarketOpen,
     });
     if (data.outcome === "SKIPPED") {

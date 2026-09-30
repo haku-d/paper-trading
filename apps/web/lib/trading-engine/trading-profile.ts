@@ -7,6 +7,10 @@ export const DEFAULT_TRADING_PROFILE_VERSION_ID = "DEFAULT_TSX_INTRADAY.v1";
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
 
+export const AutonomousEntryIntervalSchema = z.enum(["2m", "5m"]);
+export type AutonomousEntryInterval = z.infer<typeof AutonomousEntryIntervalSchema>;
+export const DEFAULT_AUTONOMOUS_ENTRY_INTERVAL: AutonomousEntryInterval = "5m";
+
 export const TradingProfileSnapshotSchema = z.object({
   profileId: z.string().min(1),
   profileVersionId: z.string().min(1),
@@ -72,6 +76,9 @@ export const TradingProfileSnapshotSchema = z.object({
     entryStartMinutes: z.number().int().min(0).max(24 * 60 - 1),
     entryEndMinutes: z.number().int().min(0).max(24 * 60 - 1),
   }),
+  autonomous: z.object({
+    entryInterval: AutonomousEntryIntervalSchema.default(DEFAULT_AUTONOMOUS_ENTRY_INTERVAL),
+  }).strict().default({ entryInterval: DEFAULT_AUTONOMOUS_ENTRY_INTERVAL }),
   observation: z.object({
     windowBars: z.number().int().positive(),
     barIntervalMinutes: z.number().int().positive(),
@@ -242,6 +249,9 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
   session: {
     entryStartMinutes: 9 * 60 + 40,
     entryEndMinutes: 15 * 60 + 30,
+  },
+  autonomous: {
+    entryInterval: DEFAULT_AUTONOMOUS_ENTRY_INTERVAL,
   },
   observation: {
     windowBars: 3,

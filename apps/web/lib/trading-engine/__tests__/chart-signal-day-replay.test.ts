@@ -10,6 +10,7 @@ import {
   CHART_SIGNAL_REPLAY_INTERVAL,
   buildChartSignalDayReplay,
   formatChartSignalReplayJson,
+  getChartSignalReplayDates,
   parseChartSignalReplayCliArgs,
   formatChartSignalReplayPretty,
   runChartSignalReplayFromCli,
@@ -99,9 +100,28 @@ describe("parseChartSignalReplayCliArgs", () => {
     });
   });
 
+  it("parses inclusive date ranges", () => {
+    const parsed = parseChartSignalReplayCliArgs([
+      "--profile=DEFAULT",
+      "--symbol=SHOP.TO",
+      "--dateFrom=2026-09-15",
+      "--dateTo=2026-09-17",
+      "--balance=100000",
+    ]);
+
+    expect(parsed).toMatchObject({
+      kind: "args",
+      args: { dateFrom: "2026-09-15", dateTo: "2026-09-17" },
+    });
+    if (parsed.kind !== "args") return;
+    expect(getChartSignalReplayDates(parsed.args)).toEqual(["2026-09-15", "2026-09-16", "2026-09-17"]);
+  });
+
   it("reports help and invalid arguments", () => {
     expect(parseChartSignalReplayCliArgs(["--help"])).toEqual({ kind: "help" });
     expect(parseChartSignalReplayCliArgs(["--symbol=SHOP.TO", "--date=2026-09-15"]).kind).toBe("error");
+    expect(parseChartSignalReplayCliArgs(["--symbol=SHOP.TO", "--date=2026-09-15", "--dateFrom=2026-09-15", "--dateTo=2026-09-16", "--balance=100000"]).kind).toBe("error");
+    expect(parseChartSignalReplayCliArgs(["--symbol=SHOP.TO", "--dateFrom=2026-09-17", "--dateTo=2026-09-15", "--balance=100000"]).kind).toBe("error");
   });
 });
 
@@ -121,7 +141,7 @@ describe("buildChartSignalDayReplay", () => {
     });
 
     expect(result.run.mode).toBe("chart-signal");
-    expect(result.run.interval).toBe("2m");
+    expect(result.run.interval).toBe(CHART_SIGNAL_REPLAY_INTERVAL);
     expect(result.summary.trades).toBeGreaterThan(0);
     expect(result.timeline.some((row) => row.decision === "ENTER")).toBe(true);
     expect(result.timeline.find((row) => row.decision === "ENTER")?.signal).toMatchObject({
@@ -187,7 +207,7 @@ describe("buildChartSignalDayReplay", () => {
 });
 
 describe("runChartSignalReplayFromCli", () => {
-  it("fetches 2m and daily bars with the autonomous chart-signal ranges", async () => {
+  it("fetches entry-interval replay bars with a recent-session range and daily liquidity bars", async () => {
     const getBars = vi.fn(async (_symbol: string, interval: string) => ({
       bars: interval === "1d" ? dailyBars() : bars(36),
       meta: null,
@@ -240,14 +260,63 @@ describe("runChartSignalReplayFromCli", () => {
     expect(result.results.map((item) => item.run.symbol)).toEqual(["SHOP.TO", "BB.TO"]);
     expect(result.errors).toEqual([]);
     expect(result.summary).toMatchObject({ symbols: 2, succeeded: 2, failed: 0 });
+    const expectedAccountEndingEquity = 100000 + Number(result.summary.realizedPnl) + Number(result.summary.unrealizedPnl);
+    expect(Number(result.summary.endingEquity)).toBeCloseTo(expectedAccountEndingEquity, 4);
     expect(getBars).toHaveBeenCalledWith("SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, CHART_SIGNAL_REPLAY_INTRADAY_RANGE);
     expect(getBars).toHaveBeenCalledWith("BB.TO", CHART_SIGNAL_REPLAY_INTERVAL, CHART_SIGNAL_REPLAY_INTRADAY_RANGE);
     const pretty = formatChartSignalReplayPretty(result);
     expect(pretty).toContain("Chart-signal day replay batch");
+    expect(pretty).toContain("Initial equity: $100000.0000");
+    expect(pretty).not.toContain("per symbol");
     expect(pretty).toContain("Symbol summary");
+    expect(pretty).toContain("Standalone ending");
     expect(pretty).toContain("Trades (2)");
     expect(pretty).toContain("SHOP.TO entry=");
     expect(pretty).toContain("BB.TO entry=");
+    expect(pretty).not.toContain("Timeline");
+  });
+
+  it("returns a grouped date-range result and carries ending equity forward", async () => {
+    const getBars = vi.fn(async (_symbol: string, interval: string) => ({
+      bars: interval === "1d" ? dailyBars() : bars(36),
+      meta: null,
+    }));
+    const getBarsForPeriod = vi.fn(async (_symbol: string, _interval: string, period1: number) => ({
+      bars: bars(36).map((item) => ({ ...item, time: item.time + (period1 - sessionOpenSeconds + 13.5 * 60 * 60) })),
+      meta: null,
+    }));
+    const detectSignals = vi.fn((inputBars: Bar[]) => inputBars.length >= 30 ? [signalForLatest(inputBars)] : []);
+
+    const result = await runChartSignalReplayFromCli({
+      profile: "DEFAULT",
+      symbol: ["SHOP.TO"],
+      dateFrom: "2026-09-15",
+      dateTo: "2026-09-16",
+      balance: 100000,
+      json: false,
+      help: false,
+    }, {
+      marketDataService: { getBars, getBarsForPeriod },
+      now: new Date("2026-09-17T00:00:00.000Z"),
+      detectSignals,
+    });
+
+    expect("outcome" in result).toBe(false);
+    if ("outcome" in result) return;
+    expect(result.run.mode).toBe("chart-signal-date-range");
+    if (!("days" in result)) return;
+    expect(result.run.dates).toEqual(["2026-09-15", "2026-09-16"]);
+    expect(getBarsForPeriod).toHaveBeenCalledTimes(2);
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(1, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789430400, 1789516800);
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(2, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789516800, 1789603200);
+    expect(result.days).toHaveLength(2);
+    expect(result.days[1].initialBalance).toBe(result.days[0].endingEquity);
+    expect(result.summary.endingEquity).toBe(result.days[1].endingEquity);
+    const pretty = formatChartSignalReplayPretty(result);
+    expect(pretty).toContain("Chart-signal day replay range");
+    expect(pretty).toContain("Date summary");
+    expect(pretty).toContain("Date 2026-09-15");
+    expect(pretty).toContain("Date 2026-09-16");
     expect(pretty).not.toContain("Timeline");
   });
 

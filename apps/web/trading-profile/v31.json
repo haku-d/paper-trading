@@ -45,16 +45,16 @@
             }
         },
         "quality": {
-            "minScore": 65,
+            "minScore": 68,
             "maxCurrentSpreadBps": 75,
-            "minRewardRisk": 2,
+            "minRewardRisk": 2.25,
             "minRewardCents": 2,
             "minStopCents": 2,
             "minStopAtrMultiple": 0.5,
             "maxStopAtrMultiple": 2,
             "maxEntryChaseAtr": 0.5,
             "minResistanceRewardRisk": 2,
-            "minBarVolumeSma": 200000,
+            "minBarVolumeSma": 250000,
             "maxAtrClosePct": 8,
             "earlyEntry": {
                 "enabled": true,
@@ -69,6 +69,9 @@
         "session": {
             "entryStartMinutes": 580,
             "entryEndMinutes": 870
+        },
+        "autonomous": {
+            "entryInterval": "5m"
         },
         "observation": {
             "windowBars": 3,
@@ -96,8 +99,8 @@
             }
         },
         "risk": {
-            "riskPerTradePct": 1.5,
-            "maxOpenRiskPct": 3,
+            "riskPerTradePct": 1,
+            "maxOpenRiskPct": 2,
             "maxDailyLossPct": 1.5,
             "maxDrawdownPct": 5,
             "maxPositions": 2,

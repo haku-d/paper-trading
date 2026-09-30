@@ -41,7 +41,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import Link from "next/link";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, type AutonomousEntryInterval, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -1391,6 +1391,32 @@ function TradingProfileForm({
           <SettingsGroup title="Entry session" description="New entries are only considered inside this Toronto market window.">
             <ProfileNumberField id="profile-entry-start" label="Entry opens" value={draftProfile.session.entryStartMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryStartMinutes: value } }))} />
             <ProfileNumberField id="profile-entry-end" label="Entry closes" value={draftProfile.session.entryEndMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryEndMinutes: value } }))} />
+          </SettingsGroup>
+
+          <SettingsGroup title="Autonomous entries" description="Controls the chart interval used by autonomous entry detection and chart-signal replay.">
+            <div className="space-y-2 rounded-lg border bg-card p-3">
+              <Label htmlFor="profile-autonomous-entry-interval" className="text-xs font-medium text-muted-foreground">
+                Entry chart interval
+              </Label>
+              <Select
+                id="profile-autonomous-entry-interval"
+                value={draftProfile.autonomous?.entryInterval ?? DEFAULT_TRADING_PROFILE.autonomous.entryInterval}
+                disabled={disabled}
+                onChange={(event) => updateDraft((profile) => ({
+                  ...profile,
+                  autonomous: {
+                    ...(profile.autonomous ?? DEFAULT_TRADING_PROFILE.autonomous),
+                    entryInterval: event.target.value as AutonomousEntryInterval,
+                  },
+                }))}
+              >
+                <SelectItem value="2m">2 minutes — faster, noisier signals</SelectItem>
+                <SelectItem value="5m">5 minutes — slower, cleaner signals</SelectItem>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Live autonomous scans and chart-signal replay both use this interval.
+              </p>
+            </div>
           </SettingsGroup>
 
           <SettingsGroup title="Observation window" description="Maximum hold time before an open trade is force-closed. The continuation gate below is an opt-in overlay.">
