@@ -45,8 +45,8 @@ function quote(overrides: Partial<Quote> = {}): Quote {
   };
 }
 
-function dailyBars(count = 20, volume = 400_000): Bar[] {
-  return Array.from({ length: count }, (_, index) => ({ ...bar(index), volume }));
+function dailyBars(count = 20, volume = 1_000_000): Bar[] {
+  return Array.from({ length: count }, (_, index) => ({ ...bar(index), time: Date.parse("2026-01-15T15:05:00Z") / 1000 - (count - index) * 86_400, volume }));
 }
 
 function quietBars(count: number, close = 12.69): Bar[] {
@@ -139,7 +139,7 @@ describe("evaluateChartSignalQuality", () => {
   const qualityInput = {
     signal: signal({ strength: "strong", confidence: 80 }),
     quote: quote(),
-    bars: Array.from({ length: 35 }, (_, index) => bar(index)),
+    bars: Array.from({ length: 35 }, (_, index) => ({ ...bar(index), time: Date.parse("2026-01-15T15:05:00Z") / 1000 - (35 - index) * 300 })),
     dailyBars: dailyBars(),
     entryPrice: 10.2,
     stopPrice: 9.8,
@@ -188,9 +188,64 @@ describe("evaluateChartSignalQuality", () => {
 
     expect(decision.passed).toBe(false);
     expect(decision.rejectedReasons).toEqual(expect.arrayContaining([
-      "INVALID_ENTRY_STOP_TARGET",
-      "STOP_DISTANCE_OUTSIDE_ATR_RANGE",
+      "STOP_DISTANCE_BELOW_MINIMUM",
+      "STOP_DISTANCE_BELOW_MIN_ATR",
     ]));
+    expect(decision.rejectedReasons).not.toContain("INVALID_ENTRY_STOP_TARGET");
+  });
+
+  it.each([
+    [0.5 - 1e-6, "STOP_DISTANCE_BELOW_MIN_ATR"],
+    [0.5, null],
+    [0.5 + 1e-6, null],
+    [2 - 1e-6, null],
+    [2, null],
+    [2 + 1e-6, "STOP_DISTANCE_ABOVE_MAX_ATR"],
+  ] as const)("enforces inclusive stop ATR bounds at %s", (multiple, reason) => {
+    const riskDistance = 0.7 * multiple;
+    const decision = evaluateChartSignalQuality({ ...qualityInput, stopPrice: 10.2 - riskDistance, targetPrice: 10.2 + riskDistance * 2 });
+    expect(decision.passed).toBe(reason === null);
+    expect(decision.rejectedReasons).not.toContain("INVALID_ENTRY_STOP_TARGET");
+    if (reason) expect(decision.rejectedReasons).toContain(reason);
+    expect(decision.factors.find((item) => item.name === "planPrices")?.evidence).toMatchObject({
+      atr14: expect.closeTo(0.7), riskDistance: expect.closeTo(riskDistance),
+      rewardDistance: expect.closeTo(riskDistance * 2), stopAtrMultiple: expect.closeTo(multiple), rewardRisk: expect.closeTo(2),
+    });
+  });
+
+  it("fails closed on missing ATR even when callers lower the bar minimum", () => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, bars: qualityInput.bars.slice(-14), minBars: 3 });
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toEqual(expect.arrayContaining(["ATR_UNAVAILABLE", "INSUFFICIENT_BARS"]));
+    expect(decision.rejectedReasons).not.toContain("INVALID_ENTRY_STOP_TARGET");
+  });
+
+  it("fails closed on zero volatility and malformed bars", () => {
+    const flatBars = qualityInput.bars.map((item) => ({ ...item, open: 10.2, high: 10.2, low: 10.2, close: 10.2 }));
+    const invalidBars = qualityInput.bars.map((item, index) => index === 0 ? { ...item, high: 1 } : item);
+    for (const bars of [flatBars, invalidBars]) {
+      const decision = evaluateChartSignalQuality({ ...qualityInput, bars });
+      expect(decision.passed).toBe(false);
+      expect(decision.rejectedReasons).toContain("ATR_UNAVAILABLE");
+    }
+  });
+
+  it.each([
+    [{ stopPrice: 10.16, targetPrice: 11 }, "STOP_DISTANCE_BELOW_MINIMUM"],
+    [{ stopPrice: 9.8, targetPrice: 10.24 }, "REWARD_DISTANCE_BELOW_MINIMUM"],
+    [{ stopPrice: 9.8, targetPrice: 10.9 }, "REWARD_RISK_BELOW_MINIMUM"],
+  ] as const)("distinguishes bracket policy failures from geometry: %s", (prices, reason) => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, ...prices });
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain(reason);
+    expect(decision.rejectedReasons).not.toContain("INVALID_ENTRY_STOP_TARGET");
+  });
+
+  it("exposes valid ATR alongside invalid structural geometry", () => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, stopPrice: 10.3 });
+    expect(decision.rejectedReasons).toContain("INVALID_ENTRY_STOP_TARGET");
+    expect(decision.rejectedReasons).not.toContain("ATR_UNAVAILABLE");
+    expect(decision.factors.find((item) => item.name === "planPrices")?.evidence).toMatchObject({ atr14: expect.closeTo(0.7), rewardRisk: null, stopAtrMultiple: null });
   });
 
   it("fails closed when the signal is below autonomous threshold", () => {
@@ -213,6 +268,26 @@ describe("evaluateChartSignalQuality", () => {
 
     expect(decision.passed).toBe(false);
     expect(decision.rejectedReasons).toContain("ENTRY_OUTSIDE_SESSION_WINDOW");
+  });
+
+  it.each([
+    ["ATR below", 10.2, 0.7, 0.50, 1.00, false],
+    ["ATR boundary", 10.2, 0.7, 0.525, 1.05, true],
+    ["reward below", 10.2, 0.7, 0.525, 1.04, false],
+    ["price below", 500, 0.02, 1.24, 2.48, false],
+    ["price boundary", 500, 0.02, 1.25, 2.50, true],
+  ] as const)("uses fresh data for late VWAP %s thresholds", (_, price, atr, risk, reward, passed) => {
+    const asOf = new Date("2026-09-30T18:05:00Z");
+    const bars = qualityInput.bars.map((item, index) => ({ ...item, time: asOf.getTime() / 1000 - (35 - index) * 300, open: price, high: price + atr / 2, low: price - atr / 2, close: price }));
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput, signal: signal({ id: "vwap_reclaim", strength: "strong", confidence: 80 }), bars,
+      quote: quote({ price, bidPrice: price - 0.01, askPrice: price + 0.01, updatedAt: asOf.toISOString() }),
+      asOf, entryPrice: price, stopPrice: price - risk, targetPrice: price + reward,
+      profile: { ...DEFAULT_TRADING_PROFILE, mandate: { ...DEFAULT_TRADING_PROFILE.mandate, maxPriceCad: 1000 }, quality: { ...DEFAULT_TRADING_PROFILE.quality, maxStopAtrMultiple: 100 } },
+    });
+    expect(decision.passed).toBe(passed);
+    expect(decision.rejectedReasons).not.toContain("INVALID_ENTRY_STOP_TARGET");
+    if (!passed) expect(decision.rejectedReasons).toContain("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
   });
 
   it("rejects late VWAP reclaims whose stop and target are too small for price and ATR", () => {
@@ -254,6 +329,75 @@ describe("evaluateChartSignalQuality", () => {
 
     expect(decision.passed).toBe(false);
     expect(decision.rejectedReasons).toContain("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
+  });
+
+  it.each([
+    [undefined, null, false, "SPREAD_UNAVAILABLE"],
+    ["LIVE", undefined, false, "SPREAD_UNAVAILABLE"],
+    ["SANDBOX", null, true, null],
+    ["PAPER", undefined, true, null],
+  ] as const)("requires explicit eligible context %s for missing spreads", (executionContext, absent, passed, reason) => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, executionContext, quote: quote({ bidPrice: absent, askPrice: absent }) });
+    expect(decision.passed).toBe(passed);
+    if (reason) expect(decision.rejectedReasons).toContain(reason);
+    expect(decision.factors.find((item) => item.name === "spread")?.evidence).toMatchObject({ status: "MISSING", midpoint: null, spreadBps: null, missingSpreadAllowed: passed });
+  });
+
+  it.each(["SANDBOX", "PAPER"] as const)("requires profile allowance even in %s", (executionContext) => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput, executionContext, quote: quote({ bidPrice: null, askPrice: undefined }),
+      profile: { ...DEFAULT_TRADING_PROFILE, dataQuality: { ...DEFAULT_TRADING_PROFILE.dataQuality, allowMissingSpreadInSandbox: false } },
+    });
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain("SPREAD_UNAVAILABLE");
+  });
+
+  it.each([
+    [10.21, 10.19], [undefined, 10.21], [10.19, null],
+    [0, 10.21], [10.19, 0], [-1, 10.21], [10.19, -1],
+    [NaN, 10.21], [10.19, NaN], [Infinity, Infinity], [-Infinity, 10.21],
+  ] as const)("rejects malformed bid %s / ask %s even in sandbox", (bidPrice, askPrice) => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, executionContext: "SANDBOX", quote: quote({ bidPrice, askPrice }) });
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toContain("SPREAD_INVALID");
+    expect(decision.rejectedReasons).not.toContain("SPREAD_UNAVAILABLE");
+    expect(decision.factors.find((item) => item.name === "spread")?.evidence).toMatchObject({ status: "INVALID", missingSpreadAllowed: true });
+  });
+
+  it.each([75 - 1e-6, 75, 75 + 1e-6])("enforces valid spread boundary %s bps without context", (spread) => {
+    const halfSpread = 10 * spread / 20_000;
+    const decision = evaluateChartSignalQuality({ ...qualityInput, quote: quote({ bidPrice: 10 - halfSpread, askPrice: 10 + halfSpread }) });
+    expect(decision.passed).toBe(spread <= 75);
+    if (spread > 75) expect(decision.rejectedReasons).toContain("SPREAD_TOO_WIDE");
+    expect(decision.factors.find((item) => item.name === "spread")?.evidence).toMatchObject({
+      status: "VALID", bidPrice: 10 - halfSpread, askPrice: 10 + halfSpread, midpoint: 10, spreadBps: expect.closeTo(spread, 6), maxSpreadBps: 75, missingSpreadAllowed: false,
+    });
+  });
+
+  it("preserves malformed non-finite bid/ask evidence through JSON persistence", () => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, executionContext: "SANDBOX", quote: quote({ bidPrice: NaN, askPrice: Infinity }) });
+    const persistedFactor = JSON.parse(JSON.stringify(decision.factors.find((item) => item.name === "spread")));
+    expect(persistedFactor).toMatchObject({ reasons: ["SPREAD_INVALID"], evidence: { bidPrice: "NaN", askPrice: "Infinity", midpoint: null, spreadBps: null, status: "INVALID" } });
+  });
+
+  it("accepts locked positive spreads but rejects zero bid/ask", () => {
+    expect(evaluateChartSignalQuality({ ...qualityInput, quote: quote({ bidPrice: 10.2, askPrice: 10.2 }) }).passed).toBe(true);
+    expect(evaluateChartSignalQuality({ ...qualityInput, executionContext: "PAPER", quote: quote({ bidPrice: 0, askPrice: 0 }) }).rejectedReasons).toContain("SPREAD_INVALID");
+  });
+
+  it("requires daily history instead of treating omission as a liquidity pass", () => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, dailyBars: undefined });
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toEqual(["DAILY_HISTORY_UNAVAILABLE"]);
+  });
+
+  it("enforces median daily dollar volume independently of ADV and persists both measurements", () => {
+    const decision = evaluateChartSignalQuality({ ...qualityInput, dailyBars: dailyBars(20, 400_000) });
+    expect(decision.rejectedReasons).toEqual(["LIQUIDITY_BELOW_DOLLAR_VOLUME"]);
+    expect(decision.factors.find((item) => item.name === "liquidity")?.evidence).toMatchObject({
+      requiredCount: 20, historyCount: 20, windowCount: 20, advShares: 400_000,
+      medianDollarVolumeCad: expect.closeTo(4_080_000), minMedianDollarVolumeCad: 5_000_000,
+    });
   });
 
   it("fails closed on liquidity, spread, mandate price, and forced-exit cutoff violations", () => {

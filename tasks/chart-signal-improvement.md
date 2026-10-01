@@ -1,6 +1,31 @@
 # Chart Signal Entry Improvement Plan
 
-> Status: Proposed follow-up hardening work for the direct autonomous chart-signal entry path. This document is based on a review of `apps/web/lib/trading-engine/chart-signal-entry.ts` and its production callers. The existing focused baseline passes 28 tests, but the items below address uncovered safety, correctness, auditability, and maintainability gaps.
+> Status: Tasks 1–2 and 4–6 are implemented, together with Task 3's ATR/bracket gates. Task 3's compute-once/proposal-binding items and later phases remain open. This document is based on a review of `apps/web/lib/trading-engine/chart-signal-entry.ts` and its production callers. The original focused baseline passed 28 tests.
+
+## Implementation checkpoint — 2026-09-30
+
+- Added shared pure `chart-market-snapshot.ts` validation and connected it to live/replay chart quality evaluation. Quote price/timestamp, intraday/daily OHLCV, strict ordering, duplicate timestamps, completion, freshness, and quote/close divergence are checked. Bid/ask validation is now enforced by Task 4's spread classification.
+- Quotes retain signed age; future skew is allowed only up to 5,000 ms. Bar freshness measures age from candle open, with an inclusive maximum of interval × `barStaleMultiplier`; completion requires at least one full interval.
+- Live loading rejects malformed, duplicate, unordered, or materially future provider bars before completion filtering. The snapshot boundary does not reorder signal-bearing bars, preserving index identity. Replay retains its existing session normalization and validates each visible completed prefix.
+- Task 2 selector behavior is implemented: empty latest-bar input returns `NO_COMPLETED_BAR`, time and index must both identify the supplied bar, historical opt-out prefers the newest actionable signal, and skipped/out representatives are deterministic.
+- Replay quality, synthetic quote timestamps, risk/planning timestamps, and entry timestamps now use candle close; candle-open timestamps remain bar/signal identity. Replay metadata reports the resolved profile interval.
+- Freshness/divergence measurements are included in persisted quote/bars score factors as well as the returned quality decision.
+- Known follow-up: execution scorecard/quality upserts currently preserve existing records with `update: {}`. An accepted retry for a previously rejected signal/bar can retain the earlier decision evidence/outcome. Resolve this with durable attempt identity and proposal/audit persistence (Tasks 9–11 and 17), before declaring audit invariants complete.
+- Validation: 127/127 tests pass across snapshot, selection, entry quality, runner, replay, and paper-engine suites. Full suite: 1,204 passed, 11 failed, 7 skipped. Failures are in unchanged news crawler/sector classification, AI credential validation, market screener defaults, and risk daily-loss assertions. Type-check is blocked by the missing `technologyServices` key in `lib/news/classify/sectors.ts`. `git diff --check` passes.
+- Task 3 gate hardening is implemented: autonomous entries require at least 15 completed bars and finite, positive ATR; zero/missing/invalid ATR fails closed. A shared helper preserves the existing simple average of the latest 14 true ranges (not Wilder smoothing) across quality, live derivation, replay, and execution.
+- Bracket geometry, minimum stop/reward cents, minimum reward/risk, unavailable ATR, lower/upper ATR bounds, and late VWAP distance now have distinct typed reasons. ATR limits are inclusive with an absolute `1e-9` comparison tolerance. The existing `STOP_DISTANCE_OUTSIDE_ATR_RANGE` umbrella reason is retained alongside directional ATR reasons. Stops above the maximum are rejected, not silently narrowed.
+- ATR, risk/reward distances, stop ATR multiple, reward/risk, policy thresholds, and tolerance are persisted in `planPrices` factor evidence.
+- Task 3 follow-up: ATR is calculated once per helper invocation, but derivation/quality/execution still invoke it separately. Computing it once across the pipeline and binding identical bracket values remain unchecked until Tasks 10–11 deliver the immutable proposal.
+- Latest validation after Task 3: the seven focused suites (173 tests) pass within the full run. Full suite: 1,250 passed, the same 11 unrelated failures, 7 skipped. Type-check remains blocked only by the existing missing `technologyServices` key. `git diff --check` passes.
+- Task 4 is complete: spreads are classified as `VALID`, `MISSING`, or `INVALID`. Both null/undefined sides are missing; partial, non-finite, zero, negative, or crossed sides are invalid and always rejected. Missing spread passes only with explicit `SANDBOX`/`PAPER` context and profile allowance. Unspecified or `LIVE` context fails closed on missing spread.
+- Live sandbox eligibility is confirmed by an account-mode query scoped to account ID and user ID. Replay explicitly supplies `PAPER` context; it still respects the profile allowance. Exit-only and sequence-suppressed paths do not perform this lookup.
+- Spread rejection codes are `SPREAD_UNAVAILABLE`, `SPREAD_INVALID`, and `SPREAD_TOO_WIDE`. Factor evidence records raw bid/ask, status, midpoint, measured/max spread, context, allowance, and inclusive `1e-9` comparison tolerance. Non-finite raw values are preserved as strings through JSON persistence.
+- Task 4 validation: 131/131 focused tests pass across quality, runner, replay, and paper-engine suites. The full run before the final JSON round-trip test passed 1,279 tests with the same 11 unrelated failures and 7 skipped tests. Type-check remains blocked only by the missing `technologyServices` key. `git diff --check` passes.
+- Task 5 is complete: shared `chart-daily-liquidity.ts` requires the configured number of distinct, valid, strictly ordered prior Toronto daily dates before computing liquidity. Missing, insufficient, duplicate-date, malformed, or unordered history fails closed. Current-session and future daily bars cannot contribute; malformed raw rows are rejected even outside the selected window.
+- Both average shares and median daily `close × volume` are enforced using the latest `profile.mandate.requiredDailyBars` completed history window. Factor evidence records supplied/completed/required/window counts, ADV, median dollar volume, and thresholds. Chart execution revalidates liquidity and passes validated ADV into risk sizing; chart replay does the same without quote-volume fallback. Legacy rules-analysis sizing remains unchanged.
+- Task 6 is complete: quality uses canonical `isXtseEntryWindowOpen`, requires an open XTSE session, and applies the exclusive stricter configured/session-safe cutoff. Early close, holidays, weekends, and DST are preserved. Late VWAP timing uses the calendar's cached Toronto formatter rather than constructing a local formatter.
+- Tasks 5–6 validation: 224/224 focused tests pass across daily liquidity, entry sessions, quality, runner, replay, paper-engine, and XTSE calendar suites. Full suite: 1,365 passed, the same 11 unrelated failures, 7 skipped. Type-check remains blocked only by the missing `technologyServices` key. Independent review findings were addressed; `git diff --check` passes.
+- Next increment: Task 7 marker-policy consolidation. Task 3's proposal-binding follow-up, Tasks 7–19, and the overall definition of done remain open.
 
 ## Context
 
@@ -68,160 +93,167 @@ Before this work is considered complete, the following must always be true:
 
 ### Task 1: Add a validated chart market snapshot
 
-- [ ] Introduce a pure validation boundary for quote, entry-interval bars, daily bars, interval, and decision time.
-- [ ] Keep it independent from `RulesBasedDecisionEvidence`; reuse or extract generic validation primitives where appropriate.
-- [ ] Validate all quote values used by the pipeline as finite and semantically valid.
-- [ ] Parse `quote.updatedAt` once and reject an invalid timestamp.
-- [ ] Stop clamping every future quote timestamp to age zero.
-- [ ] Either capture the decision time after market-data loading or allow only a small, explicitly documented future-clock tolerance.
-- [ ] Reject quote timestamps beyond the allowed future tolerance.
-- [ ] Validate bar OHLCV fields:
-  - [ ] `time`, `open`, `high`, `low`, `close`, and `volume` are finite.
-  - [ ] Prices are positive.
-  - [ ] Volume is non-negative.
-  - [ ] High is not below open, close, or low.
-  - [ ] Low is not above open, close, or high.
-- [ ] Require bars to be strictly ordered after normalization; reject duplicate timestamps rather than silently treating one as canonical.
-- [ ] Confirm the latest bar is completed at `asOf` for the configured entry interval.
-- [ ] Confirm the latest completed bar is fresh using the entry interval and `profile.dataQuality.barStaleMultiplier`.
-- [ ] Reject a latest bar timestamp materially in the future.
-- [ ] Check quote-to-latest-close divergence against `profile.dataQuality.maxQuoteLatestCloseDivergencePct`.
-- [ ] Return typed data-quality reasons, including separate reasons for invalid quote, stale quote, invalid bars, stale bars, and quote/bar contradiction.
-- [ ] Include measured quote age, bar age, maximum allowed age, latest close, quote price, and divergence in auditable evidence.
+- [x] Introduce a pure validation boundary for quote, entry-interval bars, daily bars, interval, and decision time.
+- [x] Keep it independent from `RulesBasedDecisionEvidence`; reuse or extract generic validation primitives where appropriate.
+- [x] Validate all quote values used by the pipeline as finite and semantically valid. (Price/timestamp at the snapshot boundary; bid/ask via Task 4's spread classification.)
+- [x] Parse `quote.updatedAt` once and reject an invalid timestamp.
+- [x] Stop clamping every future quote timestamp to age zero.
+- [x] Either capture the decision time after market-data loading or allow only a small, explicitly documented future-clock tolerance.
+- [x] Reject quote timestamps beyond the allowed future tolerance.
+- [x] Validate bar OHLCV fields:
+  - [x] `time`, `open`, `high`, `low`, `close`, and `volume` are finite.
+  - [x] Prices are positive.
+  - [x] Volume is non-negative.
+  - [x] High is not below open, close, or low.
+  - [x] Low is not above open, close, or high.
+- [x] Require bars to be strictly ordered after normalization; reject duplicate timestamps rather than silently treating one as canonical.
+- [x] Confirm the latest bar is completed at `asOf` for the configured entry interval.
+- [x] Confirm the latest completed bar is fresh using the entry interval and `profile.dataQuality.barStaleMultiplier`.
+- [x] Reject a latest bar timestamp materially in the future.
+- [x] Check quote-to-latest-close divergence against `profile.dataQuality.maxQuoteLatestCloseDivergencePct`.
+- [x] Return typed data-quality reasons, including separate reasons for invalid quote, stale quote, invalid bars, stale bars, and quote/bar contradiction.
+- [x] Include measured quote age, bar age, maximum allowed age, latest close, quote price, and divergence in auditable evidence.
 
 **Acceptance criteria**
 
-- [ ] A fresh quote cannot compensate for bars whose latest completed value is stale.
-- [ ] An old signal on the newest supplied-but-stale bar cannot enter.
-- [ ] Malformed, duplicate, unordered, or future-dated bars fail closed.
-- [ ] Small expected fetch-time clock skew is handled without accepting arbitrarily future-dated quotes.
-- [ ] Live runner and day replay use the same validation primitives with explicit replay-time behavior.
+- [x] A fresh quote cannot compensate for bars whose latest completed value is stale.
+- [x] An old signal on the newest supplied-but-stale bar cannot enter.
+- [x] Malformed, duplicate, unordered, or future-dated bars fail closed.
+- [x] Small expected fetch-time clock skew is handled without accepting arbitrarily future-dated quotes.
+- [x] Live runner and day replay use the same validation primitives with explicit replay-time behavior.
 
 **Regression tests**
 
-- [ ] Fresh quote plus stale bars is rejected.
-- [ ] Future quote inside the allowed tolerance passes.
-- [ ] Future quote beyond the tolerance is rejected.
-- [ ] Invalid OHLC geometry is rejected.
-- [ ] Duplicate and unordered bar timestamps are rejected or normalized according to one documented policy.
-- [ ] Quote/latest-close divergence at, below, and above the threshold is covered.
-- [ ] Latest bar exactly at the freshness boundary is covered.
+- [x] Fresh quote plus stale bars is rejected.
+- [x] Future quote inside the allowed tolerance passes.
+- [x] Future quote beyond the tolerance is rejected.
+- [x] Invalid OHLC geometry is rejected.
+- [x] Duplicate and unordered bar timestamps are rejected or normalized according to one documented policy.
+- [x] Quote/latest-close divergence at, below, and above the threshold is covered.
+- [x] Latest bar exactly at the freshness boundary is covered.
 
 ### Task 2: Make signal-to-bar matching exact
 
-- [ ] If `requireLatestBar` is true and there are no completed bars, return a typed skip result such as `NO_COMPLETED_BAR`; never fall back to all signals.
-- [ ] Require the selected signal to identify the latest validated bar coherently.
-- [ ] Replace permissive `time matches OR barIndex matches` behavior with a canonical match that verifies both fields when both are present.
-- [ ] Reject or skip signals whose time and index disagree.
-- [ ] Define and test behavior when `requireLatestBar` is false.
-- [ ] If historical selection is supported, prefer a clearly documented ordering that does not unexpectedly choose an old strong signal over a newer actionable signal.
-- [ ] Select the representative skipped/out signal deterministically rather than relying on input order.
-- [ ] Document that the selector receives completed, validated bars rather than implying it determines candle completion itself.
-- [ ] Rename helpers such as `latestCompletedBarIndex` if they only find the latest supplied bar and do not establish completion.
+- [x] If `requireLatestBar` is true and there are no completed bars, return a typed skip result such as `NO_COMPLETED_BAR`; never fall back to all signals.
+- [x] Require the selected signal to identify the latest validated bar coherently.
+- [x] Replace permissive `time matches OR barIndex matches` behavior with a canonical match that verifies both fields when both are present.
+- [x] Reject or skip signals whose time and index disagree.
+- [x] Define and test behavior when `requireLatestBar` is false.
+- [x] If historical selection is supported, prefer a clearly documented ordering that does not unexpectedly choose an old strong signal over a newer actionable signal.
+- [x] Select the representative skipped/out signal deterministically rather than relying on input order.
+- [x] Document that the selector receives completed, validated bars rather than implying it determines candle completion itself.
+- [x] Rename helpers such as `latestCompletedBarIndex` if they only find the latest supplied bar and do not establish completion.
 
 **Acceptance criteria**
 
-- [ ] Empty bars can never produce `SELECTED` when latest-bar enforcement is enabled.
-- [ ] Inconsistent signal time/index metadata cannot pass freshness checks.
-- [ ] Unsorted input cannot change which logical signal is selected after normalization.
-- [ ] All skipped results remain deterministic across input permutations.
+- [x] Empty bars can never produce `SELECTED` when latest-bar enforcement is enabled.
+- [x] Inconsistent signal time/index metadata cannot pass freshness checks.
+- [x] Unsorted input cannot change which logical signal is selected after normalization.
+- [x] All skipped results remain deterministic across input permutations.
 
 ### Task 3: Complete ATR and entry/stop/target enforcement
 
-- [ ] Compute ATR once from the validated, ordered bar set.
-- [ ] Define an explicit autonomous-entry policy for unavailable ATR.
-- [ ] Default to fail closed when ATR is required but unavailable, unless a separately configured and tested fallback volatility source is approved.
-- [ ] Do not use `stopAtrMultiple === null` as an automatic pass.
-- [ ] Align the production minimum bar requirement with the chosen ATR policy.
-- [ ] Remove the current mismatch where production can accept three bars while ATR requires fifteen.
-- [ ] Enforce both configured bounds:
-  - [ ] `stopAtrMultiple >= profile.quality.minStopAtrMultiple`
-  - [ ] `stopAtrMultiple <= profile.quality.maxStopAtrMultiple`
-- [ ] Keep floating-point boundary tolerance explicit and consistent.
-- [ ] Separate structural bracket validity from policy validity:
-  - [ ] Invalid entry/stop/target geometry.
-  - [ ] Minimum stop cents.
-  - [ ] Minimum reward cents.
-  - [ ] Minimum reward/risk.
-  - [ ] ATR unavailable.
-  - [ ] Stop below minimum ATR.
-  - [ ] Stop above maximum ATR.
-  - [ ] Late VWAP reclaim distance.
-- [ ] Avoid returning `INVALID_ENTRY_STOP_TARGET` for an otherwise valid bracket that only violates an ATR policy.
-- [ ] Include ATR, risk distance, reward distance, stop ATR multiple, and reward/risk in factor evidence.
+- [ ] Compute ATR once from the validated, ordered bar set. (Shared formula and validation complete; single computation across the pipeline awaits Tasks 10–11.)
+- [x] Define an explicit autonomous-entry policy for unavailable ATR.
+- [x] Default to fail closed when ATR is required but unavailable, unless a separately configured and tested fallback volatility source is approved.
+- [x] Do not use `stopAtrMultiple === null` as an automatic pass.
+- [x] Align the production minimum bar requirement with the chosen ATR policy.
+- [x] Remove the current mismatch where production can accept three bars while ATR requires fifteen.
+- [x] Enforce both configured bounds:
+  - [x] `stopAtrMultiple >= profile.quality.minStopAtrMultiple`
+  - [x] `stopAtrMultiple <= profile.quality.maxStopAtrMultiple`
+- [x] Keep floating-point boundary tolerance explicit and consistent.
+- [x] Separate structural bracket validity from policy validity:
+  - [x] Invalid entry/stop/target geometry.
+  - [x] Minimum stop cents.
+  - [x] Minimum reward cents.
+  - [x] Minimum reward/risk.
+  - [x] ATR unavailable.
+  - [x] Stop below minimum ATR.
+  - [x] Stop above maximum ATR.
+  - [x] Late VWAP reclaim distance.
+- [x] Avoid returning `INVALID_ENTRY_STOP_TARGET` for an otherwise valid bracket that only violates an ATR policy.
+- [x] Include ATR, risk distance, reward distance, stop ATR multiple, and reward/risk in factor evidence.
 
 **Acceptance criteria**
 
-- [ ] A stop below the minimum ATR multiple is rejected.
-- [ ] A stop above the maximum ATR multiple is rejected.
-- [ ] Missing ATR follows one documented, tested policy and never silently disables the guard.
-- [ ] Exact minimum and maximum boundaries behave consistently.
-- [ ] The same ATR and bracket values are used by quality, risk, persistence, and execution.
+- [x] A stop below the minimum ATR multiple is rejected.
+- [x] A stop above the maximum ATR multiple is rejected.
+- [x] Missing ATR follows one documented, tested policy and never silently disables the guard.
+- [x] Exact minimum and maximum boundaries behave consistently.
+- [ ] The same ATR and bracket values are used by quality, risk, persistence, and execution. (Immutable proposal binding remains Tasks 10–11.)
 
 **Regression tests**
 
-- [ ] ATR unavailable.
-- [ ] Stop just below, exactly at, and just above the minimum.
-- [ ] Stop just below, exactly at, and just above the maximum.
-- [ ] Structurally invalid bracket with valid ATR.
-- [ ] Structurally valid bracket with invalid ATR distance.
-- [ ] Late VWAP reclaim with price-, ATR-, and reward-scaled thresholds.
+- [x] ATR unavailable.
+- [x] Stop just below, exactly at, and just above the minimum.
+- [x] Stop just below, exactly at, and just above the maximum.
+- [x] Structurally invalid bracket with valid ATR.
+- [x] Structurally valid bracket with invalid ATR distance.
+- [x] Late VWAP reclaim with price-, ATR-, and reward-scaled thresholds.
 
 ### Task 4: Distinguish valid, missing, and invalid spreads
 
-- [ ] Replace `number | null` spread parsing with a discriminated result such as `VALID`, `MISSING`, or `INVALID`.
-- [ ] Treat both bid and ask absent as `MISSING`.
-- [ ] Treat only one side absent as `INVALID`.
-- [ ] Treat non-finite, zero, negative, or crossed values as `INVALID`.
-- [ ] Permit only `MISSING` spread when the caller explicitly confirms a sandbox/paper context and the profile allows it.
-- [ ] Do not infer sandbox eligibility solely from `allowMissingSpreadInSandbox`.
-- [ ] Always reject `INVALID` spread data.
-- [ ] Add separate reason codes for unavailable versus malformed/wide spreads where operationally useful.
-- [ ] Include bid, ask, midpoint, measured spread, maximum spread, and sandbox allowance in factor evidence.
+- [x] Replace `number | null` spread parsing with a discriminated result such as `VALID`, `MISSING`, or `INVALID`.
+- [x] Treat both bid and ask absent as `MISSING`.
+- [x] Treat only one side absent as `INVALID`.
+- [x] Treat non-finite, zero, negative, or crossed values as `INVALID`.
+- [x] Permit only `MISSING` spread when the caller explicitly confirms a sandbox/paper context and the profile allows it.
+- [x] Do not infer sandbox eligibility solely from `allowMissingSpreadInSandbox`.
+- [x] Always reject `INVALID` spread data.
+- [x] Add separate reason codes for unavailable versus malformed/wide spreads where operationally useful.
+- [x] Include bid, ask, midpoint, measured spread, maximum spread, and sandbox allowance in factor evidence.
 
 **Acceptance criteria**
 
-- [ ] A crossed spread cannot pass as an allowed missing spread.
-- [ ] A partially missing spread cannot pass.
-- [ ] Missing bid and ask pass only in an explicitly eligible sandbox context.
-- [ ] Valid spreads pass or fail solely against the configured maximum.
+- [x] A crossed spread cannot pass as an allowed missing spread.
+- [x] A partially missing spread cannot pass.
+- [x] Missing bid and ask pass only in an explicitly eligible sandbox context.
+- [x] Valid spreads pass or fail solely against the configured maximum.
 
 ### Task 5: Make daily liquidity requirements explicit
 
-- [ ] Stop treating `dailyBars === undefined` as an automatic liquidity pass for autonomous entry.
-- [ ] Require daily history when ADV is part of the quality contract.
-- [ ] Use `profile.mandate.requiredDailyBars` rather than a hard-coded 20-bar count.
-- [ ] Require at least the configured number of valid daily bars before calculating liquidity.
-- [ ] Validate and order daily bars before computing ADV.
-- [ ] Compute ADV from the latest configured history window.
-- [ ] Decide explicitly whether the direct path must also enforce `minMedianDollarVolumeCad`; document and test the decision.
-- [ ] If the direct path intentionally omits other mandate rules, make those omissions explicit rather than silently inheriting partial semantics.
-- [ ] Include history count, required count, ADV, and threshold in quality evidence.
+- [x] Stop treating `dailyBars === undefined` as an automatic liquidity pass for autonomous entry.
+- [x] Require daily history when ADV is part of the quality contract.
+- [x] Use `profile.mandate.requiredDailyBars` rather than a hard-coded 20-bar count.
+- [x] Require at least the configured number of valid daily bars before calculating liquidity.
+- [x] Validate and order daily bars before computing ADV.
+- [x] Compute ADV from the latest configured history window.
+- [x] Decide explicitly whether the direct path must also enforce `minMedianDollarVolumeCad`; document and test the decision.
+- [x] If the direct path intentionally omits other mandate rules, make those omissions explicit rather than silently inheriting partial semantics.
+- [x] Include history count, required count, ADV, and threshold in quality evidence.
+
+**Implemented policy**
+
+- Enforce both `minAdv20Shares` and `minMedianDollarVolumeCad`; the latter is the median of daily `close × volume`, not average dollar volume. History is mandatory even when either threshold is zero.
+- `requiredDailyBars` counts distinct prior Toronto daily dates. Reject duplicate timestamps/dates, unordered history, invalid OHLCV, and unrepresentable timestamps rather than silently sorting or dropping malformed rows. Exclude current/future dates before selecting the latest configured window. The daily timestamp contract identifies the trading date in Toronto.
+- Live/replay quality and chart risk sizing use the same helper and window. Chart entry does not substitute quote volume when daily liquidity is unavailable. The shared executor's legacy rules-analysis latest-20/fallback behavior remains unchanged.
+- The direct quality path intentionally does not invoke the full rules-based mandate evaluator. It enforces bracket geometry, entry price, configured intraday data quality, and these daily liquidity thresholds, but does not add the rules evaluator's XTSE-versus-TSXV classification, common-share instrument classification, or quote-currency eligibility checks in this task. The existing CAD-account execution guard is separate and is not a substitute for quote-currency validation. No broader mandate expansion is claimed.
 
 **Acceptance criteria**
 
-- [ ] Missing or insufficient daily history fails closed when liquidity is required.
-- [ ] One unusually high-volume daily bar cannot satisfy a multi-day ADV requirement.
-- [ ] The calculation follows the active profile's configured history count.
-- [ ] Replay and live evaluation apply the same liquidity formula.
+- [x] Missing or insufficient daily history fails closed when liquidity is required.
+- [x] One unusually high-volume daily bar cannot satisfy a multi-day ADV requirement.
+- [x] The calculation follows the active profile's configured history count.
+- [x] Replay and live evaluation apply the same liquidity formula.
 
 ### Task 6: Reuse the canonical XTSE entry-window policy
 
-- [ ] Replace the local Toronto minute formatter and inclusive cutoff logic with the canonical XTSE session/window helper.
-- [ ] Require the XTSE session to be open.
-- [ ] Use the stricter of the configured entry end and the session's safe/forced-exit cutoff.
-- [ ] Treat the end boundary as exclusive so entries at or after the cutoff are rejected.
-- [ ] Preserve early-close handling.
-- [ ] Preserve holiday and weekend fail-closed behavior.
-- [ ] Avoid constructing a new `Intl.DateTimeFormat` for multiple checks in the same quality decision.
+- [x] Replace the local Toronto minute formatter and inclusive cutoff logic with the canonical XTSE session/window helper.
+- [x] Require the XTSE session to be open.
+- [x] Use the stricter of the configured entry end and the session's safe/forced-exit cutoff.
+- [x] Treat the end boundary as exclusive so entries at or after the cutoff are rejected.
+- [x] Preserve early-close handling.
+- [x] Preserve holiday and weekend fail-closed behavior.
+- [x] Avoid constructing a new `Intl.DateTimeFormat` for multiple checks in the same quality decision.
 
 **Acceptance criteria**
 
-- [ ] Exact entry-end time is rejected.
-- [ ] Exact forced-exit time is rejected.
-- [ ] Early-close sessions use the correct shortened window.
-- [ ] Pre-open, after-close, weekend, and holiday times fail closed.
-- [ ] DST transition dates use the correct Toronto-local session time.
+- [x] Exact entry-end time is rejected.
+- [x] Exact forced-exit time is rejected.
+- [x] Early-close sessions use the correct shortened window.
+- [x] Pre-open, after-close, weekend, and holiday times fail closed.
+- [x] DST transition dates use the correct Toronto-local session time.
 
 ## Phase 2 — Signal policy and sequence correctness
 
@@ -684,15 +716,15 @@ Document unrelated pre-existing failures rather than weakening or skipping the n
 
 ## Definition of done
 
-- [ ] Stale or invalid quote/bar data cannot create an autonomous entry.
-- [ ] The signal belongs to the exact latest validated completed bar.
-- [ ] ATR unavailability follows an explicit fail-closed or separately configured policy.
-- [ ] Both minimum and maximum stop ATR multiples are enforced.
-- [ ] Invalid spread data cannot pass as allowed missing sandbox data.
-- [ ] Required daily history and liquidity thresholds are enforced consistently.
+- [x] Stale or invalid quote/bar data cannot create an autonomous entry.
+- [x] The signal belongs to the exact latest validated completed bar.
+- [x] ATR unavailability follows an explicit fail-closed or separately configured policy.
+- [x] Both minimum and maximum stop ATR multiples are enforced.
+- [x] Invalid spread data cannot pass as allowed missing sandbox data.
+- [x] Required daily history and liquidity thresholds are enforced consistently.
 - [ ] Autonomous volume confirmation uses completed candles only, requires its configured baseline, accounts for time of day, exposes sustained participation evidence, and contains no replay lookahead.
 - [ ] Volume alone cannot trigger autonomous entry under the default marker policy.
-- [ ] Entry cutoff behavior uses the canonical XTSE session policy.
+- [x] Entry cutoff behavior uses the canonical XTSE session policy.
 - [ ] Duplicate, cooldown, pending, open-position, and exit-indicated states work from production state.
 - [ ] Quality approves the exact proposal later used by risk and execution.
 - [ ] Risk is re-evaluated atomically against filled positions and active reservations.

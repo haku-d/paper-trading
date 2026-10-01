@@ -16,6 +16,8 @@ import {
   runChartSignalReplayFromCli,
 } from "../chart-signal-day-replay";
 import { type TradeCandidateSignal } from "../trade-candidate-markers";
+import * as riskEvaluation from "../risk-evaluation";
+import * as chartSignalEntry from "../chart-signal-entry";
 
 const sessionOpenSeconds = Date.parse("2026-09-15T13:30:00.000Z") / 1000;
 
@@ -58,7 +60,7 @@ function signalForLatest(inputBars: Bar[]): TradeCandidateSignal {
     strength: "strong",
     confidence: 85,
     reasons: ["Replay momentum breakout"],
-    evidence: { close: latest.close, low: latest.close - 0.35 },
+    evidence: { close: latest.close, low: latest.close - 0.20 },
   };
 }
 
@@ -157,6 +159,115 @@ describe("buildChartSignalDayReplay", () => {
     expect(formatChartSignalReplayPretty(result)).not.toContain("2026-09-15T13:30:00");
   });
 
+  it.each([
+    ["missing", undefined, "DAILY_HISTORY_UNAVAILABLE"],
+    ["insufficient", dailyBars(19), "INSUFFICIENT_DAILY_BARS"],
+    ["insufficient with current and future volume", [
+      ...dailyBars(19),
+      ...[0, 1].map((day) => ({ ...dailyBars(1)[0], time: sessionOpenSeconds + day * 86_400, volume: 100_000_000 })),
+    ], "INSUFFICIENT_DAILY_BARS"],
+  ])("rejects %s daily history before replay allocation", (_label, history, reason) => {
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000.0000",
+      intradayBars: bars(30), dailyBars: history, detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.summary.trades).toBe(0);
+    expect(result.timeline.at(-1)).toMatchObject({ decision: "REJECT", reasons: expect.arrayContaining([reason]), allocationPreview: null });
+  });
+
+  it("does not let current or future high-volume daily bars rescue low prior-day liquidity", () => {
+    const prior = dailyBars(20).map((item) => ({ ...item, volume: 400_000 }));
+    const history = [...prior, ...[0, 1].map((day) => ({ ...prior[0], time: sessionOpenSeconds + day * 86_400, close: 11, volume: 100_000_000 }))];
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000.0000",
+      intradayBars: bars(30), dailyBars: history, detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.summary.trades).toBe(0);
+    expect(result.timeline.at(-1)).toMatchObject({ decision: "REJECT", reasons: expect.arrayContaining(["LIQUIDITY_BELOW_DOLLAR_VOLUME"]), quality: {
+      factors: expect.arrayContaining([expect.objectContaining({ name: "liquidity", evidence: expect.objectContaining({
+        historyCount: 22, completedHistoryCount: 20, requiredCount: 20, windowCount: 20, advShares: 400_000, medianDollarVolumeCad: 4_000_000,
+      }) })]),
+    } });
+  });
+
+  it.each(["unordered", "invalid future bar"])("preserves %s raw daily input for quality rejection", (kind) => {
+    const history = dailyBars();
+    if (kind === "unordered") history.reverse();
+    else history.push({ ...history[0], time: sessionOpenSeconds + 86_400, high: 1 });
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000.0000",
+      intradayBars: bars(30), dailyBars: history, detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.summary.trades).toBe(0);
+    expect(result.timeline.at(-1)).toMatchObject({ decision: "REJECT", reasons: expect.arrayContaining(["DAILY_BARS_INVALID"]) });
+  });
+
+  it("uses the profile history override and completed-bar ADV for replay quality and sizing", () => {
+    const profile = { ...DEFAULT_TRADING_PROFILE, mandate: { ...DEFAULT_TRADING_PROFILE.mandate, requiredDailyBars: 5 } };
+    const prior = dailyBars(30).map((item, index) => ({ ...item, volume: index < 25 ? 2_000_000 : 1_000_000 }));
+    const history = [...prior, { ...prior[0], time: sessionOpenSeconds, close: 11, volume: 100_000_000 }];
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    const qualitySpy = vi.spyOn(chartSignalEntry, "evaluateChartSignalQuality");
+    try {
+      const result = buildChartSignalDayReplay({
+        profile, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000.0000",
+        intradayBars: bars(30), dailyBars: history, detectSignals: (inputBars) => [signalForLatest(inputBars)],
+      });
+
+      expect(result.timeline.at(-1)).toMatchObject({ decision: "ENTER", quality: {
+        factors: expect.arrayContaining([expect.objectContaining({ name: "liquidity", evidence: expect.objectContaining({
+          historyCount: 31, completedHistoryCount: 30, requiredCount: 5, windowCount: 5, advShares: 1_000_000, medianDollarVolumeCad: 10_000_000,
+        }) })]),
+      } });
+      expect(riskSpy).toHaveBeenCalledWith(expect.objectContaining({ liquidity: { averageDailyVolumeShares: 1_000_000 } }));
+      expect(qualitySpy).toHaveBeenCalledWith(expect.objectContaining({ quote: expect.objectContaining({ previousClose: 10 }), dailyBars: history }));
+    } finally {
+      riskSpy.mockRestore();
+      qualitySpy.mockRestore();
+    }
+  });
+
+  it("rejects synthetic missing spread when the profile disallows it in PAPER", () => {
+    const result = buildChartSignalDayReplay({
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        dataQuality: { ...DEFAULT_TRADING_PROFILE.dataQuality, allowMissingSpreadInSandbox: false },
+      },
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      initialBalance: "100000.0000",
+      intradayBars: bars(36),
+      dailyBars: dailyBars(),
+      detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.summary.trades).toBe(0);
+    expect(result.timeline.some((row) => row.decision === "ENTER")).toBe(false);
+    expect(result.timeline.at(-1)).toMatchObject({
+      decision: "REJECT",
+      reasons: expect.arrayContaining(["SPREAD_UNAVAILABLE"]),
+      quality: { passed: false, rejectedReasons: expect.arrayContaining(["SPREAD_UNAVAILABLE"]) },
+    });
+  });
+
+  it.each(["2m", "5m"] as const)("uses the %s candle close for quote, approval, and execution timestamps", (entryInterval) => {
+    const intervalSeconds = entryInterval === "2m" ? 120 : 300;
+    const inputBars = bars(36).map((item, index) => ({ ...item, time: sessionOpenSeconds + index * intervalSeconds }));
+    const result = buildChartSignalDayReplay({
+      profile: { ...DEFAULT_TRADING_PROFILE, autonomous: { entryInterval }, dataQuality: { ...DEFAULT_TRADING_PROFILE.dataQuality, maxQuoteAgeMs: 60_000 } },
+      symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000", intradayBars: inputBars, dailyBars: dailyBars(),
+      detectSignals: (candidateBars) => [signalForLatest(candidateBars)],
+    });
+    const entry = result.timeline.find((row) => row.decision === "ENTER");
+    expect(result.run.interval).toBe(entryInterval);
+    expect(entry).toBeDefined();
+    expect(entry?.quality).toMatchObject({ passed: true, marketData: { evidence: { quoteAgeMs: 0, barAgeMs: intervalSeconds * 1000 } } });
+    expect(entry?.trade?.entryAt).toBe(new Date((inputBars[35].time + intervalSeconds) * 1000).toISOString());
+  });
+
   it("uses the full-session chart signal stream instead of prefix-only signals", () => {
     const inputBars = bars(36);
     const detectSignals = vi.fn((candidateBars: Bar[]) => {
@@ -181,6 +292,27 @@ describe("buildChartSignalDayReplay", () => {
     expect(result.timeline.find((row) => row.decision === "ENTER")?.index).toBe(35);
   });
 
+
+  it("rejects excessive stop ATR distance rather than shrinking the proposed stop", () => {
+    const inputBars = bars(36);
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000",
+      intradayBars: inputBars, dailyBars: dailyBars(),
+      detectSignals: (candidateBars) => [{ ...signalForLatest(candidateBars), evidence: { low: candidateBars.at(-1)!.close - 0.35 } }],
+    });
+    expect(result.timeline.some((row) => row.decision === "ENTER")).toBe(false);
+    expect(result.timeline.at(-1)?.reasons).toContain("STOP_DISTANCE_ABOVE_MAX_ATR");
+    expect(result.timeline.at(-1)?.quality).toMatchObject({ factors: expect.arrayContaining([expect.objectContaining({ name: "planPrices", evidence: expect.objectContaining({ riskDistance: expect.closeTo(0.35) }) })]) });
+  });
+
+  it("rejects a signal with only fourteen completed bars", () => {
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE, symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000",
+      intradayBars: bars(14), dailyBars: dailyBars(), detectSignals: (candidateBars) => [signalForLatest(candidateBars)],
+    });
+    expect(result.timeline.at(-1)?.reasons).toEqual(expect.arrayContaining(["ATR_UNAVAILABLE", "INSUFFICIENT_BARS"]));
+    expect(result.timeline.some((row) => row.decision === "ENTER")).toBe(false);
+  });
 
   it("widens evidence stops to the profile minimum ATR distance", () => {
     const detectSignals = vi.fn((inputBars: Bar[]) => inputBars.length >= 30 ? [{

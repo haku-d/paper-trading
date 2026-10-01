@@ -23,6 +23,8 @@ import {
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
+import { calculateChartAtr14 as calculateAtr14 } from "./chart-entry-volatility";
+import { evaluateChartDailyLiquidity } from "./chart-daily-liquidity";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 const positiveBalance = z.number().finite().positive();
@@ -362,19 +364,6 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
   return null;
 }
 
-function calculateAtr14(bars: readonly Bar[]): number | null {
-  if (bars.length < 15) return null;
-  const trueRanges = bars.slice(1).map((bar, index) => {
-    const previousClose = bars[index].close;
-    return Math.max(
-      bar.high - bar.low,
-      Math.abs(bar.high - previousClose),
-      Math.abs(bar.low - previousClose),
-    );
-  });
-  const recent = trueRanges.slice(-14);
-  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
-}
 
 function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars: readonly Bar[]; profile: TradingProfileSnapshot }) {
   const entryPrice = input.quote.price > 0 ? input.quote.price : input.bars.at(-1)?.close ?? 0;
@@ -402,11 +391,6 @@ function setupForMarker(signal: TradeCandidateSignal): "BREAKOUT" | "BREAKOUT_RE
   }
 }
 
-function averageDailyVolume(dailyBars: readonly Bar[], fallback: number): number {
-  const recent = dailyBars.slice(-20);
-  if (recent.length === 0) return Math.max(1, fallback);
-  return Math.max(1, Math.round(recent.reduce((sum, bar) => sum + bar.volume, 0) / recent.length));
-}
 
 function buildEntryTrade(input: {
   symbol: string;
@@ -421,6 +405,14 @@ function buildEntryTrade(input: {
   dailyBars: readonly Bar[];
   asOf: string;
 }): { trade: ChartSignalReplayTrade; allocationPreview: Record<string, unknown> } | { rejectedReasonCodes: string[]; allocationPreview: Record<string, unknown> | null } {
+  const dailyLiquidity = evaluateChartDailyLiquidity({
+    dailyBars: input.dailyBars,
+    asOf: new Date(input.asOf),
+    profile: input.profile,
+  });
+  if (!dailyLiquidity.passed || dailyLiquidity.evidence.advShares === null) {
+    return { rejectedReasonCodes: dailyLiquidity.reasons, allocationPreview: null };
+  }
   const riskInput = {
     candidate: {
       analysisId: `chart-signal-replay-${input.symbol}-${input.signal.time}`,
@@ -458,7 +450,7 @@ function buildEntryTrade(input: {
       currentDrawdownPct: 0,
       consecutiveLosses: 0,
     },
-    liquidity: { averageDailyVolumeShares: averageDailyVolume(input.dailyBars, input.quote.volume) },
+    liquidity: { averageDailyVolumeShares: Math.max(1, Math.round(dailyLiquidity.evidence.advShares)) },
     controls: { killSwitchActive: false, inputsStale: false },
     profile: input.profile,
     asOf: input.asOf,
@@ -581,8 +573,15 @@ export function buildChartSignalDayReplay(input: {
 }): ChartSignalReplayResult {
   const symbol = input.symbol.toUpperCase();
   const date = dateString.parse(input.date);
+  const entryInterval = input.entryInterval ?? input.profile.autonomous.entryInterval;
+  if (entryInterval !== "2m" && entryInterval !== "5m") throw new Error(`Unsupported chart entry interval: ${entryInterval}`);
+  const entryIntervalMs = entryInterval === "2m" ? 120_000 : 300_000;
   const bars = filterBarsToTorontoSession(input.intradayBars, date);
-  const dailyBars = [...(input.dailyBars ?? [])].sort((left, right) => left.time - right.time);
+  const dailyBars = evaluateChartDailyLiquidity({
+    dailyBars: input.dailyBars,
+    asOf: new Date(`${date}T16:00:00.000Z`),
+    profile: input.profile,
+  }).completedBars;
   const session = getXtseSession(new Date(`${date}T16:00:00.000Z`));
   const startedAt = input.startedAt ?? new Date();
   const detectSignals = input.detectSignals ?? detectTradeCandidateSignals;
@@ -630,20 +629,24 @@ export function buildChartSignalDayReplay(input: {
       }
     } else {
       const visibleBars = bars.slice(0, index + 1);
-      const quote = buildReplayQuote({ symbol, bars: visibleBars, dailyBars });
+      const decisionTime = new Date(bar.time * 1000 + entryIntervalMs);
+      const quote = { ...buildReplayQuote({ symbol, bars: visibleBars, dailyBars }), updatedAt: decisionTime.toISOString() };
       const selection = selectChartEntrySignal(visibleSignals, visibleBars);
       if (selection.action === "SELECTED") {
         rowSignal = selection.signal;
         const prices = derivePrices({ signal: selection.signal, quote, bars: visibleBars, profile: input.profile });
         const quality = evaluateChartSignalQuality({
+          executionContext: "PAPER",
           signal: selection.signal,
           quote,
           bars: visibleBars,
-          dailyBars,
+          dailyBars: input.dailyBars,
           entryPrice: prices.entryPrice,
           stopPrice: prices.stopPrice,
           targetPrice: prices.targetPrice,
-          asOf: new Date(barTime),
+          // Provider bar timestamps identify candle opens; replay evaluates completed candles.
+          asOf: decisionTime,
+          entryInterval,
           profile: input.profile,
           minBars: DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS,
         });
@@ -664,7 +667,7 @@ export function buildChartSignalDayReplay(input: {
             prices,
             quote,
             dailyBars,
-            asOf: barTime,
+            asOf: decisionTime.toISOString(),
           });
           rowAllocationPreview = entry.allocationPreview;
           if ("rejectedReasonCodes" in entry) {
@@ -721,7 +724,7 @@ export function buildChartSignalDayReplay(input: {
       profile: { id: input.profile.profileId, versionId: input.profile.profileVersionId, name: input.profile.name },
       symbol,
       date,
-      interval: input.entryInterval ?? CHART_SIGNAL_REPLAY_INTERVAL,
+      interval: entryInterval,
       initialBalance: money(input.initialBalance),
       startedAt: startedAt.toISOString(),
       completedAt: new Date().toISOString(),

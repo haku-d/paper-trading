@@ -25,16 +25,19 @@ import {
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
+import { areChartBarsValid, CHART_QUOTE_FUTURE_TOLERANCE_MS } from "./chart-market-snapshot";
+import { calculateChartAtr14 as calculateAtr14, CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
 
 export const AUTONOMOUS_ENTRY_INTERVAL = DEFAULT_AUTONOMOUS_ENTRY_INTERVAL;
 export const AUTONOMOUS_ENTRY_RANGE = "1d";
 export const AUTONOMOUS_DAILY_RANGE = "3mo";
 export const AUTONOMOUS_ENTRY_INTERVAL_MS = 5 * 60 * 1000;
-export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = 3;
+export const DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS = CHART_ATR_MIN_BARS;
 
 export type AutonomousChartSignalDataSkipReason =
   | "MARKET_CLOSED"
   | "PROVIDER_ERROR"
+  | "BARS_INVALID"
   | "INSUFFICIENT_BARS";
 
 export type AutonomousChartSignalDataResult =
@@ -294,19 +297,6 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
   return null;
 }
 
-function calculateAtr14(bars: readonly Bar[]): number | null {
-  if (bars.length < 15) return null;
-  const trueRanges = bars.slice(1).map((bar, index) => {
-    const previousClose = bars[index].close;
-    return Math.max(
-      bar.high - bar.low,
-      Math.abs(bar.high - previousClose),
-      Math.abs(bar.low - previousClose),
-    );
-  });
-  const recent = trueRanges.slice(-14);
-  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
-}
 
 function deriveRunnerChartSignalPrices(input: {
   signal: TradeCandidateSignal;
@@ -413,8 +403,11 @@ export async function loadAutonomousChartSignalData(
       marketDataService.getBars(symbol, "1d", options.dailyRange ?? AUTONOMOUS_DAILY_RANGE),
     ]);
 
+    if (!areChartBarsValid(barsResult.bars) || barsResult.bars.some((bar) => bar.time * 1000 > asOf.getTime() + CHART_QUOTE_FUTURE_TOLERANCE_MS)) {
+      return { outcome: "SKIPPED", symbol, reason: "BARS_INVALID", session, asOf };
+    }
     const bars = getCompletedAutonomousEntryBars(barsResult.bars, asOf, session, entryInterval);
-    const minBars = options.minBars ?? DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS;
+    const minBars = Math.max(options.minBars ?? DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS, CHART_ATR_MIN_BARS);
     if (bars.length < minBars) {
       return {
         outcome: "SKIPPED",
@@ -565,7 +558,12 @@ export async function runAutonomousChartSignalForSymbol(
       bars: data.bars,
       profile,
     });
+    const account = await prisma.account.findFirst({
+      where: { id: options.accountId, userId: options.userId },
+      select: { mode: true },
+    });
     const quality = evaluateChartSignalQuality({
+      executionContext: account?.mode === "SANDBOX" ? "SANDBOX" : "LIVE",
       signal: selection.signal,
       quote: data.quote,
       bars: data.bars,
@@ -576,6 +574,7 @@ export async function runAutonomousChartSignalForSymbol(
       asOf,
       profile,
       minBars: DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS,
+      entryInterval,
     });
     if (!quality.passed) {
       console.debug("[AutonomousChartSignalRunner] Quality rejected", {

@@ -7,7 +7,10 @@ import {
 import { evaluateRiskDecision } from "./risk-evaluation";
 import { type RiskEvaluationInput } from "./risk-policy";
 import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
-import { getXtseSession } from "./xtse-calendar";
+import { getXtseSession, getZonedPartsForTimeZone, isXtseEntryWindowOpen, XTSE_TIMEZONE } from "./xtse-calendar";
+import { validateChartMarketSnapshot, type ChartMarketDataReason } from "./chart-market-snapshot";
+import { calculateChartAtr14, CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
+import { evaluateChartDailyLiquidity, type ChartDailyLiquidityReason } from "./chart-daily-liquidity";
 
 const ENTRY_MARKER_PRIORITY: readonly TradeCandidateMarkerId[] = [
   "momentum_breakout",
@@ -28,9 +31,12 @@ const STRENGTH_PRIORITY: Record<TradeCandidateStrength, number> = {
 const LATE_ENTRY_START_MINUTES = 14 * 60;
 const LATE_VWAP_RECLAIM_MIN_DISTANCE_BPS = 25;
 const LATE_VWAP_RECLAIM_MIN_DISTANCE_ATR_MULTIPLE = 0.75;
+// Inclusive policy bounds tolerate floating-point arithmetic, not meaningful price differences.
+const BRACKET_COMPARISON_TOLERANCE = 1e-9;
 
 export type ChartEntrySignalSkipReason =
   | "NO_CHART_SIGNAL"
+  | "NO_COMPLETED_BAR"
   | "OUT_ONLY"
   | "WATCH_ONLY"
   | "STALE_SIGNAL"
@@ -43,6 +49,7 @@ export type ChartEntrySignalSelection =
 
 export type SelectChartEntrySignalOptions = {
   minStrength?: Exclude<TradeCandidateStrength, "watch">;
+  /** Defaults to true. False selects the newest actionable signal on any supplied bar. */
   requireLatestBar?: boolean;
   vetoSameBarOutSignal?: boolean;
   enabledEntrySignalIds?: readonly TradeCandidateMarkerId[];
@@ -71,24 +78,61 @@ export type ChartEntrySequenceDecision = {
   reason: string;
 };
 
-export type ChartSignalQualityReason =
+export type ChartSignalQualityReason = ChartMarketDataReason | ChartDailyLiquidityReason
   | "QUOTE_STALE_OR_INVALID"
   | "INSUFFICIENT_BARS"
   | "INVALID_ENTRY_STOP_TARGET"
   | "STOP_DISTANCE_OUTSIDE_ATR_RANGE"
+  | "ATR_UNAVAILABLE"
+  | "STOP_DISTANCE_BELOW_MINIMUM"
+  | "REWARD_DISTANCE_BELOW_MINIMUM"
+  | "REWARD_RISK_BELOW_MINIMUM"
+  | "STOP_DISTANCE_BELOW_MIN_ATR"
+  | "STOP_DISTANCE_ABOVE_MAX_ATR"
   | "SIGNAL_BELOW_THRESHOLD"
   | "PRICE_OUTSIDE_MANDATE"
-  | "LIQUIDITY_BELOW_ADV"
+
   | "SPREAD_TOO_WIDE"
+  | "SPREAD_UNAVAILABLE"
+  | "SPREAD_INVALID"
   | "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL"
   | "ENTRY_OUTSIDE_SESSION_WINDOW"
   | "ENTRY_AFTER_FORCED_EXIT_CUTOFF";
+
+export type ChartSignalBracketEvidence = {
+  atr14: number | null;
+  riskDistance: number | null;
+  rewardDistance: number | null;
+  stopAtrMultiple: number | null;
+  rewardRisk: number | null;
+  minStopAtrMultiple: number;
+  maxStopAtrMultiple: number;
+  minStopCents: number;
+  minRewardCents: number;
+  minRewardRisk: number;
+  lateVwapReclaimDistance: number | null;
+  comparisonTolerance: number;
+};
+
+export type ChartSignalSpreadEvidence = {
+  status: "VALID" | "MISSING" | "INVALID";
+  bidPrice: number | string | null;
+  askPrice: number | string | null;
+  midpoint: number | null;
+  spreadBps: number | null;
+  maxSpreadBps: number;
+  executionContext: "SANDBOX" | "PAPER" | "LIVE" | null;
+  profileAllowsMissingSpread: boolean;
+  missingSpreadAllowed: boolean;
+  comparisonTolerance: number;
+};
 
 export type ChartSignalQualityFactor = {
   name: string;
   score: number;
   max: number;
   reasons: string[];
+  evidence?: ReturnType<typeof validateChartMarketSnapshot>["evidence"] | ReturnType<typeof evaluateChartDailyLiquidity>["evidence"] | ChartSignalBracketEvidence | ChartSignalSpreadEvidence;
 };
 
 export type ChartSignalQualityDecision = {
@@ -96,6 +140,7 @@ export type ChartSignalQualityDecision = {
   rejectedReasons: ChartSignalQualityReason[];
   score: number;
   factors: ChartSignalQualityFactor[];
+  marketData?: ReturnType<typeof validateChartMarketSnapshot>;
 };
 
 export type ChartSignalAllocationPreview = {
@@ -135,15 +180,23 @@ export type ChartSignalQualityInput = {
   minConfidence?: number;
   minStrength?: Exclude<TradeCandidateStrength, "watch">;
   minBars?: number;
+  entryInterval?: "2m" | "5m";
+  /** Confirmed by the caller; absence never grants the missing-spread exception. */
+  executionContext?: "SANDBOX" | "PAPER" | "LIVE";
 };
 
-function latestCompletedBarIndex(bars: readonly Bar[]): number | null {
+function latestSuppliedBarIndex(bars: readonly Bar[]): number | null {
   if (bars.length === 0) return null;
   let latestIndex = 0;
   for (let index = 1; index < bars.length; index += 1) {
-    if (bars[index].time >= bars[latestIndex].time) latestIndex = index;
+    if (bars[index].time > bars[latestIndex].time) latestIndex = index;
   }
   return latestIndex;
+}
+
+function matchesSuppliedBar(signal: TradeCandidateSignal, bars: readonly Bar[]): boolean {
+  return Number.isInteger(signal.barIndex) && signal.barIndex >= 0 &&
+    Number.isFinite(signal.time) && bars[signal.barIndex]?.time === signal.time;
 }
 
 function markerPriority(id: TradeCandidateMarkerId): number {
@@ -155,103 +208,98 @@ function isStrengthAtLeast(strength: TradeCandidateStrength, minimum: Exclude<Tr
   return STRENGTH_PRIORITY[strength] >= STRENGTH_PRIORITY[minimum];
 }
 
-function sortEntryCandidates(left: TradeCandidateSignal, right: TradeCandidateSignal): number {
-  return STRENGTH_PRIORITY[right.strength] - STRENGTH_PRIORITY[left.strength] ||
-    right.confidence - left.confidence ||
-    markerPriority(left.id) - markerPriority(right.id) ||
-    left.time - right.time ||
-    left.id.localeCompare(right.id);
+function signalTieBreakKey(signal: TradeCandidateSignal): string {
+  return JSON.stringify([
+    signal.sourcePatternId ?? null,
+    signal.reasons,
+    Object.entries(signal.evidence).sort(([left], [right]) => left.localeCompare(right)),
+  ]);
 }
 
+function sortEntryCandidates(left: TradeCandidateSignal, right: TradeCandidateSignal): number {
+  return right.time - left.time ||
+    STRENGTH_PRIORITY[right.strength] - STRENGTH_PRIORITY[left.strength] ||
+    right.confidence - left.confidence ||
+    markerPriority(left.id) - markerPriority(right.id) ||
+    left.id.localeCompare(right.id) ||
+    left.barIndex - right.barIndex ||
+    signalTieBreakKey(left).localeCompare(signalTieBreakKey(right));
+}
+
+/** Bars must already be completed and validated; indices refer to this supplied array. */
 export function selectChartEntrySignal(
   signals: readonly TradeCandidateSignal[],
   bars: readonly Bar[],
   options: SelectChartEntrySignalOptions = {},
 ): ChartEntrySignalSelection {
+  const requireLatestBar = options.requireLatestBar ?? true;
+  const latestIndex = latestSuppliedBarIndex(bars);
+  if (requireLatestBar && latestIndex === null) return { action: "SKIPPED", reason: "NO_COMPLETED_BAR" };
   if (signals.length === 0) return { action: "SKIPPED", reason: "NO_CHART_SIGNAL" };
 
   const minStrength = options.minStrength ?? "confirmed";
-  const requireLatestBar = options.requireLatestBar ?? true;
   const vetoSameBarOutSignal = options.vetoSameBarOutSignal ?? true;
   const enabled = new Set(options.enabledEntrySignalIds ?? ENTRY_MARKER_PRIORITY);
-  const latestIndex = latestCompletedBarIndex(bars);
-  const latestBar = latestIndex === null ? null : bars[latestIndex];
-  const outSignals = signals.filter((signal) => signal.direction === "out");
-  const inSignals = signals.filter((signal) => signal.direction === "in");
+  const outSignals = signals.filter((signal) => signal.direction === "out").sort(sortEntryCandidates);
+  const inSignals = signals.filter((signal) => signal.direction === "in").sort(sortEntryCandidates);
 
   if (inSignals.length === 0) {
-    return { action: "SKIPPED", reason: outSignals.length > 0 ? "OUT_ONLY" : "NO_CHART_SIGNAL", signal: outSignals.at(-1) };
+    return { action: "SKIPPED", reason: outSignals.length > 0 ? "OUT_ONLY" : "NO_CHART_SIGNAL", signal: outSignals[0] };
   }
 
-  const latestInSignal = [...inSignals].sort((left, right) => right.time - left.time || right.confidence - left.confidence)[0];
-  const newerOutSignal = outSignals
-    .filter((signal) => signal.time > latestInSignal.time)
-    .sort((left, right) => right.time - left.time)[0];
-  if (newerOutSignal) {
-    return { action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: newerOutSignal };
-  }
-
-  if (vetoSameBarOutSignal && outSignals.some((signal) => signal.time === latestInSignal.time || signal.barIndex === latestInSignal.barIndex)) {
-    const sameBarOut = outSignals.find((signal) => signal.time === latestInSignal.time || signal.barIndex === latestInSignal.barIndex);
-    return { action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: sameBarOut };
-  }
-
-  const latestBarInSignals = requireLatestBar && latestBar
-    ? inSignals.filter((signal) => signal.time === latestBar.time || signal.barIndex === latestIndex)
-    : inSignals;
-  if (latestBarInSignals.length === 0) {
-    return { action: "SKIPPED", reason: "STALE_SIGNAL", signal: latestInSignal };
-  }
-
-  const enabledSignals = latestBarInSignals.filter((signal) => enabled.has(signal.id));
-  if (enabledSignals.length === 0) {
-    return { action: "SKIPPED", reason: "UNMAPPED_SIGNAL", signal: latestBarInSignals[0] };
-  }
-
+  const coherentInSignals = inSignals.filter((signal) => matchesSuppliedBar(signal, bars));
+  const eligibleSignals = coherentInSignals.filter((signal) => !requireLatestBar || signal.barIndex === latestIndex);
+  const enabledSignals = eligibleSignals.filter((signal) => enabled.has(signal.id));
+  // Recency precedes strength, but newer watch/disabled signals do not hide actionable history.
   const actionable = enabledSignals.filter((signal) => isStrengthAtLeast(signal.strength, minStrength));
-  if (actionable.length === 0) {
-    return { action: "SKIPPED", reason: "WATCH_ONLY", signal: enabledSignals.sort(sortEntryCandidates)[0] };
+  const referenceSignal = actionable[0] ?? coherentInSignals[0];
+  const vetoSignal = referenceSignal && outSignals.find((signal) =>
+    matchesSuppliedBar(signal, bars) && (signal.time > referenceSignal.time ||
+      (vetoSameBarOutSignal && signal.time === referenceSignal.time && signal.barIndex === referenceSignal.barIndex)));
+  if (vetoSignal) {
+    return { action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: vetoSignal };
   }
 
-  return { action: "SELECTED", signal: actionable.sort(sortEntryCandidates)[0] };
+  if (eligibleSignals.length === 0) {
+    return { action: "SKIPPED", reason: "STALE_SIGNAL", signal: inSignals[0] };
+  }
+  if (enabledSignals.length === 0) {
+    return { action: "SKIPPED", reason: "UNMAPPED_SIGNAL", signal: eligibleSignals[0] };
+  }
+  if (actionable.length === 0) {
+    return { action: "SKIPPED", reason: "WATCH_ONLY", signal: enabledSignals[0] };
+  }
+
+  return { action: "SELECTED", signal: actionable[0] };
 }
 
 function addQualityReason(reasons: Set<ChartSignalQualityReason>, reason: ChartSignalQualityReason): void {
   reasons.add(reason);
 }
 
-function averageVolume(bars: readonly Bar[]): number {
-  if (bars.length === 0) return 0;
-  return bars.reduce((sum, bar) => sum + bar.volume, 0) / bars.length;
-}
 
-function calculateAtr14(bars: readonly Bar[]): number | null {
-  if (bars.length < 15) return null;
-  const trueRanges = bars.slice(1).map((bar, index) => {
-    const previousClose = bars[index].close;
-    return Math.max(
-      bar.high - bar.low,
-      Math.abs(bar.high - previousClose),
-      Math.abs(bar.low - previousClose),
-    );
-  });
-  const recent = trueRanges.slice(-14);
-  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
-}
 
-function quoteAgeMs(quote: Quote, asOf: Date): number | null {
-  const updatedAt = Date.parse(quote.updatedAt);
-  if (!Number.isFinite(updatedAt)) return null;
-  return Math.max(0, asOf.getTime() - updatedAt);
-}
 
-function spreadBps(quote: Quote): number | null {
-  if (!quote.bidPrice || !quote.askPrice || quote.bidPrice <= 0 || quote.askPrice <= 0 || quote.askPrice < quote.bidPrice) {
-    return null;
+type ChartQuoteSpread =
+  | { status: "VALID"; midpoint: number; spreadBps: number }
+  | { status: "MISSING"; midpoint: null; spreadBps: null }
+  | { status: "INVALID"; midpoint: null; spreadBps: null };
+
+function parseChartQuoteSpread(quote: Quote): ChartQuoteSpread {
+  const bid = quote.bidPrice;
+  const ask = quote.askPrice;
+  if (bid == null && ask == null) return { status: "MISSING", midpoint: null, spreadBps: null };
+  if (bid == null || ask == null || !Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= 0 || ask < bid) {
+    return { status: "INVALID", midpoint: null, spreadBps: null };
   }
-  const midpoint = (quote.bidPrice + quote.askPrice) / 2;
-  if (midpoint <= 0) return null;
-  return ((quote.askPrice - quote.bidPrice) / midpoint) * 10_000;
+  // Avoid overflowing bid + ask for otherwise valid finite prices.
+  const midpoint = bid + (ask - bid) / 2;
+  return { status: "VALID", midpoint, spreadBps: ((ask - bid) / midpoint) * 10_000 };
+}
+
+function spreadPriceEvidence(price: number | null | undefined): number | string | null {
+  // JSON cannot retain NaN/Infinity; preserve malformed provider values as strings for audit.
+  return price == null ? null : Number.isFinite(price) ? price : String(price);
 }
 
 function factor(name: string, passed: boolean, max: number, reason: string): ChartSignalQualityFactor {
@@ -259,20 +307,12 @@ function factor(name: string, passed: boolean, max: number, reason: string): Cha
 }
 
 function torontoMinutesAfterMidnight(date: Date): number {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Toronto",
-    hour12: false,
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0");
-  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
-  return hour * 60 + minute;
+  const parts = getZonedPartsForTimeZone(date, XTSE_TIMEZONE);
+  return parts.hour * 60 + parts.minute;
 }
 
 function isWithinConfiguredEntrySession(date: Date, profile: TradingProfileSnapshot): boolean {
-  const minutes = torontoMinutesAfterMidnight(date);
-  return minutes >= profile.session.entryStartMinutes && minutes <= profile.session.entryEndMinutes;
+  return isXtseEntryWindowOpen({ now: () => date }, profile.session);
 }
 
 function isLateEntrySession(date: Date): boolean {
@@ -413,7 +453,7 @@ export function buildSequentialChartSignalAllocationPreviews(
 export function evaluateChartSignalQuality(input: ChartSignalQualityInput): ChartSignalQualityDecision {
   const profile = input.profile ?? DEFAULT_TRADING_PROFILE;
   const asOf = input.asOf ?? new Date();
-  const minBars = input.minBars ?? 30;
+  const minBars = Math.max(input.minBars ?? 30, CHART_ATR_MIN_BARS);
   const minConfidence = input.minConfidence ?? 60;
   const minStrength = input.minStrength ?? "confirmed";
   const reasons = new Set<ChartSignalQualityReason>();
@@ -425,65 +465,89 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
   if (!signalThresholdPassed) addQualityReason(reasons, "SIGNAL_BELOW_THRESHOLD");
   factors.push(factor("signal", signalThresholdPassed, 25, "Signal is below autonomous threshold"));
 
-  const age = quoteAgeMs(input.quote, asOf);
-  const quoteValid = Number.isFinite(input.quote.price) && input.quote.price > 0 &&
-    age !== null && age <= profile.dataQuality.maxQuoteAgeMs;
+  const marketData = validateChartMarketSnapshot({
+    quote: input.quote, bars: input.bars, dailyBars: input.dailyBars, asOf, profile,
+    intervalMs: (input.entryInterval ?? profile.autonomous.entryInterval) === "2m" ? 120_000 : 300_000,
+  });
+  for (const reason of marketData.reasons) addQualityReason(reasons, reason);
+  const quoteValid = !marketData.reasons.some((reason) => reason.startsWith("QUOTE_") && reason !== "QUOTE_BAR_DIVERGENCE");
   if (!quoteValid) addQualityReason(reasons, "QUOTE_STALE_OR_INVALID");
-  factors.push(factor("quote", quoteValid, 15, "Quote is stale or invalid"));
+  factors.push({ ...factor("quote", quoteValid, 15, "Quote is stale or invalid"), evidence: marketData.evidence });
 
-  const barsValid = input.bars.length >= minBars;
-  if (!barsValid) addQualityReason(reasons, "INSUFFICIENT_BARS");
-  factors.push(factor("bars", barsValid, 10, "Insufficient completed entry-interval bars"));
+  const barsValid = input.bars.length >= minBars && !marketData.reasons.some((reason) => reason.startsWith("BARS_"));
+  if (input.bars.length < minBars) addQualityReason(reasons, "INSUFFICIENT_BARS");
+  factors.push({ ...factor("bars", barsValid, 10, "Entry-interval bars are insufficient, invalid, incomplete, or stale"), evidence: marketData.evidence });
 
-  const atr14 = calculateAtr14(input.bars);
+  const atr14 = calculateChartAtr14(input.bars);
   const riskDistance = input.entryPrice - input.stopPrice;
-  const stopAtrMultiple = atr14 && atr14 > 0 ? riskDistance / atr14 : null;
-  const stopDistanceMeetsAtrMinimum = stopAtrMultiple === null ||
-    stopAtrMultiple + 1e-9 >= profile.quality.minStopAtrMultiple;
-  const entryStopTargetValid = Number.isFinite(input.entryPrice) &&
-    Number.isFinite(input.stopPrice) &&
-    Number.isFinite(input.targetPrice) &&
-    input.entryPrice > 0 &&
-    input.stopPrice > 0 &&
-    input.targetPrice > 0 &&
-    input.stopPrice < input.entryPrice &&
-    input.targetPrice > input.entryPrice &&
-    riskDistance * 100 + 1e-9 >= profile.quality.minStopCents &&
-    (input.targetPrice - input.entryPrice) * 100 + 1e-9 >= profile.quality.minRewardCents &&
-    ((input.targetPrice - input.entryPrice) / riskDistance) + 1e-9 >= profile.quality.minRewardRisk &&
-    stopDistanceMeetsAtrMinimum;
   const rewardDistance = input.targetPrice - input.entryPrice;
-  const lateVwapReclaimDistance = minimumLateVwapReclaimDistance({ entryPrice: input.entryPrice, atr14, profile });
-  const lateVwapReclaimDistancePassed = input.signal.id !== "vwap_reclaim" ||
-    !isLateEntrySession(asOf) ||
-    (
-      riskDistance + 1e-9 >= lateVwapReclaimDistance &&
-      rewardDistance + 1e-9 >= lateVwapReclaimDistance * profile.quality.minRewardRisk
-    );
-  if (!entryStopTargetValid) addQualityReason(reasons, "INVALID_ENTRY_STOP_TARGET");
-  if (!stopDistanceMeetsAtrMinimum) addQualityReason(reasons, "STOP_DISTANCE_OUTSIDE_ATR_RANGE");
-  if (!lateVwapReclaimDistancePassed) addQualityReason(reasons, "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
-  factors.push(factor("planPrices", entryStopTargetValid && lateVwapReclaimDistancePassed, 20, "Entry/stop/target are invalid, below minimum reward-risk, below minimum stop ATR distance, or too small for a late VWAP reclaim"));
+  const geometryValid = [input.entryPrice, input.stopPrice, input.targetPrice].every((price) => Number.isFinite(price) && price > 0) &&
+    Number.isFinite(riskDistance) && riskDistance > 0 && Number.isFinite(rewardDistance) && rewardDistance > 0;
+  const rewardRisk = geometryValid && Number.isFinite(rewardDistance / riskDistance) ? rewardDistance / riskDistance : null;
+  const stopAtrMultiple = geometryValid && atr14 !== null && Number.isFinite(riskDistance / atr14) ? riskDistance / atr14 : null;
+  const tolerance = BRACKET_COMPARISON_TOLERANCE;
+  const bracketReasons: ChartSignalQualityReason[] = [];
+  if (!geometryValid) bracketReasons.push("INVALID_ENTRY_STOP_TARGET");
+  if (atr14 === null) bracketReasons.push("ATR_UNAVAILABLE");
+  if (geometryValid) {
+    if (riskDistance * 100 + tolerance < profile.quality.minStopCents) bracketReasons.push("STOP_DISTANCE_BELOW_MINIMUM");
+    if (rewardDistance * 100 + tolerance < profile.quality.minRewardCents) bracketReasons.push("REWARD_DISTANCE_BELOW_MINIMUM");
+    if (rewardRisk === null || rewardRisk + tolerance < profile.quality.minRewardRisk) bracketReasons.push("REWARD_RISK_BELOW_MINIMUM");
+    if (atr14 !== null) {
+      if (stopAtrMultiple === null || stopAtrMultiple - tolerance > profile.quality.maxStopAtrMultiple) bracketReasons.push("STOP_DISTANCE_ABOVE_MAX_ATR");
+      else if (stopAtrMultiple + tolerance < profile.quality.minStopAtrMultiple) bracketReasons.push("STOP_DISTANCE_BELOW_MIN_ATR");
+      if (bracketReasons.includes("STOP_DISTANCE_BELOW_MIN_ATR") || bracketReasons.includes("STOP_DISTANCE_ABOVE_MAX_ATR")) {
+        bracketReasons.push("STOP_DISTANCE_OUTSIDE_ATR_RANGE");
+      }
+    }
+  }
+  const lateVwapReclaimDistance = geometryValid ? minimumLateVwapReclaimDistance({ entryPrice: input.entryPrice, atr14, profile }) : null;
+  if (lateVwapReclaimDistance !== null && input.signal.id === "vwap_reclaim" && isLateEntrySession(asOf) &&
+    (riskDistance + tolerance < lateVwapReclaimDistance || rewardDistance + tolerance < lateVwapReclaimDistance * profile.quality.minRewardRisk)) {
+    bracketReasons.push("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
+  }
+  for (const reason of bracketReasons) addQualityReason(reasons, reason);
+  factors.push({
+    name: "planPrices", score: bracketReasons.length === 0 ? 20 : 0, max: 20, reasons: bracketReasons,
+    evidence: {
+      atr14, riskDistance: Number.isFinite(riskDistance) ? riskDistance : null,
+      rewardDistance: Number.isFinite(rewardDistance) ? rewardDistance : null, stopAtrMultiple, rewardRisk,
+      minStopAtrMultiple: profile.quality.minStopAtrMultiple, maxStopAtrMultiple: profile.quality.maxStopAtrMultiple,
+      minStopCents: profile.quality.minStopCents, minRewardCents: profile.quality.minRewardCents,
+      minRewardRisk: profile.quality.minRewardRisk, lateVwapReclaimDistance, comparisonTolerance: tolerance,
+    },
+  });
 
   const priceWithinMandate = input.entryPrice >= profile.mandate.minPriceCad && input.entryPrice <= profile.mandate.maxPriceCad;
   if (!priceWithinMandate) addQualityReason(reasons, "PRICE_OUTSIDE_MANDATE");
   factors.push(factor("mandatePrice", priceWithinMandate, 10, "Entry price is outside mandate"));
 
-  const adv = averageVolume((input.dailyBars ?? []).slice(-20));
-  const liquidityPassed = input.dailyBars === undefined || adv >= profile.mandate.minAdv20Shares;
-  if (!liquidityPassed) addQualityReason(reasons, "LIQUIDITY_BELOW_ADV");
-  factors.push(factor("liquidity", liquidityPassed, 10, "Average daily volume is below mandate"));
+  const liquidity = evaluateChartDailyLiquidity({ dailyBars: input.dailyBars, asOf, profile });
+  for (const reason of liquidity.reasons) addQualityReason(reasons, reason);
+  factors.push({
+    name: "liquidity", score: liquidity.passed ? 10 : 0, max: 10,
+    reasons: liquidity.reasons, evidence: liquidity.evidence,
+  });
 
-  const currentSpreadBps = spreadBps(input.quote);
-  const spreadPassed = currentSpreadBps === null
-    ? profile.dataQuality.allowMissingSpreadInSandbox
-    : currentSpreadBps <= profile.quality.maxCurrentSpreadBps;
-  if (!spreadPassed) addQualityReason(reasons, "SPREAD_TOO_WIDE");
-  factors.push(factor("spread", spreadPassed, 5, "Current spread is too wide"));
+  const spread = parseChartQuoteSpread(input.quote);
+  const missingSpreadAllowed = (input.executionContext === "SANDBOX" || input.executionContext === "PAPER") &&
+    profile.dataQuality.allowMissingSpreadInSandbox;
+  const spreadReason: ChartSignalQualityReason | null = spread.status === "INVALID" ? "SPREAD_INVALID" :
+    spread.status === "MISSING" ? (missingSpreadAllowed ? null : "SPREAD_UNAVAILABLE") :
+    spread.spreadBps > profile.quality.maxCurrentSpreadBps + 1e-9 ? "SPREAD_TOO_WIDE" : null;
+  if (spreadReason) addQualityReason(reasons, spreadReason);
+  factors.push({
+    name: "spread", score: spreadReason === null ? 5 : 0, max: 5, reasons: spreadReason ? [spreadReason] : [],
+    evidence: {
+      ...spread, bidPrice: spreadPriceEvidence(input.quote.bidPrice), askPrice: spreadPriceEvidence(input.quote.askPrice),
+      maxSpreadBps: profile.quality.maxCurrentSpreadBps, executionContext: input.executionContext ?? null,
+      profileAllowsMissingSpread: profile.dataQuality.allowMissingSpreadInSandbox, missingSpreadAllowed, comparisonTolerance: 1e-9,
+    },
+  });
 
   const session = getXtseSession(asOf);
   const beforeForcedExit = Boolean(session.forcedExitAt && asOf.getTime() < session.forcedExitAt.getTime());
-  const withinEntrySession = isWithinConfiguredEntrySession(asOf, profile);
+  const withinEntrySession = session.isOpen && isWithinConfiguredEntrySession(asOf, profile);
   if (!withinEntrySession) addQualityReason(reasons, "ENTRY_OUTSIDE_SESSION_WINDOW");
   if (!beforeForcedExit) addQualityReason(reasons, "ENTRY_AFTER_FORCED_EXIT_CUTOFF");
   factors.push(factor("session", beforeForcedExit && withinEntrySession, 5, "Entry is outside the configured entry session or at/after forced-exit cutoff"));
@@ -493,6 +557,7 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     rejectedReasons: [...reasons].sort(),
     score: factors.reduce((sum, item) => sum + item.score, 0),
     factors,
+    marketData,
   };
 }
 

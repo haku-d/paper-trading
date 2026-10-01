@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   executeAutonomousPaperExitFromChartSignal: vi.fn(),
   detectTradeCandidateSignals: vi.fn(),
   getOrCreateActiveTradingProfile: vi.fn(),
+  accountFindFirst: vi.fn(),
   orderCount: vi.fn(),
   tradePlanRecordCount: vi.fn(),
   tradeEpisodeCount: vi.fn(),
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
+    account: { findFirst: mocks.accountFindFirst },
     order: { count: mocks.orderCount },
     tradePlanRecord: { count: mocks.tradePlanRecordCount },
     tradeEpisode: { count: mocks.tradeEpisodeCount },
@@ -59,6 +61,7 @@ import {
   AUTONOMOUS_ENTRY_INTERVAL,
   AUTONOMOUS_ENTRY_INTERVAL_MS,
   AUTONOMOUS_ENTRY_RANGE,
+  DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS,
   executeAutonomousChartSignalEntryWithDailyLossGuard,
   getCompletedAutonomousEntryBars,
   loadAutonomousChartSignalData,
@@ -80,6 +83,15 @@ function bar(index: number, baseTime = Date.parse("2026-01-15T13:00:00.000Z") / 
 
 function bars(count: number): Bar[] {
   return Array.from({ length: count }, (_, index) => bar(index));
+}
+
+function dailyBars(count = 40, volume = 1_000_000): Bar[] {
+  const decisionDay = Date.parse("2026-01-15T16:00:00.000Z") / 1000;
+  return Array.from({ length: count }, (_, index) => ({
+    ...bar(0),
+    time: decisionDay - (count - index) * 86_400,
+    volume,
+  }));
 }
 
 function quote(symbol = "SHOP.TO"): Quote {
@@ -139,7 +151,7 @@ describe("loadAutonomousChartSignalData", () => {
     vi.clearAllMocks();
     marketDataMock.getQuote.mockResolvedValue(quote());
     marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
-      const data = interval === "1d" ? bars(40) : bars(35);
+      const data = interval === "1d" ? dailyBars() : bars(30);
       return barsResult(symbol, interval, range, data);
     });
     mocks.monitorAccountDailyLoss.mockResolvedValue({
@@ -183,17 +195,44 @@ describe("loadAutonomousChartSignalData", () => {
 
   it("returns insufficient bars when completed entry-interval history is too short", async () => {
     marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
-      const data = interval === "1d" ? bars(40) : bars(5);
+      const data = interval === "1d" ? dailyBars() : bars(5);
       return barsResult(symbol, interval, range, data);
     });
 
     const result = await loadAutonomousChartSignalData({
       symbol: "SHOP.TO",
       asOf: new Date("2026-01-15T15:00:00.000Z"),
-      minBars: 6,
+      minBars: 16,
     });
 
     expect(result).toMatchObject({ outcome: "SKIPPED", reason: "INSUFFICIENT_BARS", barsUsed: 5 });
+  });
+
+  it.each([
+    [14, undefined, "SKIPPED"],
+    [15, undefined, "LOADED"],
+    [14, 3, "SKIPPED"],
+    [15, 3, "LOADED"],
+    [15, 16, "SKIPPED"],
+  ] as const)("handles %i completed bars with minBars %s as %s", async (count, minBars, outcome) => {
+    marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
+      const data = interval === "1d" ? dailyBars() : bars(count);
+      return barsResult(symbol, interval, range, data);
+    });
+
+    const result = await loadAutonomousChartSignalData({
+      symbol: "SHOP.TO",
+      asOf: new Date("2026-01-15T15:00:00.000Z"),
+      minBars,
+    });
+
+    expect(DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS).toBe(15);
+    expect(result.outcome).toBe(outcome);
+    if (outcome === "SKIPPED") {
+      expect(result).toMatchObject({ reason: "INSUFFICIENT_BARS", barsUsed: count });
+    } else {
+      expect(result).toMatchObject({ bars: bars(count) });
+    }
   });
 
   it("returns provider error when quote or bar loading fails", async () => {
@@ -265,7 +304,7 @@ describe("executeAutonomousChartSignalEntryWithDailyLossGuard", () => {
     quality: { passed: true, rejectedReasons: [], score: 90, factors: [] },
     quote: quote(),
     bars: bars(35),
-    dailyBars: bars(40),
+    dailyBars: dailyBars(),
     tradingProfile: DEFAULT_TRADING_PROFILE,
     asOf: new Date("2026-01-15T15:05:00.000Z"),
   };
@@ -313,7 +352,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     vi.spyOn(console, "debug").mockImplementation(() => {});
     marketDataMock.getQuote.mockResolvedValue(quote("SHOP.TO"));
     marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
-      const data = interval === "1d" ? bars(40).map((item) => ({ ...item, volume: 1_000_000 })) : bars(35);
+      const data = interval === "1d" ? dailyBars() : bars(30);
       return barsResult(symbol, interval, range, data);
     });
     mocks.detectTradeCandidateSignals.mockReturnValue([entrySignal()]);
@@ -324,6 +363,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
         profileVersionId: "profile-version-1",
       },
     });
+    mocks.accountFindFirst.mockResolvedValue({ mode: "SANDBOX" });
     mocks.orderCount.mockResolvedValue(0);
     mocks.tradePlanRecordCount.mockResolvedValue(0);
     mocks.tradeEpisodeCount.mockResolvedValue(0);
@@ -375,6 +415,10 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
 
     expect(result).toMatchObject({ outcome: "ENTRY_CREATED", symbol: "SHOP.TO", lifecycle: { entryOrderId: "order-1" } });
+    expect(mocks.accountFindFirst).toHaveBeenCalledWith({
+      where: { id: "account-1", userId: "user-1" },
+      select: { mode: true },
+    });
     expect(mocks.detectTradeCandidateSignals).toHaveBeenCalledWith(expect.any(Array), { activeLastBar: false });
     expect(mocks.orderCount).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ accountId: "account-1", symbol: "SHOP.TO" }) }));
     expect(mocks.getOrCreateActiveTradingProfile).toHaveBeenCalledWith({
@@ -396,6 +440,128 @@ describe("runAutonomousChartSignalForSymbol", () => {
       asOf,
       enabled: true,
     }));
+  });
+
+  it.each([
+    ["insufficient history", dailyBars(19), "INSUFFICIENT_DAILY_BARS", { completedHistoryCount: 19, requiredCount: 20, advShares: null, medianDollarVolumeCad: null }],
+    ["low median dollar volume", dailyBars(40, 400_000), "LIQUIDITY_BELOW_DOLLAR_VOLUME", { completedHistoryCount: 40, advShares: 400_000, medianDollarVolumeCad: expect.closeTo(4_080_000) }],
+  ])("persists %s liquidity rejection before execution", async (_label, history, reason, evidence) => {
+    marketDataMock.getBars.mockImplementation(async (symbol, interval, range) =>
+      barsResult(symbol, interval, range, interval === "1d" ? history as Bar[] : bars(30)));
+
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED", quality: {
+      rejectedReasons: expect.arrayContaining([reason]),
+      factors: expect.arrayContaining([expect.objectContaining({ name: "liquidity", evidence: expect.objectContaining(evidence) })]),
+    } });
+    expect(mocks.monitorAccountDailyLoss).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    if (result.outcome !== "QUALITY_REJECTED") return;
+    expect(mocks.scoreCardRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ factors: result.quality.factors }),
+      update: expect.objectContaining({ factors: result.quality.factors }),
+    }));
+    expect(mocks.qualityDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ reasonCodes: expect.arrayContaining([reason]) }),
+      update: expect.objectContaining({ reasonCodes: expect.arrayContaining([reason]) }),
+    }));
+  });
+
+  it("uses a profile daily-history override in entry liquidity evidence", async () => {
+    const profile = { ...DEFAULT_TRADING_PROFILE, mandate: { ...DEFAULT_TRADING_PROFILE.mandate, requiredDailyBars: 5 } };
+    marketDataMock.getBars.mockImplementation(async (symbol, interval, range) =>
+      barsResult(symbol, interval, range, interval === "1d" ? dailyBars(5) : bars(30)));
+
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf, tradingProfile: profile });
+
+    expect(result.outcome).toBe("ENTRY_CREATED");
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).toHaveBeenCalledWith(expect.objectContaining({ quality: expect.objectContaining({
+      factors: expect.arrayContaining([expect.objectContaining({ name: "liquidity", evidence: expect.objectContaining({
+        historyCount: 5, completedHistoryCount: 5, requiredCount: 5, windowCount: 5, advShares: 1_000_000, medianDollarVolumeCad: 10_200_000,
+      }) })]),
+    }) }));
+  });
+
+  it.each([
+    ["REAL", { mode: "REAL" }],
+    ["missing account", null],
+  ])("denies missing spread for %s before entry execution", async (_label, account) => {
+    mocks.accountFindFirst.mockResolvedValue(account);
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED", quality: { rejectedReasons: expect.arrayContaining(["SPREAD_UNAVAILABLE"]) } });
+    expect(mocks.monitorAccountDailyLoss).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["crossed", { bidPrice: 10.3, askPrice: 10.1 }],
+    ["partial bid", { bidPrice: 10.1 }],
+    ["partial ask", { askPrice: 10.3 }],
+    ["nonfinite bid", { bidPrice: NaN, askPrice: 10.3 }],
+    ["nonfinite ask", { bidPrice: 10.1, askPrice: Infinity }],
+  ])("rejects %s spread in SANDBOX before execution and persists factor evidence", async (_label, spread) => {
+    marketDataMock.getQuote.mockResolvedValue({ ...quote("SHOP.TO"), ...spread });
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED", quality: {
+      rejectedReasons: expect.arrayContaining(["SPREAD_INVALID"]),
+      factors: expect.arrayContaining([expect.objectContaining({ name: "spread", score: 0, evidence: expect.any(Object) })]),
+    } });
+    expect(mocks.monitorAccountDailyLoss).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    if (result.outcome !== "QUALITY_REJECTED") return;
+    expect(mocks.scoreCardRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ factors: result.quality.factors }),
+      update: expect.objectContaining({ factors: result.quality.factors }),
+    }));
+    expect(mocks.qualityDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ reasonCodes: expect.arrayContaining(["SPREAD_INVALID"]) }),
+    }));
+  });
+
+  it("rejects an excessive stop before entry execution and persists ATR evidence", async () => {
+    mocks.detectTradeCandidateSignals.mockReturnValue([entrySignal({ evidence: { low: 8.7 } })]);
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED" });
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.scoreCardRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({
+      factors: expect.arrayContaining([expect.objectContaining({ name: "planPrices", reasons: expect.arrayContaining(["STOP_DISTANCE_ABOVE_MAX_ATR"]), evidence: expect.objectContaining({ atr14: expect.closeTo(0.7), riskDistance: expect.closeTo(1.5) }) })]),
+    }) }));
+  });
+
+  it("rejects zero ATR before entry execution", async () => {
+    const flatBars = bars(30).map((item) => ({ ...item, open: 10.2, high: 10.2, low: 10.2, close: 10.2 }));
+    marketDataMock.getBars.mockImplementation(async (symbol, interval, range) => barsResult(symbol, interval, range, interval === "1d" ? dailyBars() : flatBars));
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED", quality: { rejectedReasons: expect.arrayContaining(["ATR_UNAVAILABLE"]) } });
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it("rejects stale bars with a fresh quote and persists freshness evidence", async () => {
+    const staleBars = bars(30).map((item) => ({ ...item, time: item.time - 3600 }));
+    marketDataMock.getBars.mockImplementation(async (symbol, interval, range) => barsResult(symbol, interval, range, interval === "1d" ? dailyBars() : staleBars));
+    mocks.detectTradeCandidateSignals.mockReturnValue([{ ...entrySignal(), time: staleBars[29].time }]);
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+    expect(result).toMatchObject({ outcome: "QUALITY_REJECTED" });
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.scoreCardRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ factors: expect.arrayContaining([expect.objectContaining({ name: "bars", evidence: expect.objectContaining({ barAgeMs: 3_900_000, maxBarAgeMs: 900_000 }) })]) }),
+    }));
+  });
+
+  it.each(["malformed", "duplicate", "unordered", "future"])("rejects %s provider bars before detection", async (kind) => {
+    const invalid = bars(30);
+    if (kind === "malformed") invalid[0].high = 1;
+    if (kind === "duplicate") invalid[1].time = invalid[0].time;
+    if (kind === "unordered") invalid.reverse();
+    if (kind === "future") invalid[29].time = asOf.getTime() / 1000 + 60;
+    marketDataMock.getBars.mockImplementation(async (symbol, interval, range) => barsResult(symbol, interval, range, interval === "1d" ? dailyBars() : invalid));
+    const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
+    expect(result).toMatchObject({ outcome: "NO_SIGNAL", reason: "BARS_INVALID" });
+    expect(mocks.detectTradeCandidateSignals).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
   });
 
   it("uses an explicitly supplied trading profile without resolving the active account profile", async () => {
@@ -436,6 +602,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
 
     expect(result).toMatchObject({ outcome: "SEQUENCE_IGNORED", sequenceOutcome: "PYRAMIDING_DISABLED" });
+    expect(mocks.accountFindFirst).not.toHaveBeenCalled();
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Signal selected", expect.objectContaining({
       symbol: "SHOP.TO",
@@ -467,6 +634,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
 
     expect(result).toMatchObject({ outcome: "EXIT_CREATED", symbol: "SHOP.TO", lifecycle: { exitOrderId: "exit-order-1" } });
+    expect(mocks.accountFindFirst).not.toHaveBeenCalled();
     expect(mocks.executeAutonomousPaperExitFromChartSignal).toHaveBeenCalledWith({
       userId: "user-1",
       accountId: "account-1",
@@ -496,6 +664,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
 
     expect(result).toMatchObject({ outcome: "NO_SIGNAL", reason: "OUT_ONLY" });
+    expect(mocks.accountFindFirst).not.toHaveBeenCalled();
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Signal skipped", expect.objectContaining({
       symbol: "SHOP.TO",

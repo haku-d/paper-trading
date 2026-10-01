@@ -25,6 +25,8 @@ import { type Bar, type Quote } from "@/lib/market-data/types";
 import { type TradeCandidateSignal } from "./trade-candidate-markers";
 import { buildChartSignalAllocationPreview, type ChartSignalAllocationPreview, type ChartSignalQualityDecision } from "./chart-signal-entry";
 import { z } from "zod";
+import { calculateChartAtr14 as calculateAtr14 } from "./chart-entry-volatility";
+import { evaluateChartDailyLiquidity } from "./chart-daily-liquidity";
 
 type PlannedOrder = z.infer<typeof PlannedOrderSchema>;
 
@@ -799,6 +801,7 @@ type PreparedAutonomousEntryInput = {
   quote: Quote;
   bars: Bar[];
   dailyBars?: Bar[];
+  averageDailyVolumeShares?: number;
   tradingProfile: TradingProfileSnapshot;
   riskProfile?: TradingProfileSnapshot;
   asOf: Date;
@@ -866,9 +869,9 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
   const openRisk = Number(activeReservations?._sum?.riskAmount ?? 0);
 
   const dailyBars = input.dailyBars ?? [];
-  const adv20 = dailyBars.length > 0
-    ? dailyBars.slice(-20).reduce((sum, b) => sum + b.volume, 0) / Math.min(dailyBars.length, 20)
-    : input.quote.volume || 1_000_000;
+  const averageDailyVolume = input.averageDailyVolumeShares ?? (dailyBars.length > 0
+    ? dailyBars.slice(-20).reduce((sum, bar) => sum + bar.volume, 0) / Math.min(dailyBars.length, 20)
+    : input.quote.volume || 1_000_000);
 
   const expiresAt = new Date(input.asOf.getTime() + 10 * 60 * 1000);
   const barTime = input.barTime ?? input.asOf;
@@ -926,7 +929,7 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
       consecutiveLosses: dailyRiskState?.consecutiveLosses ?? 0,
     },
     liquidity: {
-      averageDailyVolumeShares: Math.max(1, Math.round(adv20)),
+      averageDailyVolumeShares: Math.max(1, Math.round(averageDailyVolume)),
     },
     controls: {
       killSwitchActive: false,
@@ -1014,19 +1017,6 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
   return null;
 }
 
-function calculateAtr14(bars: readonly Bar[]): number | null {
-  if (bars.length < 15) return null;
-  const trueRanges = bars.slice(1).map((bar, index) => {
-    const previousClose = bars[index].close;
-    return Math.max(
-      bar.high - bar.low,
-      Math.abs(bar.high - previousClose),
-      Math.abs(bar.low - previousClose),
-    );
-  });
-  const recent = trueRanges.slice(-14);
-  return recent.reduce((sum, value) => sum + value, 0) / recent.length;
-}
 
 function deriveChartSignalPrices(input: {
   signal: TradeCandidateSignal;
@@ -1177,6 +1167,12 @@ export async function executeAutonomousPaperEntryFromChartSignal(input: {
   const setup = chartSignalSetup(input.signal);
   if (!setup) return null;
   const asOf = input.asOf ?? new Date();
+  const dailyLiquidity = evaluateChartDailyLiquidity({
+    dailyBars: input.dailyBars,
+    asOf,
+    profile: input.tradingProfile,
+  });
+  if (!dailyLiquidity.passed || dailyLiquidity.evidence.advShares === null) return null;
   const { entryPrice, stopPrice, targetPrice } = deriveChartSignalPrices({
     signal: input.signal,
     quote: input.quote,
@@ -1204,6 +1200,7 @@ export async function executeAutonomousPaperEntryFromChartSignal(input: {
     quote: input.quote,
     bars: input.bars,
     dailyBars: input.dailyBars,
+    averageDailyVolumeShares: dailyLiquidity.evidence.advShares,
     tradingProfile: input.tradingProfile,
     asOf,
     sessionId: input.sessionId,

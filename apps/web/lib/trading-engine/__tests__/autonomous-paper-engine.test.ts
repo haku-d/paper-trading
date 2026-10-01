@@ -4,6 +4,8 @@ import { STRATEGY_CONTRACT_VERSION } from "@/lib/trading-engine/pipeline-contrac
 import { RiskEvaluationInput } from "@/lib/trading-engine/risk-policy";
 import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
 import { TradePlanningInput } from "@/lib/trading-engine/trade-planning";
+import { type Bar } from "@/lib/market-data/types";
+import * as riskEvaluation from "@/lib/trading-engine/risk-evaluation";
 
 const mocks = vi.hoisted(() => ({
   riskDecisionRecordUpsert: vi.fn(),
@@ -96,6 +98,43 @@ import {
 } from "@/lib/trading-engine/autonomous-paper-engine";
 
 const asOf = new Date("2026-09-08T14:00:00.000Z");
+
+function chartDailyBars(count = 20): Bar[] {
+  return Array.from({ length: count }, (_, index) => ({
+    time: asOf.getTime() / 1000 - (count - index) * 86_400,
+    open: 10,
+    high: 11,
+    low: 9,
+    close: 10,
+    volume: 1_000_000,
+  }));
+}
+
+function chartEntryInput(): Parameters<typeof executeAutonomousPaperEntryFromChartSignal>[0] {
+  return {
+    userId: "user-1",
+    accountId: "account-1",
+    symbol: "SHOP.TO",
+    analysisId: "chart-analysis-1",
+    signal: {
+      id: "momentum_breakout", direction: "in", time: asOf.getTime() / 1000 - 120,
+      barIndex: 10, strength: "strong", confidence: 85, reasons: ["2m momentum breakout"],
+      evidence: { close: 12.6, compressedLow: 12.3 },
+    },
+    quality: { passed: true, rejectedReasons: [], score: 88, factors: [] },
+    quote: {
+      symbol: "SHOP.TO", shortName: "Shopify", longName: "Shopify Inc.",
+      price: 12.6, previousClose: 12, change: 0.6, changePercent: 5,
+      open: 12, high: 12.8, low: 11.9, volume: 1_000_000, currency: "CAD",
+      exchange: "TOR", exchangeName: "Toronto", marketState: "REGULAR", updatedAt: asOf.toISOString(),
+    },
+    bars: [{ time: asOf.getTime() / 1000 - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
+    dailyBars: chartDailyBars(),
+    tradingProfile: DEFAULT_TRADING_PROFILE,
+    asOf,
+    enabled: true,
+  };
+}
 
 function baseRiskInput(overrides: Partial<RiskEvaluationInput> = {}): RiskEvaluationInput {
   return {
@@ -651,7 +690,7 @@ describe("autonomous paper engine checkpoint", () => {
         updatedAt: asOf.toISOString(),
       },
       bars: [{ time: Math.floor(asOf.getTime() / 1000) - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
-      dailyBars: [{ time: Math.floor(asOf.getTime() / 1000) - 86_400, open: 12, high: 13, low: 11, close: 12.5, volume: 1_000_000 }],
+      dailyBars: chartDailyBars(),
       tradingProfile: DEFAULT_TRADING_PROFILE,
       asOf,
       sessionId: "session-1",
@@ -694,6 +733,63 @@ describe("autonomous paper engine checkpoint", () => {
     expect(mocks.orderUpsert).toHaveBeenCalledWith(expect.objectContaining({
       create: expect.objectContaining({ reservedCash: new Decimal(result.allocationPreview.buyingPowerRequired ?? "0") }),
     }));
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["insufficient", chartDailyBars(19)],
+    ["low dollar volume", chartDailyBars().map((bar) => ({ ...bar, volume: 400_000 }))],
+    ["invalid", chartDailyBars().map((bar, index) => index === 0 ? { ...bar, high: 1 } : bar)],
+  ])("rejects %s chart daily history despite passed quality before side effects", async (_label, dailyBars) => {
+    const result = await executeAutonomousPaperEntryFromChartSignal({ ...chartEntryInput(), dailyBars });
+
+    expect(result).toBeNull();
+    for (const mock of Object.values(mocks)) expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("uses the chart profile's latest five completed daily bars for risk ADV", async () => {
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    try {
+      const input = chartEntryInput();
+      const history = chartDailyBars().map((bar, index) => ({ ...bar, volume: index < 15 ? 2_000_000 : 1_000_000 }));
+      history.push({ ...history[0], time: asOf.getTime() / 1000, volume: 10_000_000 });
+      const result = await executeAutonomousPaperEntryFromChartSignal({
+        ...input,
+        dailyBars: history,
+        tradingProfile: { ...DEFAULT_TRADING_PROFILE, mandate: { ...DEFAULT_TRADING_PROFILE.mandate, requiredDailyBars: 5 } },
+      });
+
+      expect(result).toMatchObject({ outcome: "ENTRY_CREATED" });
+      expect(riskSpy).toHaveBeenCalledWith(expect.objectContaining({ liquidity: { averageDailyVolumeShares: 1_000_000 } }));
+    } finally {
+      riskSpy.mockRestore();
+    }
+  });
+
+  it("keeps analysis ADV based on the latest twenty bars despite malformed older history", async () => {
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    try {
+      const input = chartEntryInput();
+      const history = chartDailyBars().map((bar) => ({ ...bar, volume: 500_000 }));
+      const result = await executeAutonomousPaperEntryFromAnalysis({
+        userId: input.userId, accountId: input.accountId, symbol: input.symbol, analysisId: "analysis-legacy-adv",
+        quote: { ...input.quote, volume: 10_000_000 }, bars: input.bars,
+        dailyBars: [{ ...history[0], time: history[0].time - 86_400, high: 1, volume: NaN }, ...history],
+        tradingProfile: DEFAULT_TRADING_PROFILE, asOf, enabled: true,
+        decisionEvidence: {
+          mandate: { passed: true, reasons: [], evidence: {} },
+          dataQuality: { passed: true, reasons: [], evidence: {} },
+          scannerHits: [{ scanner: "momentum", passed: true, reasons: [], evidence: {} }],
+          setupSignals: [{ setup: "breakout", state: "triggered", reasons: ["Breakout above range"], evidence: { atr14: 0.3, close: 12.6 } }],
+          quality: { passed: true, rejectedReasons: [], scoreCard: { total: 85, max: 100, factors: [] } },
+        },
+      });
+
+      expect(result).toMatchObject({ outcome: "ENTRY_CREATED" });
+      expect(riskSpy).toHaveBeenCalledWith(expect.objectContaining({ liquidity: { averageDailyVolumeShares: 500_000 } }));
+    } finally {
+      riskSpy.mockRestore();
+    }
   });
 
   it("replaces a stale chart-signal profile snapshot before persisting decision records", async () => {
@@ -742,7 +838,7 @@ describe("autonomous paper engine checkpoint", () => {
         updatedAt: asOf.toISOString(),
       },
       bars: [{ time: Math.floor(asOf.getTime() / 1000) - 120, open: 12, high: 12.8, low: 12.2, close: 12.6, volume: 250_000 }],
-      dailyBars: [{ time: Math.floor(asOf.getTime() / 1000) - 86_400, open: 12, high: 13, low: 11, close: 12.5, volume: 1_000_000 }],
+      dailyBars: chartDailyBars(),
       tradingProfile: {
         ...DEFAULT_TRADING_PROFILE,
         profileId: "stale-profile",
