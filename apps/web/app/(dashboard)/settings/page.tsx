@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+import { AccountTasksSettings } from "@/components/settings/account-tasks-settings";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TIMEZONES, CURRENCIES } from "@/lib/validations/auth";
@@ -1668,6 +1669,39 @@ function TradingProfileTab() {
   );
 }
 
+// ─── Tasks Tab ─────────────────────────────────────────────────────────────────
+
+function TasksTab() {
+  const activeAccountId = React.useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("storage", cb);
+      return () => window.removeEventListener("storage", cb);
+    },
+    () => {
+      try {
+        const raw = localStorage.getItem("trading-mode");
+        return raw
+          ? ((JSON.parse(raw) as { state?: { activeAccountId?: string } }).state
+              ?.activeAccountId ?? null)
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+
+  if (!activeAccountId) {
+    return (
+      <p className="text-sm text-muted-foreground py-4">
+        Select an account in the top bar to manage its tasks.
+      </p>
+    );
+  }
+
+  return <AccountTasksSettings accountId={activeAccountId} />;
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function SettingsPage() {
@@ -1715,6 +1749,7 @@ export default function SettingsPage() {
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
           <TabsTrigger value="trading-profile">Trading Profile</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-6">
@@ -1731,6 +1766,10 @@ export default function SettingsPage() {
 
         <TabsContent value="trading-profile" className="mt-6">
           <TradingProfileTab />
+        </TabsContent>
+
+        <TabsContent value="tasks" className="mt-6">
+          <TasksTab />
         </TabsContent>
       </Tabs>
     </div>

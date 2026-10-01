@@ -4,10 +4,7 @@ import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { TASK_HANDLER_META, type AccountTaskType } from "@/lib/scheduler/task-registry";
+import { TASK_HANDLER_META } from "@/lib/scheduler/task-registry";
 import type { AccountScheduledTaskType } from "@/lib/scheduler/task-types";
 
 const fetcher = (url: string) => fetch(url).then((r) => {
@@ -142,7 +139,7 @@ function TaskCard({
               onClick={() => setErrorExpanded((v) => !v)}
               className="text-xs text-destructive hover:underline"
             >
-              {errorExpanded ? "Hide error" : "Show error'}
+              {errorExpanded ? "Hide error" : "Show error"}
             </button>
             {errorExpanded && (
               <p className="text-xs text-destructive mt-1 font-mono bg-destructive/10 rounded p-2">
