@@ -6,7 +6,7 @@
         "name": "Default TSX intraday paper profile v31",
         "mandate": {
             "minPriceCad": 1,
-            "maxPriceCad": 30,
+            "maxPriceCad": 50,
             "minAdv20Shares": 300000,
             "minMedianDollarVolumeCad": 2000000,
             "requiredDailyBars": 20
@@ -49,7 +49,7 @@
             "maxCurrentSpreadBps": 75,
             "minRewardRisk": 2.25,
             "minRewardCents": 2,
-            "minStopCents": 2,
+            "minStopCents": 10,
             "minStopAtrMultiple": 0.5,
             "maxStopAtrMultiple": 2,
             "maxEntryChaseAtr": 0.5,

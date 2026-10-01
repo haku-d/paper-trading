@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Bar } from "@/lib/market-data/types";
-import { calculateChartAtr14, CHART_ATR_MIN_BARS } from "../chart-entry-volatility";
+import { calculateChartAtr14, calculateSessionAtr, CHART_ATR_MIN_BARS } from "../chart-entry-volatility";
 
 function bars(count = 15): Bar[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -74,5 +74,45 @@ describe("calculateChartAtr14", () => {
   it("accepts readonly bars without mutating them", () => {
     const input = Object.freeze(bars().map((bar) => Object.freeze(bar)));
     expect(calculateChartAtr14(input)).toBe(4);
+  });
+});
+
+describe("calculateSessionAtr", () => {
+  it("returns high-low range from session bars as ATR-equivalent", () => {
+    // Bars with high=102, low=98 → session range = 4
+    expect(calculateSessionAtr(bars(1))).toBe(4);
+    expect(calculateSessionAtr(bars(15))).toBe(4);
+  });
+
+  it("returns null for fewer than 1 bar", () => {
+    expect(calculateSessionAtr([])).toBeNull();
+  });
+
+  it("returns null when session range is zero", () => {
+    const flat = bars(10).map((bar) => ({ ...bar, high: 100, low: 100 }));
+    expect(calculateSessionAtr(flat)).toBeNull();
+  });
+
+  it("returns null for invalid bars", () => {
+    const input = bars(5);
+    input[2] = { ...input[2], high: NaN };
+    expect(calculateSessionAtr(input)).toBeNull();
+  });
+
+  it("uses max-high and min-low across all bars", () => {
+    const input = bars(3);
+    input[0] = { ...input[0], high: 105, low: 95 }; // high=105, low=95, range=10
+    input[1] = { ...input[1], high: 103, low: 97 }; // high=103, low=97, range=6  
+    input[2] = { ...input[2], high: 101, low: 99 }; // high=101, low=99, range=2
+    // session high = 105, session low = 95 → ATR = 10
+    expect(calculateSessionAtr(input)).toBe(10);
+  });
+
+  it("is available from bar 1 (unlike ATR14 which needs 15)", () => {
+    for (let i = 1; i < 15; i++) {
+      expect(calculateSessionAtr(bars(i))).not.toBeNull();
+    }
+    expect(calculateChartAtr14(bars(14))).toBeNull();
+    expect(calculateChartAtr14(bars(15))).not.toBeNull();
   });
 });

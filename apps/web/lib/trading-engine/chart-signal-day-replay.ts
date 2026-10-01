@@ -23,7 +23,7 @@ import {
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
-import { calculateChartAtr14 as calculateAtr14 } from "./chart-entry-volatility";
+import { calculateChartAtr14 as calculateAtr14, calculateSessionAtr } from "./chart-entry-volatility";
 import { evaluateChartDailyLiquidity } from "./chart-daily-liquidity";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
@@ -368,9 +368,13 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
 function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars: readonly Bar[]; profile: TradingProfileSnapshot }) {
   const entryPrice = input.quote.price > 0 ? input.quote.price : input.bars.at(-1)?.close ?? 0;
   const atr14 = calculateAtr14(input.bars);
+  const sessionAtr = calculateSessionAtr(input.bars);
+  // Prefer session ATR when it exceeds ATR14 — it reflects today's actual range and avoids the
+  // stale lookback problem.  When session ATR is smaller or unavailable, fall back to ATR14.
+  const atrForFallback = sessionAtr !== null && (atr14 === null || sessionAtr > atr14) ? sessionAtr : atr14;
   const minimumStopDistance = Math.max(
     input.profile.quality.minStopCents / 100,
-    atr14 && atr14 > 0 ? atr14 * input.profile.quality.minStopAtrMultiple : 0,
+    atrForFallback && atrForFallback > 0 ? atrForFallback * input.profile.quality.minStopAtrMultiple : 0,
   );
   const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);
   const evidenceStop = finiteEvidenceNumber(input.signal, ["compressedLow", "support", "sma", "vwap", "low"]);
