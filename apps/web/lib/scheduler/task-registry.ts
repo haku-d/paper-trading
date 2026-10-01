@@ -5,10 +5,35 @@ import { generateAndJournalDailyEngineReport } from "@/lib/trading-engine/daily-
 import { getNextWeekdayTimeInZone, getNextXtseMarketOpen, getXtseSession, type XtseSession } from "@/lib/trading-engine/xtse-calendar";
 import { runWatchlistScannerTick } from "@/worker/watchlist-scanner";
 import { runNewsCrawlerTick } from "@/worker/news-crawler";
-import { isScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
+import { ACCOUNT_SCHEDULED_TASK_TYPES, isScheduledTaskType, type AccountScheduledTaskType, type ScheduledTaskRecord, type ScheduledTaskType } from "./task-types";
 
 export type ScheduledTaskHandlerResult = { nextRunAt?: Date } | void;
 export type ScheduledTaskHandler = (task: ScheduledTaskRecord) => Promise<ScheduledTaskHandlerResult>;
+
+export const TASK_HANDLER_META = {
+  "account.order-monitor.tick": {
+    label: "Order Monitor",
+    description: "Monitors open orders and detects fills, cancellations, and rejections",
+  },
+  "account.equity-snapshot.tick": {
+    label: "Equity Snapshots",
+    description: "Records periodic account equity and position snapshots",
+  },
+  "account.live-account-sync.tick": {
+    label: "Live Account Sync",
+    description: "Syncs live account balances and positions from SnapTrade",
+  },
+  "account.watchlist-scan.tick": {
+    label: "Watchlist Scanner",
+    description: "Scans watchlists and generates trade signals",
+  },
+  "account.autonomous-paper-engine.tick": {
+    label: "Autonomous Paper Engine",
+    description: "Runs the autonomous paper trading engine with daily journal reports",
+  },
+} as const satisfies Record<AccountScheduledTaskType, { label: string; description: string }>;
+
+export type AccountTaskType = AccountScheduledTaskType;
 
 function requireAccountTask(task: ScheduledTaskRecord): { userId: string; accountId: string } {
   if (!task.accountId) {
