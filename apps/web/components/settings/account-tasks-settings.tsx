@@ -4,7 +4,7 @@ import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { TASK_HANDLER_META } from "@/lib/scheduler/task-registry";
+import { TASK_HANDLER_META } from "@/lib/scheduler/task-meta";
 import type { AccountScheduledTaskType } from "@/lib/scheduler/task-types";
 
 const fetcher = (url: string) => fetch(url).then((r) => {
@@ -13,7 +13,7 @@ const fetcher = (url: string) => fetch(url).then((r) => {
 });
 
 interface TaskRow {
-  id: string;
+  id: string | null;
   type: string;
   status: string;
   enabled: boolean;
@@ -21,6 +21,7 @@ interface TaskRow {
   nextRunAt: string | null;
   lastError: string | null;
   meta: { label: string; description: string } | null;
+  phantom?: boolean;
 }
 
 interface TasksResponse {
@@ -44,6 +45,7 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
     case "running": return "default";
     case "completed": return "secondary";
     case "failed": return "destructive";
+    case "phantom": return "outline";
     default: return "outline";
   }
 }
@@ -123,16 +125,18 @@ function TaskCard({
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium text-sm">{meta?.label ?? task.type}</span>
           <Badge variant={statusVariant(task.status)} className="text-xs capitalize">
-            {task.status}
+            {task.phantom ? "not created" : task.status}
           </Badge>
         </div>
         {meta?.description && (
           <p className="text-muted-foreground text-xs mt-0.5">{meta.description}</p>
         )}
-        <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
-          <span>Last run: {formatTimestamp(task.lastRunAt)}</span>
-          <span>Next run: {formatTimestamp(task.nextRunAt)}</span>
-        </div>
+        {!task.phantom && (
+          <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+            <span>Last run: {formatTimestamp(task.lastRunAt)}</span>
+            <span>Next run: {formatTimestamp(task.nextRunAt)}</span>
+          </div>
+        )}
         {task.lastError && (
           <div className="mt-2">
             <button
@@ -179,7 +183,16 @@ export function AccountTasksSettings({ accountId }: AccountTasksSettingsProps) {
         if (!current) return current;
         return {
           tasks: current.tasks.map((t) =>
-            t.type === taskType ? { ...t, enabled } : t,
+            t.type === taskType
+              ? {
+                  ...t,
+                  enabled,
+                  // If enabling a phantom task, it will become real after API call
+                  phantom: enabled ? t.phantom : undefined,
+                  // If enabling, mark as scheduled (will be updated on revalidate)
+                  status: enabled ? "scheduled" : t.status,
+                }
+              : t,
           ),
         };
       },
@@ -207,7 +220,7 @@ export function AccountTasksSettings({ accountId }: AccountTasksSettingsProps) {
   if (!data?.tasks?.length) {
     return (
       <p className="text-sm text-muted-foreground py-4">
-        No tasks found for this account.
+        No tasks available.
       </p>
     );
   }
@@ -217,7 +230,7 @@ export function AccountTasksSettings({ accountId }: AccountTasksSettingsProps) {
       <div className="divide-y">
         {data.tasks.map((task) => (
           <TaskCard
-            key={task.id}
+            key={task.id ?? task.type}
             task={task}
             accountId={accountId}
             onToggle={handleToggle}

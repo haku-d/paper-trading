@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: workspaceRoot,
   turbopack: {
     root: workspaceRoot,
+    serverExternalPackages: ["@prisma/client", "prisma"],
   },
 };
 

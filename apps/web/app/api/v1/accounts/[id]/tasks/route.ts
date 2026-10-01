@@ -8,8 +8,8 @@ import { buildAccountAccessWhere, canAccessAccountMode } from "@/lib/auth/accoun
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { RouteIdSchema } from "@/lib/validations/common";
-import { ACCOUNT_SCHEDULED_TASK_TYPES } from "@/lib/scheduler/task-types";
-import { TASK_HANDLER_META } from "@/lib/scheduler/task-registry";
+import { ACCOUNT_SCHEDULED_TASK_TYPES, accountTaskKey } from "@/lib/scheduler/task-types";
+import { TASK_HANDLER_META } from "@/lib/scheduler/task-meta";
 
 const ToggleTaskSchema = z.object({
   taskType: z.enum(ACCOUNT_SCHEDULED_TASK_TYPES),
@@ -18,13 +18,14 @@ const ToggleTaskSchema = z.object({
 
 // Fields returned to the UI — only what the frontend needs
 export type AccountTaskUI = {
-  id: string;
+  id: string | null; // null for phantom tasks not yet in DB
   type: string;
   status: string;
   enabled: boolean;
   lastRunAt: Date | null;
   nextRunAt: Date | null;
   lastError: string | null;
+  phantom?: boolean; // true if task doesn't exist in DB yet
 };
 
 export async function GET(
@@ -80,11 +81,32 @@ export async function GET(
     orderBy: [{ type: "asc" }],
   });
 
-  // Merge handler metadata so the UI gets labels + descriptions
-  const tasksWithMeta = tasks.map((task) => ({
-    ...task,
-    meta: TASK_HANDLER_META[task.type as keyof typeof TASK_HANDLER_META] ?? null,
-  }));
+  // Build a map of existing tasks by type
+  const tasksByType = new Map(tasks.map((t) => [t.type, t]));
+
+  // Merge handler metadata — include phantom tasks (types in meta but not in DB)
+  const tasksWithMeta = ACCOUNT_SCHEDULED_TASK_TYPES.map((type) => {
+    const task = tasksByType.get(type);
+    if (task) {
+      return {
+        ...task,
+        meta: TASK_HANDLER_META[type] ?? null,
+        phantom: false,
+      };
+    }
+    // Phantom task — exists in meta but not in DB
+    return {
+      id: null,
+      type,
+      status: "phantom",
+      enabled: false,
+      lastRunAt: null,
+      nextRunAt: null,
+      lastError: null,
+      meta: TASK_HANDLER_META[type] ?? null,
+      phantom: true,
+    };
+  });
 
   return NextResponse.json({ tasks: tasksWithMeta });
 }
@@ -145,23 +167,42 @@ export async function PATCH(
 
   const { taskType, enabled } = parsed.data;
 
-  const updated = await prisma.scheduledTask.updateMany({
-    where: {
-      accountId: id,
-      type: taskType,
-      // Also match by userId to enforce ownership
-      userId: requestAuth.userId,
-    },
-    data: {
-      enabled,
-      ...(enabled ? { status: "scheduled", lastError: null } : {}),
-      lockedAt: null,
-      lockedBy: null,
-    },
-  });
-
-  if (updated.count === 0) {
-    return NextResponse.json({ error: "Task not found" }, { status: 404 });
+  if (enabled) {
+    // Upsert: create task if it doesn't exist, enable it if it does
+    await prisma.scheduledTask.upsert({
+      where: {
+        singletonKey: accountTaskKey({ userId: requestAuth.userId, accountId: id, type: taskType }),
+      },
+      create: {
+        type: taskType,
+        userId: requestAuth.userId,
+        accountId: id,
+        enabled: true,
+        status: "scheduled",
+        runAt: new Date(),
+        nextRunAt: new Date(),
+        singletonKey: accountTaskKey({ userId: requestAuth.userId, accountId: id, type: taskType }),
+      },
+      update: {
+        enabled: true,
+        status: "scheduled",
+        lastError: null,
+        lockedAt: null,
+        lockedBy: null,
+      },
+    });
+  } else {
+    // Just disable the task
+    await prisma.scheduledTask.updateMany({
+      where: {
+        accountId: id,
+        type: taskType,
+        userId: requestAuth.userId,
+      },
+      data: {
+        enabled: false,
+      },
+    });
   }
 
   return NextResponse.json({ success: true });
