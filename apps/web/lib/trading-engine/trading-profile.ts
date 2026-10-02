@@ -75,6 +75,13 @@ export const TradingProfileSnapshotSchema = z.object({
   session: z.object({
     entryStartMinutes: z.number().int().min(0).max(24 * 60 - 1),
     entryEndMinutes: z.number().int().min(0).max(24 * 60 - 1),
+    /**
+     * Minutes before market close at which new entries stop being accepted.
+     * Defaults to 30 when omitted, matching the legacy safe cutoff used by
+     * `isXtseEntryWindowOpen`. Larger values pull the cutoff earlier in the
+     * session; smaller values push it closer to the bell.
+     */
+    closeCutoffMinutes: z.number().int().min(0).max(24 * 60 - 1).optional(),
   }),
   autonomous: z.object({
     entryInterval: AutonomousEntryIntervalSchema.default(DEFAULT_AUTONOMOUS_ENTRY_INTERVAL),
@@ -249,6 +256,7 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
   session: {
     entryStartMinutes: 9 * 60 + 40,
     entryEndMinutes: 15 * 60 + 30,
+    closeCutoffMinutes: 30,
   },
   autonomous: {
     entryInterval: DEFAULT_AUTONOMOUS_ENTRY_INTERVAL,

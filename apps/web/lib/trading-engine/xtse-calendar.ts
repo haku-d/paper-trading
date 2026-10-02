@@ -191,7 +191,10 @@ function isEarlyCloseDate(parts: ZonedParts): boolean {
   return parts.month === 12 && parts.day === 24 && parts.weekday >= 1 && parts.weekday <= 5;
 }
 
-export function getXtseSession(at: Date | Clock = systemClock): XtseSession {
+export function getXtseSession(
+  at: Date | Clock = systemClock,
+  options: { cutoffMinutes?: number } = {},
+): XtseSession {
   const now = at instanceof Date ? at : at.now();
   const parts = getZonedParts(now);
   const sessionDate = dateKey(parts);
@@ -218,8 +221,9 @@ export function getXtseSession(at: Date | Clock = systemClock): XtseSession {
 
   const isEarlyClose = isEarlyCloseDate(parts);
   const closeMinute = isEarlyClose ? 13 * 60 : 16 * 60;
-  const forcedExitMinute = closeMinute - 30;
-  const entryCloseMinute = Math.min(15 * 60 + 30, closeMinute - 30);
+  const cutoffMinutes = options.cutoffMinutes ?? 30;
+  const forcedExitMinute = closeMinute - cutoffMinutes;
+  const entryCloseMinute = Math.min(15 * 60 + 30, closeMinute - cutoffMinutes);
   const currentMinute = minutesSinceMidnight(parts);
   const openMinute = 9 * 60 + 30;
 
@@ -286,7 +290,11 @@ export function isXtseMarketOpen(clock: Clock = systemClock): boolean {
 
 export function isXtseEntryWindowOpen(
   clock: Clock = systemClock,
-  window: { entryStartMinutes?: number; entryEndMinutes?: number } = {},
+  window: {
+    entryStartMinutes?: number;
+    entryEndMinutes?: number;
+    closeCutoffMinutes?: number;
+  } = {},
 ): boolean {
   const now = clock.now();
   const session = getXtseSession(now);
@@ -297,7 +305,8 @@ export function isXtseEntryWindowOpen(
   const sessionCloseMinute = minutesSinceMidnight(getZonedParts(session.closeAt));
   const entryStart = window.entryStartMinutes ?? 9 * 60 + 40;
   const requestedEntryEnd = window.entryEndMinutes ?? 15 * 60 + 30;
-  const safeEntryEnd = Math.min(requestedEntryEnd, sessionCloseMinute - 30);
+  const closeCutoff = window.closeCutoffMinutes ?? 30;
+  const safeEntryEnd = Math.min(requestedEntryEnd, sessionCloseMinute - closeCutoff);
 
   return currentMinute >= entryStart && currentMinute < safeEntryEnd;
 }

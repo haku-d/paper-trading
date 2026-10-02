@@ -353,6 +353,7 @@ describe("runChartSignalReplayFromCli", () => {
       balance: 100000,
       json: true,
       help: false,
+      vetoSameBarOutSignal: true,
     }, {
       marketDataService: { getBars },
       now: new Date("2026-09-16T00:00:00.000Z"),
@@ -378,6 +379,7 @@ describe("runChartSignalReplayFromCli", () => {
       balance: 100000,
       json: false,
       help: false,
+      vetoSameBarOutSignal: true,
     }, {
       marketDataService: { getBars },
       now: new Date("2026-09-16T00:00:00.000Z"),
@@ -427,6 +429,7 @@ describe("runChartSignalReplayFromCli", () => {
       balance: 100000,
       json: false,
       help: false,
+      vetoSameBarOutSignal: true,
     }, {
       marketDataService: { getBars, getBarsForPeriod },
       now: new Date("2026-09-17T00:00:00.000Z"),
@@ -474,6 +477,7 @@ describe("runChartSignalReplayFromCli", () => {
         balance: 100000,
         json: true,
         help: false,
+        vetoSameBarOutSignal: true,
       }, {
         marketDataService: { getBars: vi.fn() },
       });

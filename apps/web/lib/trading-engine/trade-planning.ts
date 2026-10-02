@@ -178,7 +178,7 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
     }
   }
 
-  const session = getXtseSession(asOf);
+  const session = getXtseSession(asOf, { cutoffMinutes: profile.session.closeCutoffMinutes });
   if (!session.forcedExitAt) {
     addReason(reasons, PLANNING_REJECTION_REASON_CODES.invalidEntryStopTarget);
   }

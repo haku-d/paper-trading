@@ -862,6 +862,7 @@ function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE, backtes
     {
       entryStartMinutes: profile.session.entryStartMinutes,
       entryEndMinutes: profile.session.entryEndMinutes,
+      closeCutoffMinutes: profile.session.closeCutoffMinutes,
     },
   );
 }

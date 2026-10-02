@@ -68,7 +68,8 @@
         },
         "session": {
             "entryStartMinutes": 580,
-            "entryEndMinutes": 870
+            "entryEndMinutes": 870,
+            "closeCutoffMinutes": 30
         },
         "autonomous": {
             "entryInterval": "5m"

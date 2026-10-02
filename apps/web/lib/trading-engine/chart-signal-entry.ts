@@ -52,6 +52,15 @@ export type SelectChartEntrySignalOptions = {
   /** Defaults to true. False selects the newest actionable signal on any supplied bar. */
   requireLatestBar?: boolean;
   vetoSameBarOutSignal?: boolean;
+  /**
+   * Maximum number of bars ahead of the reference in-signal at which a coherent
+   * out-signal will still veto entry. Defaults to Infinity (current behavior:
+   * any future out-signal vetoes). Set to 0 to disable the future-bar veto
+   * entirely (only same-bar out-signals, if enabled, will veto). The window
+   * is measured in bar-index distance; out-signals at the same or earlier
+   * bar than the reference are not subject to this limit.
+   */
+  vetoOutSignalBarsAhead?: number;
   enabledEntrySignalIds?: readonly TradeCandidateMarkerId[];
 };
 
@@ -239,6 +248,7 @@ export function selectChartEntrySignal(
 
   const minStrength = options.minStrength ?? "confirmed";
   const vetoSameBarOutSignal = options.vetoSameBarOutSignal ?? true;
+  const vetoOutSignalBarsAhead = options.vetoOutSignalBarsAhead ?? Number.POSITIVE_INFINITY;
   const enabled = new Set(options.enabledEntrySignalIds ?? ENTRY_MARKER_PRIORITY);
   const outSignals = signals.filter((signal) => signal.direction === "out").sort(sortEntryCandidates);
   const inSignals = signals.filter((signal) => signal.direction === "in").sort(sortEntryCandidates);
@@ -253,9 +263,18 @@ export function selectChartEntrySignal(
   // Recency precedes strength, but newer watch/disabled signals do not hide actionable history.
   const actionable = enabledSignals.filter((signal) => isStrengthAtLeast(signal.strength, minStrength));
   const referenceSignal = actionable[0] ?? coherentInSignals[0];
-  const vetoSignal = referenceSignal && outSignals.find((signal) =>
-    matchesSuppliedBar(signal, bars) && (signal.time > referenceSignal.time ||
-      (vetoSameBarOutSignal && signal.time === referenceSignal.time && signal.barIndex === referenceSignal.barIndex)));
+  const vetoSignal = referenceSignal && outSignals.find((signal) => {
+    if (!matchesSuppliedBar(signal, bars)) return false;
+    if (signal.time === referenceSignal.time && signal.barIndex === referenceSignal.barIndex) {
+      return vetoSameBarOutSignal;
+    }
+    // Future-bar out-signal: veto only if it falls within the configured ahead-window.
+    if (signal.time > referenceSignal.time || signal.barIndex > referenceSignal.barIndex) {
+      return signal.barIndex - referenceSignal.barIndex <= vetoOutSignalBarsAhead;
+    }
+    // Past-bar out-signals do not veto (the reference is the newest eligible in-signal).
+    return false;
+  });
   if (vetoSignal) {
     return { action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: vetoSignal };
   }
@@ -545,7 +564,7 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     },
   });
 
-  const session = getXtseSession(asOf);
+  const session = getXtseSession(asOf, { cutoffMinutes: profile.session.closeCutoffMinutes });
   const beforeForcedExit = Boolean(session.forcedExitAt && asOf.getTime() < session.forcedExitAt.getTime());
   const withinEntrySession = session.isOpen && isWithinConfiguredEntrySession(asOf, profile);
   if (!withinEntrySession) addQualityReason(reasons, "ENTRY_OUTSIDE_SESSION_WINDOW");

@@ -201,3 +201,50 @@ describe("chart entry selection: deterministic skipped representatives", () => {
     });
   });
 });
+
+describe("chart entry selection: future out-signal recency window", () => {
+  const historicalOptions = { requireLatestBar: false };
+
+  it("vetoes an out-signal one bar after the reference by default", () => {
+    const entry = signal({ time: bar(0).time, barIndex: 0 });
+    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(1).time, barIndex: 1 });
+    expect(selectChartEntrySignal([entry, out], bars)).toEqual({
+      action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
+    });
+  });
+
+  it("vetoes an out-signal multiple bars after the reference by default", () => {
+    const entry = signal({ time: bar(0).time, barIndex: 0 });
+    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(2).time, barIndex: 2 });
+    expect(selectChartEntrySignal([entry, out], bars)).toEqual({
+      action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
+    });
+  });
+
+  it("allows entry when the future out-signal is beyond the ahead-window", () => {
+    const entry = signal({ time: bar(0).time, barIndex: 0 });
+    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(2).time, barIndex: 2 });
+    expectEveryPermutation([entry, out], { action: "SELECTED", signal: entry }, { ...historicalOptions, vetoOutSignalBarsAhead: 1 });
+  });
+
+  it("treats vetoOutSignalBarsAhead=0 as future-bar disabled but same-bar still vetoed by default", () => {
+    const entry = signal();
+    const out = signal({ direction: "out", id: "candle_pattern_exit" });
+    // Same-bar veto is still controlled by vetoSameBarOutSignal (default true) → veto.
+    expect(selectChartEntrySignal([entry, out], bars, { ...historicalOptions, vetoOutSignalBarsAhead: 0 })).toEqual({
+      action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
+    });
+    // Disabling the same-bar veto lets the same-bar out-signal through.
+    expectEveryPermutation([entry, out], { action: "SELECTED", signal: entry }, {
+      ...historicalOptions,
+      vetoOutSignalBarsAhead: 0,
+      vetoSameBarOutSignal: false,
+    });
+  });
+
+  it("does not let past-bar out-signals veto even with a small ahead-window", () => {
+    const entry = signal({ time: bar(2).time, barIndex: 2 });
+    const past = signal({ direction: "out", id: "candle_pattern_exit", time: bar(0).time, barIndex: 0 });
+    expectEveryPermutation([entry, past], { action: "SELECTED", signal: entry }, { ...historicalOptions, vetoOutSignalBarsAhead: 0 });
+  });
+});

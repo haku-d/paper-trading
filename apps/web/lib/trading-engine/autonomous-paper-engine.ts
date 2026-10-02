@@ -74,8 +74,8 @@ function orderSide(order: PlannedOrder): "BUY" | "SELL" {
   return order.side;
 }
 
-async function ensureMarketSession(asOf: Date): Promise<string> {
-  const session = getXtseSession(asOf);
+async function ensureMarketSession(asOf: Date, cutoffMinutes?: number): Promise<string> {
+  const session = getXtseSession(asOf, { cutoffMinutes });
   const sessionDate = new Date(`${session.sessionDate}T00:00:00.000Z`);
   const record = await prisma.marketSession.upsert({
     where: { venue_sessionDate: { venue: session.venue, sessionDate } },
@@ -975,7 +975,7 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     },
   };
 
-  const sessionId = input.sessionId ?? await ensureMarketSession(input.asOf);
+  const sessionId = input.sessionId ?? await ensureMarketSession(input.asOf, tradingProfile.session.closeCutoffMinutes);
 
   return createAutonomousPaperEntry({
     enabled: input.enabled ?? true,

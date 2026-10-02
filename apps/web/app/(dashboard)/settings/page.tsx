@@ -1416,9 +1416,10 @@ function TradingProfileForm({
             <ProfileNumberField id="profile-slippage" label="Maximum slippage" value={draftProfile.risk.maxSlippageBps ?? 50} suffix="bps" min={0.01} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, risk: { ...profile.risk, maxSlippageBps: value } }))} />
           </SettingsGroup>
 
-          <SettingsGroup title="Entry session" description="New entries are only considered inside this Toronto market window.">
+          <SettingsGroup title="Entry session" description="Entry opens/closes define the Toronto window when new entries are considered; close cutoff also drives the forced-exit time used by trade plans and the day-replay engine.">
             <ProfileNumberField id="profile-entry-start" label="Entry opens" value={draftProfile.session.entryStartMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryStartMinutes: value } }))} />
             <ProfileNumberField id="profile-entry-end" label="Entry closes" value={draftProfile.session.entryEndMinutes} suffix="minutes after midnight" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, entryEndMinutes: value } }))} />
+            <ProfileNumberField id="profile-close-cutoff" label="Close cutoff" value={draftProfile.session.closeCutoffMinutes ?? 30} suffix="minutes before market close" min={0} step={1} disabled={disabled} onChange={(value) => updateDraft((profile) => ({ ...profile, session: { ...profile.session, closeCutoffMinutes: value } }))} />
           </SettingsGroup>
 
           <SettingsGroup title="Autonomous entries" description="Controls the chart interval used by autonomous entry detection and chart-signal replay.">

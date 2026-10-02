@@ -23,7 +23,7 @@ import {
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
-import { calculateChartAtr14 as calculateAtr14, calculateSessionAtr } from "./chart-entry-volatility";
+import { calculateChartAtr14 as calculateAtr14 } from "./chart-entry-volatility";
 import { evaluateChartDailyLiquidity } from "./chart-daily-liquidity";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
@@ -56,6 +56,15 @@ export const ChartSignalReplayCliArgsSchema = z.object({
   balance: positiveBalance,
   json: z.boolean().default(false),
   help: z.boolean().default(false),
+  /** When true (default), an in-signal on the same bar as any out-signal is vetoed. */
+  vetoSameBarOutSignal: z.boolean().default(true),
+  /**
+   * Maximum number of bars ahead of an in-signal at which a coherent out-signal
+   * will still veto entry. Default Infinity (current behavior: any future out
+   * vetoes). Set to 0 to disable future-bar veto; same-bar still subject to
+   * vetoSameBarOutSignal.
+   */
+  vetoOutSignalBarsAhead: z.coerce.number().int().min(0).optional(),
 }).strict().superRefine((value, ctx) => {
   const hasSingleDate = Boolean(value.date);
   const hasRangeStart = Boolean(value.dateFrom);
@@ -88,6 +97,8 @@ export interface ChartSignalReplayDeps {
   now?: Date;
   cwd?: string;
   detectSignals?: typeof detectTradeCandidateSignals;
+  vetoSameBarOutSignal?: boolean;
+  vetoOutSignalBarsAhead?: number;
 }
 
 export type ChartSignalReplayDecision =
@@ -277,6 +288,21 @@ function parseArgs(argv: readonly string[]): ParsedChartSignalReplayCli {
       out.symbol = typeof existing === "string" ? [existing, raw] : Array.isArray(existing) ? [...existing, raw] : raw;
       continue;
     }
+    if (key === "vetoSameBarOutSignal") {
+      if (raw !== "true" && raw !== "false" && raw !== "1" && raw !== "0") {
+        return { kind: "error", message: `--vetoSameBarOutSignal must be true or false, got: ${raw}` };
+      }
+      out.vetoSameBarOutSignal = raw === "true" || raw === "1";
+      continue;
+    }
+    if (key === "vetoOutSignalBarsAhead") {
+      const parsed = Number(raw);
+      if (!Number.isInteger(parsed) || parsed < 0) {
+        return { kind: "error", message: `--vetoOutSignalBarsAhead must be a non-negative integer, got: ${raw}` };
+      }
+      out.vetoOutSignalBarsAhead = parsed;
+      continue;
+    }
     out[key] = raw;
   }
 
@@ -368,13 +394,14 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
 function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars: readonly Bar[]; profile: TradingProfileSnapshot }) {
   const entryPrice = input.quote.price > 0 ? input.quote.price : input.bars.at(-1)?.close ?? 0;
   const atr14 = calculateAtr14(input.bars);
-  const sessionAtr = calculateSessionAtr(input.bars);
-  // Prefer session ATR when it exceeds ATR14 — it reflects today's actual range and avoids the
-  // stale lookback problem.  When session ATR is smaller or unavailable, fall back to ATR14.
-  const atrForFallback = sessionAtr !== null && (atr14 === null || sessionAtr > atr14) ? sessionAtr : atr14;
+  // Use 14-period ATR only for the stop floor. Session ATR (full intraday high-low)
+  // was previously preferred but inflated the floor on choppy days to 5–10× the
+  // realized per-bar volatility, causing most signals to be rejected as
+  // STOP_DISTANCE_ABOVE_MAX_ATR even when their per-bar wicks were well within range.
+  const atrForFloor = atr14;
   const minimumStopDistance = Math.max(
     input.profile.quality.minStopCents / 100,
-    atrForFallback && atrForFallback > 0 ? atrForFallback * input.profile.quality.minStopAtrMultiple : 0,
+    atrForFloor && atrForFloor > 0 ? atrForFloor * input.profile.quality.minStopAtrMultiple : 0,
   );
   const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);
   const evidenceStop = finiteEvidenceNumber(input.signal, ["compressedLow", "support", "sma", "vwap", "low"]);
@@ -574,6 +601,10 @@ export function buildChartSignalDayReplay(input: {
   startedAt?: Date;
   detectSignals?: typeof detectTradeCandidateSignals;
   entryInterval?: string;
+  /** Override the default chart-signal veto behavior. Default true (defensive). */
+  vetoSameBarOutSignal?: boolean;
+  /** Override the future out-signal ahead-window (bars). Default Infinity. */
+  vetoOutSignalBarsAhead?: number;
 }): ChartSignalReplayResult {
   const symbol = input.symbol.toUpperCase();
   const date = dateString.parse(input.date);
@@ -589,6 +620,8 @@ export function buildChartSignalDayReplay(input: {
   const session = getXtseSession(new Date(`${date}T16:00:00.000Z`));
   const startedAt = input.startedAt ?? new Date();
   const detectSignals = input.detectSignals ?? detectTradeCandidateSignals;
+  const vetoSameBarOutSignal = input.vetoSameBarOutSignal ?? true;
+  const vetoOutSignalBarsAhead = input.vetoOutSignalBarsAhead;
   const replaySignals = detectSignals(bars, { activeLastBar: false });
 
   let cash = decimal(input.initialBalance);
@@ -635,7 +668,7 @@ export function buildChartSignalDayReplay(input: {
       const visibleBars = bars.slice(0, index + 1);
       const decisionTime = new Date(bar.time * 1000 + entryIntervalMs);
       const quote = { ...buildReplayQuote({ symbol, bars: visibleBars, dailyBars }), updatedAt: decisionTime.toISOString() };
-      const selection = selectChartEntrySignal(visibleSignals, visibleBars);
+      const selection = selectChartEntrySignal(visibleSignals, visibleBars, { vetoSameBarOutSignal, vetoOutSignalBarsAhead });
       if (selection.action === "SELECTED") {
         rowSignal = selection.signal;
         const prices = derivePrices({ signal: selection.signal, quote, bars: visibleBars, profile: input.profile });
@@ -791,6 +824,8 @@ async function runChartSignalReplayForSymbol(input: {
     startedAt: input.deps.now,
     detectSignals: input.deps.detectSignals,
     entryInterval,
+    vetoSameBarOutSignal: input.deps.vetoSameBarOutSignal,
+    vetoOutSignalBarsAhead: input.deps.vetoOutSignalBarsAhead,
   });
 }
 
@@ -942,6 +977,11 @@ export async function runChartSignalReplayFromCli(
     const startedAt = deps.now ?? new Date();
     const dates = getChartSignalReplayDates(args);
 
+    const replayDeps = {
+        ...deps,
+        vetoSameBarOutSignal: args.vetoSameBarOutSignal,
+        vetoOutSignalBarsAhead: args.vetoOutSignalBarsAhead,
+      };
     if (dates.length <= 1) {
       return await runChartSignalReplayForDate({
         profile,
@@ -949,7 +989,7 @@ export async function runChartSignalReplayFromCli(
         date: dates[0] ?? args.date ?? "",
         initialBalance: money(args.balance),
         startedAt,
-        deps,
+        deps: replayDeps,
       });
     }
 
@@ -957,7 +997,7 @@ export async function runChartSignalReplayFromCli(
     const days: ChartSignalReplayDateRangeDay[] = [];
     for (const date of dates) {
       const initialBalance = money(currentBalance);
-      const result = await runChartSignalReplayForDate({ profile, symbols, date, initialBalance, startedAt, deps });
+      const result = await runChartSignalReplayForDate({ profile, symbols, date, initialBalance, startedAt, deps: replayDeps });
       if ("outcome" in result) return result;
       const endingEquity = resultEndingEquity(result);
       days.push({ date, initialBalance, endingEquity, result });
@@ -1140,6 +1180,14 @@ Options:
   --dateTo=<YYYY-MM-DD>          Last completed XTSE session date for a multi-day replay.
   --balance=<cad>                Initial paper account equity in CAD.
   --json                         Emit JSON on stdout instead of pretty text.
+  --vetoSameBarOutSignal=<bool>  When true (default), an in-signal on the same bar as any
+                                 out-signal is vetoed. Set false to disable that veto
+                                 (A/B test against the default defensive behavior).
+  --vetoOutSignalBarsAhead=<n>   Maximum number of bars ahead of an in-signal at which a
+                                 coherent out-signal will still veto entry. Default
+                                 Infinity (any future out-signal vetoes). Set to 0 to
+                                 disable the future-bar veto (same-bar still subject to
+                                 --vetoSameBarOutSignal). A/B test against the default.
   --help, -h                     Print this message and exit.
 
 Notes:

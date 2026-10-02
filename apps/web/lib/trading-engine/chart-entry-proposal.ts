@@ -220,7 +220,7 @@ export function buildChartEntryProposal(input: BuildChartEntryProposalInput): Ch
     executionContext: input.executionContext,
   });
   const boundQuality: BoundChartSignalQualityDecision = Object.freeze({ ...quality, proposalId: id });
-  const session = getXtseSession(input.decisionTime);
+  const session = getXtseSession(input.decisionTime, { cutoffMinutes: input.profile.session.closeCutoffMinutes });
   const sessionEvidence: ChartEntryProposalSessionEvidence = Object.freeze({
     sessionDate: session.sessionDate,
     status: session.status,
