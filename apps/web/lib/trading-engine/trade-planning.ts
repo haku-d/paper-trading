@@ -167,13 +167,13 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
     if (rewardRisk.lt(profile.quality.minRewardRisk)) {
       addReason(reasons, PLANNING_REJECTION_REASON_CODES.rewardRiskBelowMinimum);
     }
-    // Absolute minimum in cents guards against minimum-tick brackets (e.g. 1-tick risk / 2-tick
-    // reward on tickSize=0.01) where the ratio gate above is satisfied but the bracket is too
-    // tight to be tradeable.
-    if (reward.mul(100).lt(decimal(profile.quality.minRewardCents))) {
+    // Absolute minimum in bps (relative to entry) guards against minimum-tick brackets
+    // (e.g. 1-tick risk / 2-tick reward on tickSize=0.01) where the ratio gate above is
+    // satisfied but the bracket is too tight to be tradeable.
+    if (reward.lt(entryLimit.mul(profile.quality.minRewardBps).div(10_000))) {
       addReason(reasons, PLANNING_REJECTION_REASON_CODES.rewardCentsBelowMinimum);
     }
-    if (risk.mul(100).lt(decimal(profile.quality.minStopCents))) {
+    if (risk.lt(entryLimit.mul(profile.quality.minStopBps).div(10_000))) {
       addReason(reasons, PLANNING_REJECTION_REASON_CODES.stopCentsBelowMinimum);
     }
   }

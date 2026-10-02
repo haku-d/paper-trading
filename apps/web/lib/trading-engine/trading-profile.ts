@@ -56,8 +56,12 @@ export const TradingProfileSnapshotSchema = z.object({
     minScore: z.number().int().min(0).max(100),
     maxCurrentSpreadBps: positiveNumber,
     minRewardRisk: positiveNumber,
-    minRewardCents: positiveNumber,
-    minStopCents: positiveNumber,
+    /** Minimum reward distance as basis points of the entry price. Price-relative so it scales
+     *  with the symbol's price level; replaces the cents-based floor which was inconsistent
+     *  across price ranges (e.g. 2c = 0.02% on a $100 stock but 0.2% on a $10 stock). */
+    minRewardBps: positiveNumber,
+    /** Minimum stop distance as basis points of the entry price. See minRewardBps. */
+    minStopBps: positiveNumber,
     minStopAtrMultiple: positiveNumber,
     maxStopAtrMultiple: positiveNumber,
     maxEntryChaseAtr: positiveNumber,
@@ -237,8 +241,8 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     minScore: 70,
     maxCurrentSpreadBps: 75,
     minRewardRisk: 2,
-    minRewardCents: 5,
-    minStopCents: 5,
+    minRewardBps: 20,
+    minStopBps: 20,
     minStopAtrMultiple: 0.5,
     maxStopAtrMultiple: 2,
     maxEntryChaseAtr: 1,

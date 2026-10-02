@@ -108,8 +108,8 @@ const V7_OVERRIDES = {
     maxQuoteAgeMs: 60_000,
   },
   quality: {
-    minStopCents: 2,
-    minRewardCents: 2,
+    minStopBps: 20,
+    minRewardBps: 20,
   },
 } as const;
 
@@ -405,8 +405,8 @@ async function main(): Promise<void> {
     console.log(`  scanners.breakoutCandidate.maxAtrClosePct:    ${currentSnapshot.scanners.breakoutCandidate.maxAtrClosePct} -> ${targetSnapshot.scanners.breakoutCandidate.maxAtrClosePct}  (v16)`);
     console.log(`  dataQuality.maxQuoteAgeMs:                    ${currentSnapshot.dataQuality.maxQuoteAgeMs} -> ${targetSnapshot.dataQuality.maxQuoteAgeMs}  (v7)`);
     console.log(`  dataQuality.barStaleMultiplier:               ${currentSnapshot.dataQuality.barStaleMultiplier} -> ${targetSnapshot.dataQuality.barStaleMultiplier}  (v9)`);
-    console.log(`  quality.minStopCents:                         ${currentSnapshot.quality.minStopCents} -> ${targetSnapshot.quality.minStopCents}  (v7)`);
-    console.log(`  quality.minRewardCents:                       ${currentSnapshot.quality.minRewardCents} -> ${targetSnapshot.quality.minRewardCents}  (v7)`);
+    console.log(`  quality.minStopBps:                           ${currentSnapshot.quality.minStopBps} -> ${targetSnapshot.quality.minStopBps}  (v7)`);
+    console.log(`  quality.minRewardBps:                         ${currentSnapshot.quality.minRewardBps} -> ${targetSnapshot.quality.minRewardBps}  (v7)`);
     console.log(`  quality.minRewardRisk:                        ${currentSnapshot.quality.minRewardRisk} -> ${targetSnapshot.quality.minRewardRisk}  (v18)`);
     console.log(`  quality.minResistanceRewardRisk:              ${currentSnapshot.quality.minResistanceRewardRisk} -> ${targetSnapshot.quality.minResistanceRewardRisk}  (v18)`);
     console.log(`  quality.minScore:                             ${currentSnapshot.quality.minScore} -> ${targetSnapshot.quality.minScore}  (v18)`);

@@ -127,7 +127,7 @@ export function deriveChartEntryPrices(input: {
   const planner = toEntryPlannerInput(unwrapPlanner(input.planner));
   const entryPrice = planner?.entryPrice ?? (input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0);
   const minimumStopDistance = Math.max(
-    input.profile.quality.minStopCents / 100,
+    entryPrice * input.profile.quality.minStopBps / 10_000,
     atr14 && atr14 > 0 ? atr14 * input.profile.quality.minStopAtrMultiple : 0,
   );
   const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);

@@ -182,7 +182,7 @@ describe("evaluateChartSignalQuality", () => {
   it("fails closed when stop distance is too tight versus ATR", () => {
     const decision = evaluateChartSignalQuality({
       ...qualityInput,
-      stopPrice: 10.16,
+      stopPrice: 10.195,
       targetPrice: 10.28,
     });
 
@@ -231,8 +231,8 @@ describe("evaluateChartSignalQuality", () => {
   });
 
   it.each([
-    [{ stopPrice: 10.16, targetPrice: 11 }, "STOP_DISTANCE_BELOW_MINIMUM"],
-    [{ stopPrice: 9.8, targetPrice: 10.24 }, "REWARD_DISTANCE_BELOW_MINIMUM"],
+    [{ stopPrice: 10.195, targetPrice: 11 }, "STOP_DISTANCE_BELOW_MINIMUM"],
+    [{ stopPrice: 9.8, targetPrice: 10.215 }, "REWARD_DISTANCE_BELOW_MINIMUM"],
     [{ stopPrice: 9.8, targetPrice: 10.9 }, "REWARD_RISK_BELOW_MINIMUM"],
   ] as const)("distinguishes bracket policy failures from geometry: %s", (prices, reason) => {
     const decision = evaluateChartSignalQuality({ ...qualityInput, ...prices });

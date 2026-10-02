@@ -672,7 +672,7 @@ function buildSimulatedEntryTrade(input: {
 
   const entry = decimal(Number(triggered.evidence.close ?? input.context.decisionBar.close));
   const atr = decimal(Number(triggered.evidence.atr14 ?? entry.mul(0.02).toNumber()));
-  const minimumStopRisk = decimal(input.replay.profile.quality.minStopCents).div(100);
+  const minimumStopRisk = entry.mul(input.replay.profile.quality.minStopBps).div(10_000);
   const riskDistance = Decimal.max(atr, minimumStopRisk);
   const stop = Decimal.max(decimal("0.01"), entry.sub(riskDistance));
   const riskPerShare = entry.sub(stop);

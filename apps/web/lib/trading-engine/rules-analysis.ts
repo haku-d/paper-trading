@@ -248,7 +248,7 @@ export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote, profileInpu
   const atr14 = calculateAtr14(bars);
   const atr = atr14 ?? currentPrice * 0.02;
   const entryPrice = currentPrice;
-  const risk = Math.max(atr, profile.quality.minStopCents / 100);
+  const risk = Math.max(atr, currentPrice * profile.quality.minStopBps / 10_000);
   const stopLossPrice = Math.max(0.01, entryPrice - risk);
   const rewardRiskRatio = Math.max(2, profile.quality.minRewardRisk);
   const targetPrice = entryPrice + risk * rewardRiskRatio;
@@ -900,10 +900,10 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
 
   if (risk <= 0 || reward <= 0) reasons.push(QUALITY_REJECTION_REASONS.plannerRewardRiskInvalid);
   if (risk > 0 && reward / risk < profile.quality.minRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.rewardRiskBelow2R);
-  // Absolute cents minimums reject minimum-tick brackets that satisfy the ratio gate but are too
-  // tight to be tradeable (e.g. 1-tick risk on a $7 stock at tickSize=0.01).
-  if (risk > 0 && reward * 100 + 1e-9 < profile.quality.minRewardCents) reasons.push(QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum);
-  if (risk > 0 && risk * 100 + 1e-9 < profile.quality.minStopCents) reasons.push(QUALITY_REJECTION_REASONS.stopCentsBelowMinimum);
+  // Absolute bps minimums (relative to entry) reject minimum-tick brackets that satisfy the
+  // ratio gate but are too tight to be tradeable (e.g. 1-tick risk on a $7 stock at tickSize=0.01).
+  if (risk > 0 && reward + 1e-9 < planner.entryPrice * profile.quality.minRewardBps / 10_000) reasons.push(QUALITY_REJECTION_REASONS.rewardCentsBelowMinimum);
+  if (risk > 0 && risk + 1e-9 < planner.entryPrice * profile.quality.minStopBps / 10_000) reasons.push(QUALITY_REJECTION_REASONS.stopCentsBelowMinimum);
   if (stopAtrMultiple < profile.quality.minStopAtrMultiple || stopAtrMultiple > profile.quality.maxStopAtrMultiple) reasons.push(QUALITY_REJECTION_REASONS.stopDistanceOutsideAtrRange);
   if (chaseAtrMultiple > profile.quality.maxEntryChaseAtr) reasons.push(QUALITY_REJECTION_REASONS.entryChaseExceedsAtrLimit);
   if (Number.isFinite(resistanceHeadroom) && resistanceHeadroom < risk * profile.quality.minResistanceRewardRisk) reasons.push(QUALITY_REJECTION_REASONS.resistanceHeadroomBelow2R);

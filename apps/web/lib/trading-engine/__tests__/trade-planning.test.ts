@@ -247,13 +247,17 @@ describe("buildDeterministicTradePlan", () => {
   });
 
   it("rejects brackets where stop or reward are below the configured cent minimum", () => {
+    // Use a profile that floors bps at a level (800 = 8%) that rejects a 1-tick stop and 1-tick reward.
+    const tightFloor = { quality: { ...DEFAULT_TRADING_PROFILE.quality, minStopBps: 800, minRewardBps: 800 } };
     const tightStop = plan({
       signal: { triggerPrice: "6.9200", invalidationPrice: "6.9100", targetPrice: "6.9400" },
       market: { currentPrice: "6.9200" },
+      profile: tightFloor,
     });
     const tightReward = plan({
       signal: { triggerPrice: "6.9200", invalidationPrice: "6.8700", targetPrice: "6.9300" },
       market: { currentPrice: "6.9200" },
+      profile: tightFloor,
     });
 
     expect(tightStop.outcome).toBe("REJECTED");
@@ -268,10 +272,13 @@ describe("buildDeterministicTradePlan", () => {
   it("rejects the 1-tick-risk / 2-tick-reward minimum-tick bracket pattern (BTE.TO case)", () => {
     // Reproduces the real BTE.TO paper-engine bracket at 19:10:
     // entry 6.92, stop 6.91 (-1 tick), target 6.94 (+2 ticks). R:R = 2.0 passes the ratio gate,
-    // but both legs fall below the configured 5-cent minimum.
+    // but both legs fall below the configured bps minimum.
+    // 800 bps of 6.92 ≈ $0.55, which is wider than 1 tick risk ($0.01) and 2 ticks reward ($0.02).
+    const tightFloor = { quality: { ...DEFAULT_TRADING_PROFILE.quality, minStopBps: 800, minRewardBps: 800 } };
     const bte = plan({
       signal: { triggerPrice: "6.9200", invalidationPrice: "6.9100", targetPrice: "6.9400" },
       market: { currentPrice: "6.9200" },
+      profile: tightFloor,
     });
 
     expect(bte.outcome).toBe("REJECTED");

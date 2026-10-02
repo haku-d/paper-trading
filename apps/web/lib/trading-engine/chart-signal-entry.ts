@@ -116,8 +116,8 @@ export type ChartSignalBracketEvidence = {
   rewardRisk: number | null;
   minStopAtrMultiple: number;
   maxStopAtrMultiple: number;
-  minStopCents: number;
-  minRewardCents: number;
+  minStopBps: number;
+  minRewardBps: number;
   minRewardRisk: number;
   lateVwapReclaimDistance: number | null;
   comparisonTolerance: number;
@@ -344,7 +344,7 @@ function minimumLateVwapReclaimDistance(input: {
   profile: TradingProfileSnapshot;
 }): number {
   return Math.max(
-    input.profile.quality.minStopCents / 100,
+    input.entryPrice * input.profile.quality.minStopBps / 10_000,
     input.entryPrice * (LATE_VWAP_RECLAIM_MIN_DISTANCE_BPS / 10_000),
     input.atr14 && input.atr14 > 0 ? input.atr14 * input.profile.quality.minStopAtrMultiple : 0,
     input.atr14 && input.atr14 > 0 ? input.atr14 * LATE_VWAP_RECLAIM_MIN_DISTANCE_ATR_MULTIPLE : 0,
@@ -509,8 +509,8 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
   if (!geometryValid) bracketReasons.push("INVALID_ENTRY_STOP_TARGET");
   if (atr14 === null) bracketReasons.push("ATR_UNAVAILABLE");
   if (geometryValid) {
-    if (riskDistance * 100 + tolerance < profile.quality.minStopCents) bracketReasons.push("STOP_DISTANCE_BELOW_MINIMUM");
-    if (rewardDistance * 100 + tolerance < profile.quality.minRewardCents) bracketReasons.push("REWARD_DISTANCE_BELOW_MINIMUM");
+    if (riskDistance + tolerance < input.entryPrice * profile.quality.minStopBps / 10_000) bracketReasons.push("STOP_DISTANCE_BELOW_MINIMUM");
+    if (rewardDistance + tolerance < input.entryPrice * profile.quality.minRewardBps / 10_000) bracketReasons.push("REWARD_DISTANCE_BELOW_MINIMUM");
     if (rewardRisk === null || rewardRisk + tolerance < profile.quality.minRewardRisk) bracketReasons.push("REWARD_RISK_BELOW_MINIMUM");
     if (atr14 !== null) {
       if (stopAtrMultiple === null || stopAtrMultiple - tolerance > profile.quality.maxStopAtrMultiple) bracketReasons.push("STOP_DISTANCE_ABOVE_MAX_ATR");
@@ -532,7 +532,7 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
       atr14, riskDistance: Number.isFinite(riskDistance) ? riskDistance : null,
       rewardDistance: Number.isFinite(rewardDistance) ? rewardDistance : null, stopAtrMultiple, rewardRisk,
       minStopAtrMultiple: profile.quality.minStopAtrMultiple, maxStopAtrMultiple: profile.quality.maxStopAtrMultiple,
-      minStopCents: profile.quality.minStopCents, minRewardCents: profile.quality.minRewardCents,
+      minStopBps: profile.quality.minStopBps, minRewardBps: profile.quality.minRewardBps,
       minRewardRisk: profile.quality.minRewardRisk, lateVwapReclaimDistance, comparisonTolerance: tolerance,
     },
   });

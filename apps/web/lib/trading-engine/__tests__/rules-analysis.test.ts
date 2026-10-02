@@ -165,13 +165,14 @@ describe("rules-based trading analysis", () => {
       quality: {
         ...DEFAULT_TRADING_PROFILE.quality,
         minRewardRisk: 2.5,
-        minStopCents: 50,
+        minStopBps: 400,
       },
     });
     const planner = deriveDefaultEntryPlanner(makeMomentumBars(), quote, profile);
 
     expect(planner?.riskRewardRatio).toBe(2.5);
-    expect((planner?.entryPrice ?? 0) - (planner?.stopLossPrice ?? 0)).toBeCloseTo(0.5);
+    // quote.price = 12.6; minStopBps 400 → 12.6 * 400/10000 = 0.504 ≈ 0.5
+    expect((planner?.entryPrice ?? 0) - (planner?.stopLossPrice ?? 0)).toBeCloseTo(0.504, 2);
     expect(planner?.targetPrice).toBeCloseTo((planner?.entryPrice ?? 0) + ((planner?.entryPrice ?? 0) - (planner?.stopLossPrice ?? 0)) * 2.5);
   });
   it("passes Momentum Scanner A when RVOL, VWAP, EMA stack, daily change, and volume rules align", () => {

@@ -400,7 +400,7 @@ function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars:
   // STOP_DISTANCE_ABOVE_MAX_ATR even when their per-bar wicks were well within range.
   const atrForFloor = atr14;
   const minimumStopDistance = Math.max(
-    input.profile.quality.minStopCents / 100,
+    entryPrice * input.profile.quality.minStopBps / 10_000,
     atrForFloor && atrForFloor > 0 ? atrForFloor * input.profile.quality.minStopAtrMultiple : 0,
   );
   const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);

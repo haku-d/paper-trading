@@ -1029,7 +1029,7 @@ function deriveChartSignalPrices(input: {
   const entryPrice = input.planner?.entryPrice ?? (input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0);
   const atr14 = calculateAtr14(input.bars);
   const minimumStopDistance = Math.max(
-    input.profile.quality.minStopCents / 100,
+    entryPrice * input.profile.quality.minStopBps / 10_000,
     atr14 && atr14 > 0 ? atr14 * input.profile.quality.minStopAtrMultiple : 0,
   );
   const fallbackStopDistance = Math.max(entryPrice * 0.02, minimumStopDistance);
