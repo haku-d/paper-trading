@@ -89,7 +89,11 @@ export const TradingProfileSnapshotSchema = z.object({
   }),
   autonomous: z.object({
     entryInterval: AutonomousEntryIntervalSchema.default(DEFAULT_AUTONOMOUS_ENTRY_INTERVAL),
-  }).strict().default({ entryInterval: DEFAULT_AUTONOMOUS_ENTRY_INTERVAL }),
+    chartExit: z.object({
+      requireProfit: z.boolean().default(true),
+      minProfitBps: z.number().finite().nonnegative().default(5),
+    }).strict().default({ requireProfit: true, minProfitBps: 5 }),
+  }).strict().default({ entryInterval: DEFAULT_AUTONOMOUS_ENTRY_INTERVAL, chartExit: { requireProfit: true, minProfitBps: 5 } }),
   observation: z.object({
     windowBars: z.number().int().positive(),
     barIntervalMinutes: z.number().int().positive(),
