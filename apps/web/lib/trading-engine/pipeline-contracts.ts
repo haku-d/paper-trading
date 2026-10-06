@@ -2,12 +2,31 @@ import { z } from "zod";
 import { RISK_REJECTION_REASON_CODES, RiskDecisionSchema } from "./risk-policy";
 import { TradingProfileSnapshotSchema } from "./trading-profile";
 
-export const TRADING_ENGINE_CONTRACT_VERSION = "trading-engine-contracts.v1";
-export const STRATEGY_CONTRACT_VERSION = "strategy-boundary.v1";
-export const QUALITY_CONTRACT_VERSION = "quality-boundary.v1";
+export const TRADING_ENGINE_CONTRACT_VERSION = "trading-engine-contracts.v2";
+export const STRATEGY_CONTRACT_VERSION = "strategy-boundary.v2";
+export const QUALITY_CONTRACT_VERSION = "quality-boundary.v2";
 export const RISK_CONTRACT_VERSION = "risk-boundary.v1";
-export const PLAN_CONTRACT_VERSION = "plan-boundary.v2";
+export const PLAN_CONTRACT_VERSION = "plan-boundary.v3";
 export const EXECUTION_CONTRACT_VERSION = "execution-boundary.v1";
+
+/**
+ * Strategy v2 (TSX Short-Duration Momentum v2) identifiers.
+ * Surfaced here so journal entries, trade plans, and quality decisions
+ * can carry the same immutable identifiers regardless of which
+ * downstream module persists them. See tasks/tsx-short-duration-momentum-strategy-v2.md.
+ */
+export const STRATEGY_V2_ID = "TSX_SHORT_DURATION_MOMENTUM.v2";
+export const PROFILE_V2_ID = "DEFAULT_TSX_INTRADAY.v2";
+export const RISK_POLICY_V2_ID = "risk-policy.v2";
+
+export const V2_EXIT_MODELS = ["FIXED_2R", "PARTIAL_RUNNER"] as const;
+export type V2ExitModel = (typeof V2_EXIT_MODELS)[number];
+
+export const V2_GAP_BANDS = ["NORMAL", "ELEVATED", "EXCLUDED"] as const;
+export type V2GapBand = (typeof V2_GAP_BANDS)[number];
+
+export const V2_MARKET_REGIMES = ["SUPPORTIVE", "NEUTRAL", "HOSTILE"] as const;
+export type V2MarketRegime = (typeof V2_MARKET_REGIMES)[number];
 
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
@@ -149,6 +168,7 @@ export const SetupSignalContractSchema = z.object({
   invalidationPrice: positiveDecimalString,
   targetPrice: positiveDecimalString,
   expiresAt: z.string().datetime(),
+  gapBand: z.enum(V2_GAP_BANDS).optional(),
   evidence: z.array(RuleResultSchema).min(1),
 }).strict();
 
@@ -213,6 +233,40 @@ export const PlannedOrderSchema = z.object({
   idempotencyKey: z.string().min(1),
 }).strict();
 
+/**
+ * Bar state machine configuration snapshot, frozen into the trade plan so
+ * the plan remains immutable per v2 §17 (no in-trade rules may be invented).
+ *
+ * Field units:
+ *   baseWindowBars: number of completed post-entry bars in the base window
+ *   maxExtensions:  number of additional single-bar extensions permitted
+ *   bar1FailureRiskMultiple: close below entry - (this × R) ⇒ bar 1 failure
+ *   bar2NoProgressMfeRMultiple: MFE < this × 1R AND close ≤ entry ⇒ bar 2 exit
+ */
+export const BarStateMachineConfigSchema = z.object({
+  baseWindowBars: z.number().int().min(1).max(10),
+  maxExtensions: z.number().int().min(0).max(5),
+  bar1FailureRiskMultiple: z.number().min(0).max(2),
+  bar2NoProgressMfeRMultiple: z.number().min(0).max(2),
+}).strict();
+
+export type BarStateMachineConfig = z.infer<typeof BarStateMachineConfigSchema>;
+
+/**
+ * Market regime classification at the moment of trade plan creation.
+ * Immutable: the regime that was true at entry, not later snapshots.
+ * See v2 §22.2 for the deterministic SUPPORTIVE/NET/HOSTILE rules.
+ */
+export const MarketRegimeContractSchema = z.object({
+  contractVersion: z.literal(STRATEGY_CONTRACT_VERSION),
+  regime: z.enum(V2_MARKET_REGIMES),
+  proxySymbol: z.string().min(1),
+  asOf: z.string().datetime(),
+  score: z.number().finite(),
+}).strict();
+
+export type MarketRegimeContract = z.infer<typeof MarketRegimeContractSchema>;
+
 export const TradePlanContractSchema = z.object({
   contractVersion: z.literal(PLAN_CONTRACT_VERSION),
   planId: z.string().min(1),
@@ -221,11 +275,29 @@ export const TradePlanContractSchema = z.object({
   riskDecision: RiskDecisionSchema.refine((decision) => decision.outcome === "APPROVE", "Trade plans require an approved risk decision"),
   profileVersionId: z.string().min(1),
   policyVersionId: z.string().min(1),
+  strategyVersionId: z.string().min(1),
   symbol: z.string().min(1),
   direction: z.literal("LONG"),
   entry: PlannedOrderSchema.refine((order) => order.role === "ENTRY", "Entry order role is required"),
   protectiveStop: PlannedOrderSchema.refine((order) => order.role === "PROTECTIVE_STOP", "Protective stop role is required"),
   target: PlannedOrderSchema.refine((order) => order.role === "TARGET", "Target order role is required"),
+  /**
+   * v2 §17 — exit model is selected before entry and never changed.
+   * Model F (FIXED_2R) is the v2 default; Model P (PARTIAL_RUNNER) is opt-in.
+   */
+  exitModel: z.enum(V2_EXIT_MODELS),
+  /** Structural level that, if broken, invalidates the setup. */
+  invalidationLevel: positiveDecimalString,
+  /** Reference / trigger level for the setup (e.g., breakout level, reclaim level). */
+  triggerLevel: positiveDecimalString,
+  /** Snapshot of bar-state-machine config (v2 §19.4 + §21). */
+  barStateMachine: BarStateMachineConfigSchema,
+  /** v2 §22 — regime classification at the moment the plan was created. */
+  regime: MarketRegimeContractSchema,
+  /** v2 §5.2 — gap band at trigger creation time. */
+  gapBand: z.enum(V2_GAP_BANDS),
+  /** Entry order auto-cancellation time (one bar after the trigger bar by default). */
+  entryExpiryAt: z.string().datetime(),
   timeExitAt: z.string().datetime(),
   observationDeadline: z.string().datetime(),
   idempotencyKey: z.string().min(1),

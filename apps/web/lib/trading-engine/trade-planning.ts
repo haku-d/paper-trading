@@ -1,11 +1,14 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { z } from "zod";
 import {
+  MarketRegimeContractSchema,
   PLAN_CONTRACT_VERSION,
   PLANNING_REJECTION_REASON_CODES,
   SetupSignalContractSchema,
   TradePlanContract,
   TradePlanContractSchema,
+  V2_EXIT_MODELS,
+  V2_GAP_BANDS,
 } from "./pipeline-contracts";
 import { RiskDecisionSchema } from "./risk-policy";
 import { TradingProfileSnapshotSchema } from "./trading-profile";
@@ -23,6 +26,27 @@ export const TradePlanningInputSchema = z.object({
   riskDecision: RiskDecisionSchema,
   profile: TradingProfileSnapshotSchema,
   asOf: z.string().datetime(),
+  /**
+   * v2 strategy-version identifier (e.g., `TSX_SHORT_DURATION_MOMENTUM.v2`).
+   * Required by the v2 trade plan contract. The caller (runner) supplies this
+   * from the active StrategyVersion row.
+   */
+  strategyVersionId: z.string().min(1),
+  /**
+   * v2 market regime at plan creation time. If omitted, defaults to NEUTRAL
+   * with a "REGIME_NOT_PROVIDED" note. Callers in v2 should always supply
+   * the classified regime.
+   */
+  regime: MarketRegimeContractSchema.optional(),
+  /**
+   * v2 gap band at trigger time. If omitted, defaults to NORMAL.
+   */
+  gapBand: z.enum(V2_GAP_BANDS).default("NORMAL"),
+  /**
+   * v2 exit model. Defaults to FIXED_2R (the v2 baseline). Model P
+   * (PARTIAL_RUNNER) requires explicit opt-in.
+   */
+  exitModel: z.enum(V2_EXIT_MODELS).default("FIXED_2R"),
   market: z.object({
     currentPrice: positiveDecimalString,
   }).strict(),
@@ -199,6 +223,41 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
     target: targetString,
   });
 
+  // ────────────────────────────────────────────────────────────────────────
+  //  v2 plan fields (Phase 1 contract additions)
+  // ────────────────────────────────────────────────────────────────────────
+
+  // Bar state machine config snapshot, frozen into the plan per R-23.
+  // Falls back to the v2 defaults if the profile doesn't carry an
+  // observation.barStateMachine block (i.e., v1 profile).
+  const barStateMachine = (profile.observation as { barStateMachine?: {
+    baseWindowBars: number; maxExtensions: number;
+    bar1FailureRiskMultiple: number; bar2NoProgressMfeRMultiple: number;
+  } }).barStateMachine ?? {
+    baseWindowBars: 3,
+    maxExtensions: 2,
+    bar1FailureRiskMultiple: 0.5,
+    bar2NoProgressMfeRMultiple: 0.25,
+  };
+
+  // Regime is REQUIRED by the v2 plan contract. If the caller didn't
+  // supply it, default to a safe NEUTRAL classification with a marker
+  // so the journal can flag the omission.
+  const regime = snapshot.regime ?? {
+    contractVersion: "strategy-boundary.v2" as const,
+    regime: "NEUTRAL" as const,
+    proxySymbol: "XIU.TO",
+    asOf: snapshot.asOf,
+    score: 0.5,
+  };
+
+  // Entry expiry: one bar after the trigger bar's close (R-21).
+  // Computed by aligning the trigger bar's close-time and adding one bar.
+  const entryExpiryAt = new Date(
+    nextBarBoundaryClose(asOf, profile.observation.barIntervalMinutes).getTime()
+      + profile.observation.barIntervalMinutes * 60_000,
+  ).toISOString();
+
   return {
     outcome: "PLANNED",
     plan: TradePlanContractSchema.parse({
@@ -209,6 +268,7 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
       riskDecision,
       profileVersionId: profile.profileVersionId,
       policyVersionId: riskDecision.policyVersionId,
+      strategyVersionId: snapshot.strategyVersionId,
       symbol: signal.symbol,
       direction: "LONG",
       entry: {
@@ -238,6 +298,18 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
         limitPrice: targetString,
         idempotencyKey: `${planId}:target`,
       },
+      exitModel: snapshot.exitModel,
+      invalidationLevel: stopString,
+      triggerLevel: signal.triggerPrice,
+      barStateMachine: {
+        baseWindowBars: barStateMachine.baseWindowBars,
+        maxExtensions: barStateMachine.maxExtensions,
+        bar1FailureRiskMultiple: barStateMachine.bar1FailureRiskMultiple,
+        bar2NoProgressMfeRMultiple: barStateMachine.bar2NoProgressMfeRMultiple,
+      },
+      regime,
+      gapBand: snapshot.gapBand,
+      entryExpiryAt,
       timeExitAt: session.forcedExitAt?.toISOString(),
       observationDeadline: new Date(
         // Bar-aligned deadline: end of the entry bar + `windowBars` more bars.

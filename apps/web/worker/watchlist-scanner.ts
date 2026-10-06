@@ -1,6 +1,7 @@
 import { getProfileActivityScannerItems } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runAutonomousChartSignalForSymbol } from "@/lib/trading-engine/autonomous-chart-signal-runner";
+import { runAutonomousChartSignalDispatcher } from "@/lib/trading-engine/v2-dispatcher";
 import { journalUniverseScanned } from "@/lib/trading-engine/journal";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
@@ -22,6 +23,13 @@ export type WatchlistScannerOptions = {
   intervalMs?: number;
   symbolLimit?: number;
   autonomousPaperEngine?: boolean;
+  /**
+   * When true, route through the v2 dispatcher (v2-runner-integration).
+   * The dispatcher auto-detects v1 vs v2 profiles and routes accordingly,
+   * but this flag forces the v2 path even on v1 profiles (used for testing).
+   * Default: false (uses v1 path).
+   */
+  useV2Strategy?: boolean;
   clock?: Clock;
   enforceMarketHours?: boolean;
 };
@@ -125,12 +133,23 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
 
     try {
       if (options.autonomousPaperEngine) {
-        const result = await runAutonomousChartSignalForSymbol({
-          userId: options.userId,
-          accountId: options.accountId,
-          symbol,
-          asOf: scannedAt,
-        });
+        // Use the dispatcher: it selects v1 or v2 based on the active profile's
+        // schemaVersion and the STRATEGY_V2_ENABLED flag. When the flag is off
+        // (the default) or the profile is v1, the dispatcher delegates to the
+        // existing v1 runner — behavior is identical to the prior implementation.
+        const result = options.useV2Strategy
+          ? await runAutonomousChartSignalDispatcher({
+              userId: options.userId,
+              accountId: options.accountId,
+              symbol,
+              asOf: scannedAt,
+            })
+          : await runAutonomousChartSignalForSymbol({
+              userId: options.userId,
+              accountId: options.accountId,
+              symbol,
+              asOf: scannedAt,
+            });
         console.debug("[WatchlistScanner] Autonomous chart-signal scan completed", {
           symbol,
           scannedAt: scannedAt.toISOString(),

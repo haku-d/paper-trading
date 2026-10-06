@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PLANNING_REJECTION_REASON_CODES,
   STRATEGY_CONTRACT_VERSION,
+  STRATEGY_V2_ID,
 } from "@/lib/trading-engine/pipeline-contracts";
 import { buildDeterministicTradePlan, TradePlanningInput } from "@/lib/trading-engine/trade-planning";
 import { RiskDecision } from "@/lib/trading-engine/risk-policy";
@@ -46,6 +47,17 @@ const baseInput: TradePlanningInput = {
   riskDecision,
   profile: DEFAULT_TRADING_PROFILE,
   asOf,
+  // v2 plan fields — defaults supplied for v1-style test inputs.
+  strategyVersionId: STRATEGY_V2_ID,
+  regime: {
+    contractVersion: STRATEGY_CONTRACT_VERSION,
+    regime: "SUPPORTIVE",
+    proxySymbol: "XIU.TO",
+    asOf,
+    score: 0.85,
+  },
+  gapBand: "NORMAL" as const,
+  exitModel: "FIXED_2R" as const,
   market: { currentPrice: "12.5900" },
   execution: { tickSize: "0.01", lotSize: 1 },
 };
@@ -78,14 +90,17 @@ describe("buildDeterministicTradePlan", () => {
     if (result.outcome !== "PLANNED") return;
 
     expect(result.plan).toMatchObject({
-      contractVersion: "plan-boundary.v2",
+      contractVersion: "plan-boundary.v3",
       planId: "plan:signal-1:quality-1:risk-policy.v1:833:12.6000:12.3100:13.2000",
       signalId: "signal-1",
       qualityDecisionId: "quality-1",
       profileVersionId: DEFAULT_TRADING_PROFILE.profileVersionId,
       policyVersionId: "risk-policy.v1",
+      strategyVersionId: STRATEGY_V2_ID,
       symbol: "SHOP.TO",
       direction: "LONG",
+      exitModel: "FIXED_2R",
+      gapBand: "NORMAL",
       timeExitAt: "2026-09-08T19:30:00.000Z",
       // Bar-aligned deadline: end of entry bar (14:05) + 3 observation bars
       // = 14:20. The previous ms-aligned formula produced 14:15 which landed

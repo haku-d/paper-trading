@@ -1190,6 +1190,47 @@ model EngineKillSwitch {
   @@map("engine_kill_switches")
 }
 
+/**
+ * Triggered setups that did not produce an executed trade.
+ * Populated for every setup that passed the trigger but failed a downstream gate
+ * (quality, regime, lock, score, etc.) so we can measure gate quality.
+ * See v2 strategy doc §27.2 and Phase 8 outcome-tracking fields.
+ */
+model RejectedTrigger {
+  id                  String   @id @default(cuid())
+  accountId           String
+  strategyVersionId   String
+  profileVersionId    String
+  symbol              String
+  setup               String   // "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK"
+  triggerTime         DateTime
+  barTime             DateTime
+  candidateScore      Int?
+  reasonCodes         String[]
+  failedThresholds    Json     @default("{}")
+  /**
+   * Outcome (populated post-hoc by Phase 8 populator):
+   *   outcome1RReached       — did price reach +1R within 3 bars after trigger?
+   *   outcome2RReached       — did price reach +2R within 3 bars after trigger?
+   *   outcome1RAchievedAt    — timestamp of the +1R touch (if any)
+   *   outcome2RAchievedAt    — timestamp of the +2R touch (if any)
+   *   outcomeFinalCloseR     — final R-multiple of price 30 min post-trigger
+   *   outcomeProfitFactor    — realized PF of the cohort for this rejection reason
+   */
+  outcome1RReached    Boolean?
+  outcome2RReached    Boolean?
+  outcome1RAchievedAt DateTime?
+  outcome2RAchievedAt DateTime?
+  outcomeFinalCloseR  Decimal?  @db.Decimal(10, 4)
+  outcomeProfitFactor Decimal?  @db.Decimal(10, 4)
+  recordedAt          DateTime  @default(now())
+
+  @@index([accountId, recordedAt])
+  @@index([symbol, recordedAt])
+  @@index([strategyVersionId, recordedAt])
+  @@map("rejected_triggers")
+}
+
 model TradePlanRecord {
   id                String          @id @default(cuid())
   accountId         String
@@ -1210,6 +1251,19 @@ model TradePlanRecord {
   createdAt         DateTime        @default(now())
   expiresAt         DateTime?
   completedAt       DateTime?
+  /**
+   * v2 strategy (TSX Short-Duration Momentum v2) additions. These columns
+   * are nullable so legacy v1 plans continue to write successfully.
+   * See tasks/tsx-short-duration-momentum-strategy-v2.md §17.
+   */
+  strategyVersionId String?
+  exitModel         String?         // "FIXED_2R" | "PARTIAL_RUNNER"
+  invalidationLevel Decimal?        @db.Decimal(18, 4)
+  triggerLevel      Decimal?        @db.Decimal(18, 4)
+  barStateConfig    Json            @default("{}")
+  regimeSnapshot    Json            @default("{}")
+  gapBand           String?         // "NORMAL" | "ELEVATED" | "EXCLUDED"
+  entryExpiryAt     DateTime?
 
   account         Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
   signal          SetupSignalRecord     @relation(fields: [signalId], references: [id], onDelete: Restrict)
@@ -1225,6 +1279,7 @@ model TradePlanRecord {
   @@index([symbol, status])
   @@index([qualityDecisionId])
   @@index([signalId])
+  @@index([strategyVersionId])
   @@map("trade_plan_records")
 }
 
@@ -1269,6 +1324,16 @@ model TradeEpisode {
   lastGateEvaluationAt       DateTime?
   closedAt         DateTime?
   exitReason       String?
+  /**
+   * v2 strategy additions — tracking per-trade R-multiples for §31 diagnostics.
+   * Nullable for back-compat with v1 episodes.
+   */
+  entryBarIndex    Int?
+  mfeInR           Decimal?           @db.Decimal(10, 4)
+  maeInR           Decimal?           @db.Decimal(10, 4)
+  regimeAtEntry    Json               @default("{}")
+  gapBandAtEntry   String?
+  barStateMachine  Json               @default("{}")
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
