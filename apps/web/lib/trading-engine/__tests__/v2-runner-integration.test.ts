@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// STRATEGY_V2_ENABLED is resolved at module load from process.env. Flip it on
+// before the trading-profile import below so shouldUseV2Strategy sees true.
+vi.hoisted(() => {
+  process.env.STRATEGY_V2_ENABLED = "true";
+});
+
 vi.mock("@/lib/db", () => ({
   prisma: {
     tradingProfile: { findFirst: vi.fn() },

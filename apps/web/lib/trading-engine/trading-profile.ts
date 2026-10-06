@@ -11,8 +11,15 @@ export const DEFAULT_TRADING_PROFILE_V2_VERSION_ID = "DEFAULT_TSX_INTRADAY.v2";
  * When true, the runner consults v2 profile fields (regime, gap bands, exit model, etc.)
  * and uses the v2 contract versions in pipeline-contracts.ts.
  * When false, the codebase behaves exactly as it did before Phase 1.
+ *
+ * Resolved at module load from the `STRATEGY_V2_ENABLED` env var. Accepted truthy
+ * values are `"1"` and `"true"` (case-insensitive); anything else is off. Defaults
+ * to off so an unset var matches the pre-Phase-1 behavior. The promotion procedure
+ * in `tasks/promotion-checklist-v2.md` flips this for paper/live accounts.
  */
-export const STRATEGY_V2_ENABLED = false;
+const STRATEGY_V2_ENABLED_RAW = process.env.STRATEGY_V2_ENABLED;
+export const STRATEGY_V2_ENABLED = STRATEGY_V2_ENABLED_RAW === "1"
+  || STRATEGY_V2_ENABLED_RAW?.toLowerCase() === "true";
 
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
