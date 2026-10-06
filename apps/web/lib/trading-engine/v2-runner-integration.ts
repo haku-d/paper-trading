@@ -24,11 +24,8 @@
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { type Bar, type Quote } from "@/lib/market-data/types";
-import {
-  STRATEGY_V2_ID,
-  STRATEGY_CONTRACT_VERSION,
-  TRADING_PROFILE_V2_SCHEMA_VERSION,
-} from "./pipeline-contracts";
+import { STRATEGY_V2_ID, STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
+import { TRADING_PROFILE_V2_SCHEMA_VERSION } from "./trading-profile";
 import {
   computeMomentumScore,
   type MomentumScore,
@@ -63,7 +60,8 @@ import { recordRejectedTrigger } from "./rejected-trigger-journal";
 import { recordEngineJournalEntry, type EngineJournalEventType } from "./journal";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
-import { CHART_ATR_MIN_BARS, CHART_QUOTE_FUTURE_TOLERANCE_MS, areChartBarsValid } from "./chart-market-snapshot";
+import { CHART_QUOTE_FUTURE_TOLERANCE_MS, areChartBarsValid } from "./chart-market-snapshot";
+import { CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Public types
