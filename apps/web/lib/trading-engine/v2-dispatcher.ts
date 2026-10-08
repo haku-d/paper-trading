@@ -15,6 +15,8 @@
  */
 import { runAutonomousChartSignalForSymbol, type RunAutonomousChartSignalForSymbolOptions } from "./autonomous-chart-signal-runner";
 import { runV2AutonomousChartSignalForSymbol, shouldUseV2Strategy, type V2RunnerSymbolResult } from "./v2-runner-integration";
+import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
+import { TRADING_PROFILE_V2_SCHEMA_VERSION } from "./trading-profile";
 
 /** Union of v1 and v2 runner results. */
 export type DispatcherSymbolResult =
@@ -42,6 +44,19 @@ export async function runAutonomousChartSignalDispatcher(
   const useV2 = await shouldUseV2Strategy({
     userId: options.userId,
     accountId: options.accountId,
+  });
+  const activeProfile = await getOrCreateActiveTradingProfile({
+    userId: options.userId,
+    accountId: options.accountId,
+  });
+  const selectedVersion = useV2 ? "v2" : "v1";
+  console.debug("[StrategyDispatcher] Selected strategy version", {
+    userId: options.userId,
+    accountId: options.accountId,
+    symbol: options.symbol,
+    activeProfileSchemaVersion: activeProfile.snapshot.schemaVersion,
+    isV2Schema: activeProfile.snapshot.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION,
+    selectedVersion,
   });
   if (useV2) {
     return runV2AutonomousChartSignalForSymbol({

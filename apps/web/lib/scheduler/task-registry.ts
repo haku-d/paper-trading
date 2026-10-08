@@ -89,9 +89,9 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
     const { userId, accountId } = requireAccountTask(task);
     await syncLiveAccount({ userId, accountId });
   },
-  "account.watchlist-scan.tick": async (task) => {
+  "account.autonomous-paper-engine.tick": async (task) => {
     const { userId, accountId } = requireAccountTask(task);
-    const autonomousPaperEngine = payloadFlag(task.payload, "autonomousPaperEngine") ?? false;
+    const autonomousPaperEngine = payloadFlag(task.payload, "autonomousPaperEngine") ?? true;
     const now = new Date();
     const marketSession = getXtseSession(now);
     await generatePostCloseReport({ autonomousPaperEngine, userId, accountId, now, marketSession });
@@ -99,16 +99,6 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
     if (deferral) return deferral;
 
     await runWatchlistScannerTick({ userId, accountId, autonomousPaperEngine });
-  },
-  "account.autonomous-paper-engine.tick": async (task) => {
-    const { userId, accountId } = requireAccountTask(task);
-    const now = new Date();
-    const marketSession = getXtseSession(now);
-    await generatePostCloseReport({ autonomousPaperEngine: true, userId, accountId, now, marketSession });
-    const deferral = deferScannerUntilMarketOpen(task.payload, now, marketSession);
-    if (deferral) return deferral;
-
-    await runWatchlistScannerTick({ userId, accountId, autonomousPaperEngine: true });
   },
   "system.news-crawl.tick": async (task) => {
     await runNewsCrawlerTick({ payload: task.payload });

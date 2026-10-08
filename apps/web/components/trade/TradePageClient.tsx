@@ -203,7 +203,7 @@ function taskPayloadFlag(payload: unknown, key: string): boolean | undefined {
 
 function isAutonomousPaperScheduled(tasks: AccountScheduledTask[] | null | undefined) {
   return Boolean(tasks?.some((task) => (
-    task.type === "account.watchlist-scan.tick"
+    task.type === "account.autonomous-paper-engine.tick"
     && task.enabled
     && taskPayloadFlag(task.payload, "autonomousPaperEngine") === true
   )));

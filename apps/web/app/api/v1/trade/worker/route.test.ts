@@ -197,7 +197,7 @@ describe("POST /api/v1/trade/worker", () => {
     }
   });
 
-  it("disables account-scoped autonomous paper through the watchlist scan task payload", async () => {
+  it("disables account-scoped autonomous paper through the autonomous scanner task", async () => {
     const res = await POST(jsonRequest({
       action: "disable-autonomous-paper",
       accountId: "acct-1",

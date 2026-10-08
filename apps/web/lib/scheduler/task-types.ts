@@ -12,7 +12,6 @@ export const ACCOUNT_SCHEDULED_TASK_TYPES = [
   "account.order-monitor.tick",
   "account.equity-snapshot.tick",
   "account.live-account-sync.tick",
-  "account.watchlist-scan.tick",
   "account.autonomous-paper-engine.tick",
 ] as const;
 

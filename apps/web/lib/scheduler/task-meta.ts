@@ -13,12 +13,8 @@ export const TASK_HANDLER_META = {
     label: "Live Account Sync",
     description: "Syncs live account balances and positions from SnapTrade",
   },
-  "account.watchlist-scan.tick": {
-    label: "Watchlist Scanner",
-    description: "Scans watchlists and generates trade signals",
-  },
   "account.autonomous-paper-engine.tick": {
     label: "Autonomous Paper Engine",
-    description: "Runs the autonomous paper trading engine with daily journal reports",
+    description: "Scans watchlists and runs the autonomous paper trading engine with daily journal reports",
   },
 } as const satisfies Record<AccountScheduledTaskType, { label: string; description: string }>;

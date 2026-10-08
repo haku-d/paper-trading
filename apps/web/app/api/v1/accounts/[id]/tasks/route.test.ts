@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({
     scheduledTask: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
+      upsert: vi.fn(),
     },
   },
 }));
@@ -57,7 +58,7 @@ describe("GET /api/v1/accounts/[id]/tasks", () => {
     mockPrisma.scheduledTask.findMany.mockResolvedValue([
       {
         id: "task-1",
-        type: "account.watchlist-scan.tick",
+        type: "account.autonomous-paper-engine.tick",
         status: "scheduled",
         enabled: true,
         lastRunAt: null,
@@ -72,9 +73,10 @@ describe("GET /api/v1/accounts/[id]/tasks", () => {
     });
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.tasks).toHaveLength(1);
-    expect(json.tasks[0].type).toBe("account.watchlist-scan.tick");
-    expect(json.tasks[0].meta.label).toBe("Watchlist Scanner");
+    expect(json.tasks).toHaveLength(4);
+    const task = json.tasks.find((item: { type: string }) => item.type === "account.autonomous-paper-engine.tick");
+    expect(task?.meta.label).toBe("Autonomous Paper Engine");
+    expect(task?.phantom).toBe(false);
   });
 
   it("returns 404 when account not found", async () => {
@@ -97,7 +99,7 @@ describe("PATCH /api/v1/accounts/[id]/tasks", () => {
     mockAuth.mockResolvedValue(null);
     const { PATCH } = await import("./route");
     const res = await PATCH(
-      new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ taskType: "account.watchlist-scan.tick", enabled: false }) }),
+      new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ taskType: "account.autonomous-paper-engine.tick", enabled: false }) }),
       { params: Promise.resolve({ id: "acct-1" }) },
     );
     expect(res.status).toBe(401);
@@ -113,39 +115,47 @@ describe("PATCH /api/v1/accounts/[id]/tasks", () => {
       new Request("http://localhost", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskType: "account.watchlist-scan.tick", enabled: false }),
+        body: JSON.stringify({ taskType: "account.autonomous-paper-engine.tick", enabled: false }),
       }),
       { params: Promise.resolve({ id: "acct-1" }) },
     );
     expect(res.status).toBe(200);
     expect(mockPrisma.scheduledTask.updateMany).toHaveBeenCalledWith({
-      where: { accountId: "acct-1", type: "account.watchlist-scan.tick", userId: "user-1" },
-      data: { enabled: false, lockedAt: null, lockedBy: null },
+      where: { accountId: "acct-1", type: "account.autonomous-paper-engine.tick", userId: "user-1" },
+      data: { enabled: false },
     });
   });
 
   it("reenables a task and resets status", async () => {
     mockSession();
     mockAccount();
-    mockPrisma.scheduledTask.updateMany.mockResolvedValue({ count: 1 } as never);
+    mockPrisma.scheduledTask.upsert.mockResolvedValue({} as never);
 
     const { PATCH } = await import("./route");
     const res = await PATCH(
       new Request("http://localhost", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskType: "account.watchlist-scan.tick", enabled: true }),
+        body: JSON.stringify({ taskType: "account.autonomous-paper-engine.tick", enabled: true }),
       }),
       { params: Promise.resolve({ id: "acct-1" }) },
     );
     expect(res.status).toBe(200);
-    expect(mockPrisma.scheduledTask.updateMany).toHaveBeenCalledWith({
-      where: { accountId: "acct-1", type: "account.watchlist-scan.tick", userId: "user-1" },
-      data: { enabled: true, status: "scheduled", lastError: null, lockedAt: null, lockedBy: null },
-    });
+    expect(mockPrisma.scheduledTask.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { singletonKey: "system:user:user-1:account:acct-1:account.autonomous-paper-engine.tick" },
+      create: expect.objectContaining({
+        type: "account.autonomous-paper-engine.tick",
+        userId: "user-1",
+        accountId: "acct-1",
+        enabled: true,
+        status: "scheduled",
+        singletonKey: "system:user:user-1:account:acct-1:account.autonomous-paper-engine.tick",
+      }),
+      update: { enabled: true, status: "scheduled", lastError: null, lockedAt: null, lockedBy: null },
+    }));
   });
 
-  it("returns 404 when task does not exist", async () => {
+  it("returns success when disabling a missing task", async () => {
     mockSession();
     mockAccount();
     mockPrisma.scheduledTask.updateMany.mockResolvedValue({ count: 0 } as never);
@@ -155,11 +165,11 @@ describe("PATCH /api/v1/accounts/[id]/tasks", () => {
       new Request("http://localhost", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ taskType: "account.watchlist-scan.tick", enabled: false }),
+        body: JSON.stringify({ taskType: "account.autonomous-paper-engine.tick", enabled: false }),
       }),
       { params: Promise.resolve({ id: "acct-1" }) },
     );
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
   });
 
   it("returns 422 for invalid task type", async () => {

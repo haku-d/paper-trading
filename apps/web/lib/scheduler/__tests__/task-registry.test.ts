@@ -25,7 +25,7 @@ const scannerMock = vi.mocked(runWatchlistScannerTick);
 function task(): ScheduledTaskRecord {
   return {
     id: "task-1",
-    type: "account.watchlist-scan.tick",
+    type: "account.autonomous-paper-engine.tick",
     status: "scheduled",
     enabled: true,
     userId: "user-1",
@@ -84,7 +84,7 @@ describe("scheduled autonomous scanner", () => {
     expect(result).toEqual({ nextRunAt: new Date("2026-10-01T11:30:00.000Z") });
   });
 
-  it("does not generate a daily report for non-autonomous watchlist scans", async () => {
+  it("does not generate a daily report for non-autonomous scanner ticks", async () => {
     sessionMock.mockReturnValue({
       venue: "XTSE",
       timezone: "America/Toronto",

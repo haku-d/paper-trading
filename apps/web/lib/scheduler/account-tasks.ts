@@ -6,7 +6,6 @@ export const DEFAULT_ACCOUNT_TASK_INTERVALS_MS: Record<AccountScheduledTaskType,
   "account.order-monitor.tick": 5_000,
   "account.equity-snapshot.tick": 15 * 60_000,
   "account.live-account-sync.tick": 5 * 60_000,
-  "account.watchlist-scan.tick": 60_000,
   "account.autonomous-paper-engine.tick": 60_000,
 };
 
@@ -15,8 +14,32 @@ type AccountDelegate = {
   findMany(args: unknown): Promise<Array<{ id: string; userId: string; mode?: string }>>;
 };
 
+type ScheduledTaskDelegate = {
+  updateMany(args: unknown): Promise<{ count: number }>;
+};
+
 function accountDelegate(): AccountDelegate {
   return (prisma as unknown as { account: AccountDelegate }).account;
+}
+
+function scheduledTaskDelegate(): ScheduledTaskDelegate {
+  return (prisma as unknown as { scheduledTask: ScheduledTaskDelegate }).scheduledTask;
+}
+
+async function disableLegacyWatchlistScanTask(input: { userId: string; accountId: string }): Promise<number> {
+  const result = await scheduledTaskDelegate().updateMany({
+    where: {
+      userId: input.userId,
+      accountId: input.accountId,
+      type: "account.watchlist-scan.tick",
+    },
+    data: {
+      enabled: false,
+      lockedAt: null,
+      lockedBy: null,
+    },
+  });
+  return result.count;
 }
 
 export async function ensureAccountExecutionTasks(input: {
@@ -34,9 +57,9 @@ export async function ensureAccountExecutionTasks(input: {
   const orderDispatch = input.orderDispatch ?? true;
   const equitySnapshots = input.equitySnapshots ?? true;
   const liveAccountSync = input.liveAccountSync ?? true;
-  const watchlistScanner = Boolean(input.shadowScanner || input.autonomousPaperEngine);
+  const scannerEnabled = Boolean(input.shadowScanner || input.autonomousPaperEngine);
   const baseTypes: AccountScheduledTaskType[] = [];
-  const disabledTypes: AccountScheduledTaskType[] = ["account.autonomous-paper-engine.tick"];
+  const disabledTypes: AccountScheduledTaskType[] = [];
 
   if (orderDispatch) {
     baseTypes.push("account.order-monitor.tick");
@@ -53,10 +76,10 @@ export async function ensureAccountExecutionTasks(input: {
   } else {
     disabledTypes.push("account.live-account-sync.tick");
   }
-  if (watchlistScanner) {
-    baseTypes.push("account.watchlist-scan.tick");
+  if (scannerEnabled) {
+    baseTypes.push("account.autonomous-paper-engine.tick");
   } else {
-    disabledTypes.push("account.watchlist-scan.tick");
+    disabledTypes.push("account.autonomous-paper-engine.tick");
   }
   const tasks = baseTypes.map((type) => ensureRecurringTask({
     type,
@@ -64,7 +87,7 @@ export async function ensureAccountExecutionTasks(input: {
     accountId: input.accountId,
     intervalMs: DEFAULT_ACCOUNT_TASK_INTERVALS_MS[type],
     singletonKey: accountTaskKey({ userId: input.userId, accountId: input.accountId, type }),
-    payload: type === "account.watchlist-scan.tick"
+    payload: type === "account.autonomous-paper-engine.tick"
       ? {
         autonomousPaperEngine: Boolean(input.autonomousPaperEngine),
         ...(input.autonomousPaperStartTime ? { autonomousPaperStartTime: input.autonomousPaperStartTime } : {}),
@@ -82,6 +105,10 @@ export async function ensureAccountExecutionTasks(input: {
       accountId: input.accountId,
       enabled: false,
       types: disabledTypes,
+    }),
+    disableLegacyWatchlistScanTask({
+      userId: input.userId,
+      accountId: input.accountId,
     }),
   ]);
 }
