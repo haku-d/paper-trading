@@ -4,7 +4,7 @@
 
 Replay one completed XTSE session for one CAD `.TO` symbol using a strict `trading-profile.v2` JSON snapshot. This is a separate simulator, not a historical invocation of the account-backed dispatcher. It does not look up or activate profiles, write journals/orders, or use the market-data DB cache. Existing v1 replay and profile settings are unchanged.
 
-Production's score feature builder is shared through `v2-chart-features.ts`, preserving its existing behavior. The replay uses `decideV2Entry`, regime classification, chart quality, risk evaluation and bar-state-machine exits. Execution/account state is simulated in memory.
+Production's score feature builder is shared through `v2-chart-features.ts`; ATR/price is converted to percentage points to match the momentum scorer's thresholds. The replay uses `decideV2Entry`, regime classification, chart quality, risk evaluation and bar-state-machine exits. Execution/account state is simulated in memory.
 
 ## Run
 
@@ -38,8 +38,8 @@ Pretty output includes entry/rejection/exit decisions, scores, regime/gap, reaso
 
 ## Important limitations
 
-- **Known production ATR mismatch:** the shared builder supplies ATR/price as a fraction, while the momentum scorer uses percentage-point thresholds (for example, `0.35`). Realistic candles can therefore produce `SCORE_INELIGIBLE`. This replay deliberately preserves and reports that behavior; it does not silently repair production scoring. Mechanics tests use an explicit test-only ATR fixture to reach fills and exits.
-- Simulation is not production execution parity: stops use one ATR/minimum stop bps and targets use fixed 2R. There are no structural plan persistence, partial runners, chart-out exits or profit-protection overlays.
+- ATR scoring uses percentage points consistently: an ATR/price ratio of `0.008` is supplied to the scorer as `0.8` (0.8%). This corrects the former fractional-input mismatch. A passing score still does not imply an entry; setup, regime, quality, risk, session and fill checks remain in force.
+- Simulation is not production execution parity: stops use one ATR/minimum stop bps and targets use fixed 2R with a small rounding buffer. A profile requiring more than 2R will reject the simulated target; keep the configured minimum reward/risk consistent with the selected exit model. There are no structural plan persistence, partial runners, chart-out exits or profit-protection overlays.
 - Next-open fills apply adverse slippage (default 5 bps) and profile commissions. Stop gaps fill at the worse open; stops win ambiguous stop/target candles. Exact intrabar execution times are unknown and tagged in trade output.
 - Historical spreads and corporate actions are not fetched by the CLI. Quality policy handles missing spreads; production score currently assumes 8 bps. No supplied corporate-action events means none are known, not proof that none occurred.
 - Production score retains placeholder structure/participation features. Production gap gates do not honor every profile knob. Regime uses only the first benchmark with session intraday EMAs; no proxy fallback is simulated.

@@ -9,7 +9,12 @@
             "maxPriceCad": 50,
             "minAdv20Shares": 300000,
             "minMedianDollarVolumeCad": 2000000,
-            "requiredDailyBars": 20
+            "requiredDailyBars": 20,
+            "exclusionReasons": {
+                "pendingCorporateAction": true,
+                "recentSplitDays": 5,
+                "haltOrResumeAnomaly": true
+            }
         },
         "dataQuality": {
             "maxQuoteAgeMs": 60000,
@@ -21,13 +26,22 @@
             "momentum": {
                 "minRvol": 0.8,
                 "minDailyChangePct": 0.3,
-                "minQuoteVolumeShares": 25000
+                "minQuoteVolumeShares": 25000,
+                "minSessionChangePct": 0.5,
+                "allowGapDownRecovery": true
             },
             "breakoutCandidate": {
                 "resistanceAtrTolerance": 0.5,
                 "minHeadroomPct": 0.8,
                 "minRvol": 0.8,
                 "maxAtrClosePct": 6
+            },
+            "regime": {
+                "proxySymbols": ["XIU.TO", "^GSPTSE", "CL.FUT"],
+                "minBarsForClassification": 20,
+                "emaShortPeriod": 20,
+                "emaLongPeriod": 50,
+                "negativeSessionChangePct": -0.3
             }
         },
         "setups": {
@@ -64,7 +78,10 @@
                 ],
                 "requireAnyScannerPassed": false,
                 "riskMultiplier": 0.5
-            }
+            },
+            "minScoreSupportive": 75,
+            "minScoreNeutral": 80,
+            "noEntriesHostile": true
         },
         "session": {
             "entryStartMinutes": 580,
@@ -101,6 +118,12 @@
                     "healthyVolume": true,
                     "profitThresholdBps": 25
                 }
+            },
+            "barStateMachine": {
+                "baseWindowBars": 3,
+                "maxExtensions": 2,
+                "bar1FailureRiskMultiple": 0.5,
+                "bar2NoProgressMfeRMultiple": 0.25
             }
         },
         "risk": {
@@ -114,7 +137,12 @@
             "maxLiquidityParticipationPct": 2,
             "maxSectorExposurePct": 50,
             "maxEntryGapBps": 100,
-            "maxSlippageBps": 35
+            "maxSlippageBps": 35,
+            "absoluteRiskPerTradeCad": 15,
+            "consecutiveLossLockCount": 3,
+            "maxEntryGapAbsolutePct": 8,
+            "elevatedGapBandMinPct": 3,
+            "elevatedGapBandMaxPct": 8
         }
     },
     "version": {
