@@ -1,0 +1,4762 @@
+{
+  "policy": {
+    "schemaVersion": "v2-calibration-liquidity-sample.v1",
+    "date": "2026-08-24",
+    "freezeAt": "2026-08-24T13:30:00.000Z",
+    "venue": "XTSE",
+    "timezone": "America/Toronto",
+    "originalUniverseSize": 96,
+    "candidateCount": 96,
+    "sampleSize": 20,
+    "minPriceCad": 1,
+    "maxPriceCad": 50,
+    "minAdv20Shares": 300000,
+    "minMedianDollarVolumeCad": 2000000,
+    "requiredDailyBars": 20,
+    "expectedSessionDates": [
+      "2026-07-24",
+      "2026-07-27",
+      "2026-07-28",
+      "2026-07-29",
+      "2026-07-30",
+      "2026-07-31",
+      "2026-08-04",
+      "2026-08-05",
+      "2026-08-06",
+      "2026-08-07",
+      "2026-08-10",
+      "2026-08-11",
+      "2026-08-12",
+      "2026-08-13",
+      "2026-08-14",
+      "2026-08-17",
+      "2026-08-18",
+      "2026-08-19",
+      "2026-08-20",
+      "2026-08-21"
+    ],
+    "ranking": [
+      "MEDIAN_DAILY_DOLLAR_VOLUME_DESC",
+      "ADV_DESC",
+      "NORMALIZED_SYMBOL_ASC"
+    ],
+    "selectionInputs": "PRIOR_COMPLETED_DAILY_OHLCV_ONLY"
+  },
+  "evidence": [
+    {
+      "symbol": "ABX.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 65.55999755859375,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4647140,
+        "medianDollarVolumeCad": 243541803.54804993,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "AC.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 28.760000228881836,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2951125,
+        "medianDollarVolumeCad": 65277141.91303253,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "AG.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 29.06999969482422,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1912485,
+        "medianDollarVolumeCad": 41756315.490722656,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "AP-UN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 9.199999809265137,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 654090,
+        "medianDollarVolumeCad": 4845147.981595993,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "AQN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 7.860000133514404,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2610315,
+        "medianDollarVolumeCad": 19777616.773939133,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ARG.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 8.0600004196167,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 720530,
+        "medianDollarVolumeCad": 4800347.5742816925,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ATD.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 85.66000366210938,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1500125,
+        "medianDollarVolumeCad": 117657982.3551178,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ATH.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 11.09000015258789,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2131700,
+        "medianDollarVolumeCad": 20868284.153461456,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ATZ.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 131.19000244140625,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 683410,
+        "medianDollarVolumeCad": 87887476.58843994,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BAM.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 71.97000122070312,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1427005,
+        "medianDollarVolumeCad": 93724700.38375854,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BB.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 11.09000015258789,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2730975,
+        "medianDollarVolumeCad": 29467470.202064514,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BCE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 32.650001525878906,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4422165,
+        "medianDollarVolumeCad": 124975252.69298553,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BMO.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 240.25,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2557245,
+        "medianDollarVolumeCad": 558887250.8895874,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BN.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 57.400001525878906,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2910845,
+        "medianDollarVolumeCad": 170837054.9955368,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BNS.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 120.56999969482422,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3154395,
+        "medianDollarVolumeCad": 378912719.3965912,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BTE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 6.610000133514404,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3694040,
+        "medianDollarVolumeCad": 20263136.99362278,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "BTO.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 7.610000133514404,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 5053675,
+        "medianDollarVolumeCad": 26980184.160256386,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CJ.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 12.050000190734863,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 989100,
+        "medianDollarVolumeCad": 10282291.54458046,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CM.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 160.32000732421875,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2110300,
+        "medianDollarVolumeCad": 321503768.32351685,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CNQ.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 70.80999755859375,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 7585545,
+        "medianDollarVolumeCad": 464803839.10541534,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CS.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 16.079999923706055,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3224655,
+        "medianDollarVolumeCad": 47985385.96696854,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CU.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 51.70000076293945,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 755860,
+        "medianDollarVolumeCad": 34053902.701187134,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CVE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 45.38999938964844,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4840670,
+        "medianDollarVolumeCad": 193770840.61336517,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CVO.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_ADV",
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 4.510000228881836,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 186870,
+        "medianDollarVolumeCad": 510705.4982662201,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "CVVY.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 1.8700000047683716,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 606280,
+        "medianDollarVolumeCad": 1011461.4997088909,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "DIAM.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_ADV",
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.019999999552965164,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 242520,
+        "medianDollarVolumeCad": 2229.999950155616,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "DML.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 4.809999942779541,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3453130,
+        "medianDollarVolumeCad": 12847811.055088043,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "DND.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.7400000095367432,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 315810,
+        "medianDollarVolumeCad": 139097.49927818775,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "DPM.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 70.1500015258789,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 824435,
+        "medianDollarVolumeCad": 43757228.97415161,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "DSV.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 11.869999885559082,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2441530,
+        "medianDollarVolumeCad": 26366356.344366074,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "EDR.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 14.619999885559082,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 919880,
+        "medianDollarVolumeCad": 11984674.61695671,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "EFN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 27.610000610351562,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 890425,
+        "medianDollarVolumeCad": 22620061.70578003,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "EMA.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 69.0199966430664,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1292210,
+        "medianDollarVolumeCad": 96691335.09979248,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ENB.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 69.54000091552734,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 12140435,
+        "medianDollarVolumeCad": 912590358.8432312,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "EQX.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 18.6200008392334,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 5879870,
+        "medianDollarVolumeCad": 70562870.30963898,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "FF.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.9399999976158142,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4337815,
+        "medianDollarVolumeCad": 3076909.0704858303,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "FM.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 47.5099983215332,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2605835,
+        "medianDollarVolumeCad": 104065825.63552856,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "FTG.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_ADV",
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 21.780000686645508,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 52870,
+        "medianDollarVolumeCad": 1101100.0347137451,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "FTS.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 75.58999633789062,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1621605,
+        "medianDollarVolumeCad": 116880493.89915466,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "GENM.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.800000011920929,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 663522.8500000001,
+        "medianDollarVolumeCad": 489809.593118459,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "GLO.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.550000011920929,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1292145,
+        "medianDollarVolumeCad": 630421.9957888126,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "GRGD.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 60.029998779296875,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 398455,
+        "medianDollarVolumeCad": 20428579.977989197,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HBM.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 41.349998474121094,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2432660,
+        "medianDollarVolumeCad": 89224859.48677063,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HIVE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 4.150000095367432,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2896575,
+        "medianDollarVolumeCad": 9644071.452355385,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HMMC.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 7.789999961853027,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 746845,
+        "medianDollarVolumeCad": 3988731.97889328,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HR-UN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 10.149999618530273,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1071135,
+        "medianDollarVolumeCad": 8156855.412197113,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HSLV.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 7.320000171661377,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 453040,
+        "medianDollarVolumeCad": 2794070.4686164856,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HSTR.TO",
+      "eligible": false,
+      "reasons": [
+        "DAILY_HISTORY_UNAVAILABLE"
+      ],
+      "completedHistoryCount": 0,
+      "windowSessionDates": [],
+      "latestCompletedSessionDate": null,
+      "latestCompletedCloseCad": null,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 0,
+        "completedHistoryCount": 0,
+        "requiredCount": 20,
+        "windowCount": 0,
+        "advShares": null,
+        "medianDollarVolumeCad": null,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "HUT.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 111.30000305175781,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 488025,
+        "medianDollarVolumeCad": 63264767.37213135,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "IMG.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 29.06999969482422,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1965225,
+        "medianDollarVolumeCad": 37039545.174217224,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "IVN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 12.369999885559082,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4451150,
+        "medianDollarVolumeCad": 51154918.66970062,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "K.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 45.040000915527344,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3651460,
+        "medianDollarVolumeCad": 119514846.04110718,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "KEEL.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 4.559999942779541,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4628005,
+        "medianDollarVolumeCad": 22629736.665725708,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "KEY.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 58.709999084472656,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1029455,
+        "medianDollarVolumeCad": 54423046.644210815,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "KNT.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 30.219999313354492,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 754225,
+        "medianDollarVolumeCad": 20968108.972644806,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "L.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 60.529998779296875,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1306250,
+        "medianDollarVolumeCad": 72132339.90688324,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "LAC.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 4.329999923706055,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 956315,
+        "medianDollarVolumeCad": 3831426.539850235,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "LGD.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 1.9299999475479126,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1342685,
+        "medianDollarVolumeCad": 2331326.448458433,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "LUG.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 100.80000305175781,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 586110,
+        "medianDollarVolumeCad": 45264819.01359558,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "LUN.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 38.06999969482422,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2364840,
+        "medianDollarVolumeCad": 84974489.95304108,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "MFC.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 58.61000061035156,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 6148960,
+        "medianDollarVolumeCad": 320208727.0122528,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "NG.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 12.020000457763672,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 632635,
+        "medianDollarVolumeCad": 5928344.062232971,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "NPI.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 21.34000015258789,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1078985,
+        "medianDollarVolumeCad": 21038437.39757538,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "NTR.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 103.70999908447266,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1302540,
+        "medianDollarVolumeCad": 124050341.69883728,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "NXE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 14.90999984741211,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2054490,
+        "medianDollarVolumeCad": 24102051.518535614,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "OGC.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 42.75,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 980705,
+        "medianDollarVolumeCad": 36540343.56460571,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "OM.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 1.7999999523162842,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1332865,
+        "medianDollarVolumeCad": 1639799.4985342026,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "ORE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 2.799999952316284,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2066585,
+        "medianDollarVolumeCad": 4513621.515822411,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "OTEX.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 33.970001220703125,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1293525,
+        "medianDollarVolumeCad": 37891810.81600189,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "PAAS.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 73.06999969482422,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1058365,
+        "medianDollarVolumeCad": 60639081.773757935,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "POW.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 91.38999938964844,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1663170,
+        "medianDollarVolumeCad": 154905675.0366211,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "PPL.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 67.08000183105469,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1834180,
+        "medianDollarVolumeCad": 118653988.89808655,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "QBR-B.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 61.790000915527344,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1261805,
+        "medianDollarVolumeCad": 72370320.25718689,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "QSR.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 111.11000061035156,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 649365,
+        "medianDollarVolumeCad": 58751102.734375,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "RBA.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 119.7699966430664,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 465045,
+        "medianDollarVolumeCad": 51191927.39868164,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 49.939998626708984,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2011805,
+        "medianDollarVolumeCad": 100407321.85649872,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "RY.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 282.3699951171875,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 3218345,
+        "medianDollarVolumeCad": 799800713.25531,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "S.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.4000000059604645,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 5056275,
+        "medianDollarVolumeCad": 685162.5070035458,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "SCZ.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_ADV"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 13.270000457763672,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 255805,
+        "medianDollarVolumeCad": 2864221.971845627,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "SHOP.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 205.6300048828125,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2452500,
+        "medianDollarVolumeCad": 410852402.7786255,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "SLVR.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME",
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 0.9800000190734863,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 898770,
+        "medianDollarVolumeCad": 844287.0199978352,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "SSRM.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 52.02000045776367,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 445655,
+        "medianDollarVolumeCad": 16173471.626281738,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "SU.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 94.25,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4726705,
+        "medianDollarVolumeCad": 409382862.1974945,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "T.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 13.609999656677246,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 11516130,
+        "medianDollarVolumeCad": 115856991.56856537,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TA.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 16.809999465942383,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2031150,
+        "medianDollarVolumeCad": 35358129.81462479,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TD.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 161.24000549316406,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 4011330,
+        "medianDollarVolumeCad": 633551311.0290527,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TECK-B.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 95.30000305175781,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1017337.8500000002,
+        "medianDollarVolumeCad": 83662537.24695206,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TKO.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 12.640000343322754,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1304255,
+        "medianDollarVolumeCad": 14364234.672832489,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TLG.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 2.190000057220459,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1565100,
+        "medianDollarVolumeCad": 3000483.8831722736,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TLRY.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 6.670000076293945,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 623600,
+        "medianDollarVolumeCad": 3791916.967821121,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TOU.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 62.279998779296875,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1863790,
+        "medianDollarVolumeCad": 110530518.24531555,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TRP.TO",
+      "eligible": false,
+      "reasons": [
+        "PRICE_OUTSIDE_MANDATE"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 85.44000244140625,
+      "pricePassed": false,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 2925540,
+        "medianDollarVolumeCad": 242803605.50308228,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TSK.TO",
+      "eligible": false,
+      "reasons": [
+        "LIQUIDITY_BELOW_DOLLAR_VOLUME"
+      ],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 1.6299999952316284,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 409885,
+        "medianDollarVolumeCad": 496302.50893831253,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "TVE.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 13.779999732971191,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1838320,
+        "medianDollarVolumeCad": 23182769.495677948,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "VET.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 17.510000228881836,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 1248685,
+        "medianDollarVolumeCad": 19104415.744018555,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    },
+    {
+      "symbol": "WCP.TO",
+      "eligible": true,
+      "reasons": [],
+      "completedHistoryCount": 102,
+      "windowSessionDates": [
+        "2026-07-24",
+        "2026-07-27",
+        "2026-07-28",
+        "2026-07-29",
+        "2026-07-30",
+        "2026-07-31",
+        "2026-08-04",
+        "2026-08-05",
+        "2026-08-06",
+        "2026-08-07",
+        "2026-08-10",
+        "2026-08-11",
+        "2026-08-12",
+        "2026-08-13",
+        "2026-08-14",
+        "2026-08-17",
+        "2026-08-18",
+        "2026-08-19",
+        "2026-08-20",
+        "2026-08-21"
+      ],
+      "latestCompletedSessionDate": "2026-08-21",
+      "latestCompletedCloseCad": 18.139999389648438,
+      "pricePassed": true,
+      "liquidity": {
+        "historyCount": 102,
+        "completedHistoryCount": 102,
+        "requiredCount": 20,
+        "windowCount": 20,
+        "advShares": 5637160,
+        "medianDollarVolumeCad": 84764234.1791153,
+        "minAdvShares": 300000,
+        "minMedianDollarVolumeCad": 2000000
+      }
+    }
+  ],
+  "eligibleRanking": [
+    {
+      "rank": 1,
+      "symbol": "CVE.TO",
+      "medianDailyDollarVolumeCad": 193770840.61336517,
+      "advShares": 4840670
+    },
+    {
+      "rank": 2,
+      "symbol": "BCE.TO",
+      "medianDailyDollarVolumeCad": 124975252.69298553,
+      "advShares": 4422165
+    },
+    {
+      "rank": 3,
+      "symbol": "K.TO",
+      "medianDailyDollarVolumeCad": 119514846.04110718,
+      "advShares": 3651460
+    },
+    {
+      "rank": 4,
+      "symbol": "T.TO",
+      "medianDailyDollarVolumeCad": 115856991.56856537,
+      "advShares": 11516130
+    },
+    {
+      "rank": 5,
+      "symbol": "FM.TO",
+      "medianDailyDollarVolumeCad": 104065825.63552856,
+      "advShares": 2605835
+    },
+    {
+      "rank": 6,
+      "symbol": "RCI-B.TO",
+      "medianDailyDollarVolumeCad": 100407321.85649872,
+      "advShares": 2011805
+    },
+    {
+      "rank": 7,
+      "symbol": "HBM.TO",
+      "medianDailyDollarVolumeCad": 89224859.48677063,
+      "advShares": 2432660
+    },
+    {
+      "rank": 8,
+      "symbol": "LUN.TO",
+      "medianDailyDollarVolumeCad": 84974489.95304108,
+      "advShares": 2364840
+    },
+    {
+      "rank": 9,
+      "symbol": "WCP.TO",
+      "medianDailyDollarVolumeCad": 84764234.1791153,
+      "advShares": 5637160
+    },
+    {
+      "rank": 10,
+      "symbol": "EQX.TO",
+      "medianDailyDollarVolumeCad": 70562870.30963898,
+      "advShares": 5879870
+    },
+    {
+      "rank": 11,
+      "symbol": "AC.TO",
+      "medianDailyDollarVolumeCad": 65277141.91303253,
+      "advShares": 2951125
+    },
+    {
+      "rank": 12,
+      "symbol": "IVN.TO",
+      "medianDailyDollarVolumeCad": 51154918.66970062,
+      "advShares": 4451150
+    },
+    {
+      "rank": 13,
+      "symbol": "CS.TO",
+      "medianDailyDollarVolumeCad": 47985385.96696854,
+      "advShares": 3224655
+    },
+    {
+      "rank": 14,
+      "symbol": "AG.TO",
+      "medianDailyDollarVolumeCad": 41756315.490722656,
+      "advShares": 1912485
+    },
+    {
+      "rank": 15,
+      "symbol": "OTEX.TO",
+      "medianDailyDollarVolumeCad": 37891810.81600189,
+      "advShares": 1293525
+    },
+    {
+      "rank": 16,
+      "symbol": "IMG.TO",
+      "medianDailyDollarVolumeCad": 37039545.174217224,
+      "advShares": 1965225
+    },
+    {
+      "rank": 17,
+      "symbol": "OGC.TO",
+      "medianDailyDollarVolumeCad": 36540343.56460571,
+      "advShares": 980705
+    },
+    {
+      "rank": 18,
+      "symbol": "TA.TO",
+      "medianDailyDollarVolumeCad": 35358129.81462479,
+      "advShares": 2031150
+    },
+    {
+      "rank": 19,
+      "symbol": "BB.TO",
+      "medianDailyDollarVolumeCad": 29467470.202064514,
+      "advShares": 2730975
+    },
+    {
+      "rank": 20,
+      "symbol": "BTO.TO",
+      "medianDailyDollarVolumeCad": 26980184.160256386,
+      "advShares": 5053675
+    },
+    {
+      "rank": 21,
+      "symbol": "DSV.TO",
+      "medianDailyDollarVolumeCad": 26366356.344366074,
+      "advShares": 2441530
+    },
+    {
+      "rank": 22,
+      "symbol": "NXE.TO",
+      "medianDailyDollarVolumeCad": 24102051.518535614,
+      "advShares": 2054490
+    },
+    {
+      "rank": 23,
+      "symbol": "TVE.TO",
+      "medianDailyDollarVolumeCad": 23182769.495677948,
+      "advShares": 1838320
+    },
+    {
+      "rank": 24,
+      "symbol": "KEEL.TO",
+      "medianDailyDollarVolumeCad": 22629736.665725708,
+      "advShares": 4628005
+    },
+    {
+      "rank": 25,
+      "symbol": "EFN.TO",
+      "medianDailyDollarVolumeCad": 22620061.70578003,
+      "advShares": 890425
+    },
+    {
+      "rank": 26,
+      "symbol": "NPI.TO",
+      "medianDailyDollarVolumeCad": 21038437.39757538,
+      "advShares": 1078985
+    },
+    {
+      "rank": 27,
+      "symbol": "KNT.TO",
+      "medianDailyDollarVolumeCad": 20968108.972644806,
+      "advShares": 754225
+    },
+    {
+      "rank": 28,
+      "symbol": "ATH.TO",
+      "medianDailyDollarVolumeCad": 20868284.153461456,
+      "advShares": 2131700
+    },
+    {
+      "rank": 29,
+      "symbol": "BTE.TO",
+      "medianDailyDollarVolumeCad": 20263136.99362278,
+      "advShares": 3694040
+    },
+    {
+      "rank": 30,
+      "symbol": "AQN.TO",
+      "medianDailyDollarVolumeCad": 19777616.773939133,
+      "advShares": 2610315
+    },
+    {
+      "rank": 31,
+      "symbol": "VET.TO",
+      "medianDailyDollarVolumeCad": 19104415.744018555,
+      "advShares": 1248685
+    },
+    {
+      "rank": 32,
+      "symbol": "TKO.TO",
+      "medianDailyDollarVolumeCad": 14364234.672832489,
+      "advShares": 1304255
+    },
+    {
+      "rank": 33,
+      "symbol": "DML.TO",
+      "medianDailyDollarVolumeCad": 12847811.055088043,
+      "advShares": 3453130
+    },
+    {
+      "rank": 34,
+      "symbol": "EDR.TO",
+      "medianDailyDollarVolumeCad": 11984674.61695671,
+      "advShares": 919880
+    },
+    {
+      "rank": 35,
+      "symbol": "CJ.TO",
+      "medianDailyDollarVolumeCad": 10282291.54458046,
+      "advShares": 989100
+    },
+    {
+      "rank": 36,
+      "symbol": "HIVE.TO",
+      "medianDailyDollarVolumeCad": 9644071.452355385,
+      "advShares": 2896575
+    },
+    {
+      "rank": 37,
+      "symbol": "HR-UN.TO",
+      "medianDailyDollarVolumeCad": 8156855.412197113,
+      "advShares": 1071135
+    },
+    {
+      "rank": 38,
+      "symbol": "NG.TO",
+      "medianDailyDollarVolumeCad": 5928344.062232971,
+      "advShares": 632635
+    },
+    {
+      "rank": 39,
+      "symbol": "AP-UN.TO",
+      "medianDailyDollarVolumeCad": 4845147.981595993,
+      "advShares": 654090
+    },
+    {
+      "rank": 40,
+      "symbol": "ARG.TO",
+      "medianDailyDollarVolumeCad": 4800347.5742816925,
+      "advShares": 720530
+    },
+    {
+      "rank": 41,
+      "symbol": "ORE.TO",
+      "medianDailyDollarVolumeCad": 4513621.515822411,
+      "advShares": 2066585
+    },
+    {
+      "rank": 42,
+      "symbol": "HMMC.TO",
+      "medianDailyDollarVolumeCad": 3988731.97889328,
+      "advShares": 746845
+    },
+    {
+      "rank": 43,
+      "symbol": "LAC.TO",
+      "medianDailyDollarVolumeCad": 3831426.539850235,
+      "advShares": 956315
+    },
+    {
+      "rank": 44,
+      "symbol": "TLRY.TO",
+      "medianDailyDollarVolumeCad": 3791916.967821121,
+      "advShares": 623600
+    },
+    {
+      "rank": 45,
+      "symbol": "TLG.TO",
+      "medianDailyDollarVolumeCad": 3000483.8831722736,
+      "advShares": 1565100
+    },
+    {
+      "rank": 46,
+      "symbol": "HSLV.TO",
+      "medianDailyDollarVolumeCad": 2794070.4686164856,
+      "advShares": 453040
+    },
+    {
+      "rank": 47,
+      "symbol": "LGD.TO",
+      "medianDailyDollarVolumeCad": 2331326.448458433,
+      "advShares": 1342685
+    }
+  ],
+  "selectedSymbols": [
+    "CVE.TO",
+    "BCE.TO",
+    "K.TO",
+    "T.TO",
+    "FM.TO",
+    "RCI-B.TO",
+    "HBM.TO",
+    "LUN.TO",
+    "WCP.TO",
+    "EQX.TO",
+    "AC.TO",
+    "IVN.TO",
+    "CS.TO",
+    "AG.TO",
+    "OTEX.TO",
+    "IMG.TO",
+    "OGC.TO",
+    "TA.TO",
+    "BB.TO",
+    "BTO.TO"
+  ],
+  "status": "SELECTED",
+  "dailyInputs": [
+    {
+      "file": "tmp-v2-calibration-development-data/request-002.json",
+      "sha256": "002e050236b6e6e346a7f28e3c617175c48aaaa513489341cac785803b991380"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-004.json",
+      "sha256": "6a26462b24d678a3e82648b95a9ad3cd0e37aaceaa61db5308b8cd51fe5628ea"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-006.json",
+      "sha256": "dd89af31ef0415d23f7714c8a6fa8b9f08bf1c91c847f854f7859e70d3c92e0c"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-008.json",
+      "sha256": "ecd09ce0249ac800036e21bf661386f4688208ae4565db623bb30641626a6180"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-010.json",
+      "sha256": "fde41af1ffc9edb6a6dd46ec1cb2c410cedda5b993c14abaf20ddfbc1752b125"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-012.json",
+      "sha256": "e684b477e70739764de5060b33b29039a1926284670a411b614269c7113761f6"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-014.json",
+      "sha256": "a0680833873898f396fad54fa8a3ccbda44e37097bb957ec7ee926216566ac24"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-016.json",
+      "sha256": "dbc24eb14926e6de5ae585b58c116c97247fea381a812c5e6e565c42937709c2"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-018.json",
+      "sha256": "68c7b05a250a1a35f61956ae7518f371d07bc658c9a2b7f7fc800e6312b9f57f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-020.json",
+      "sha256": "924fa69c8389c4afd22f13e2e81f12c8a268a6736a92b444069cb044af77e988"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-022.json",
+      "sha256": "99ddb5f7c0ee1dd7e366516e22521585491603060f56ee3d1d10a6096fe429c0"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-024.json",
+      "sha256": "118459e15e0138f2ee083bc205502f6c77d2a4156ac67d6d33a62c535529f1df"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-026.json",
+      "sha256": "835b331a5e1055c243a32190264b21d588b1724ad50676a2659e7d4f422ebbf2"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-028.json",
+      "sha256": "ee16560c64f9ebcc066f74d0a40284e92f1342224838606ded02f914b95d006b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-030.json",
+      "sha256": "aaecf85c595cb0df90aacb3be4568aacb333a46294d27a7ae981bc58ebfeba14"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-032.json",
+      "sha256": "6d8270836ec4e8d6badb725dfa6b5c90d5b04c3e6f4f098ad3f6841fee76e643"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-034.json",
+      "sha256": "87db9181f4f4eda37d91c34e541dc40da285b66db27984585508c0a0e7923c74"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-036.json",
+      "sha256": "ad12fe205dc712bf99d91e17765b5da2bb57150bbd9c7bcb28c62342addc6994"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-038.json",
+      "sha256": "e592dc634c6dcb6220be64433015ea1432328fc127bed2a3bb29567906747670"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-040.json",
+      "sha256": "4a706d12c9dfe590c933e4b11242c374425e85b2570c8d1cf394a8a313f233ca"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-042.json",
+      "sha256": "239b8a544f5fc1524021d1c56eb5d785ba5de50deb63a756a35b91b0d291b1ae"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-044.json",
+      "sha256": "51c3832087bfc42305c5aa04387fb36f823445fcd03805f0391ec85d3dd7cd58"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-046.json",
+      "sha256": "982688646cec87f7fc9ae1a2a19be0c09c8dab79bc9463c38297472817582b5f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-048.json",
+      "sha256": "377939d25d3946e29499beb33815de1f38f7dfc00780e502ceb0728a255051eb"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-050.json",
+      "sha256": "c6849641dc3c4253aa8f4771c2f51a517e3c1371bcd3f350b2dda08f702a180d"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-052.json",
+      "sha256": "33a841bc5176639dd9fcfe71457151b3861195d54f4ce0c75dad2bc29f22822d"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-054.json",
+      "sha256": "6d29d9f81657714ce87b9cc55884c54cd397b6e674f4856de18d434f8b3ca9b1"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-056.json",
+      "sha256": "79463abfd0bcb370de91e78482a2caff8dbca900b2dc3dbe9f04d725b592594b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-058.json",
+      "sha256": "13188cf2e9c6f2a49b03af2500ad804835ec17475bab1dedbda770d62a8e7d0b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-060.json",
+      "sha256": "f6d6e5e6577160bf79b8e69ae8fec5fc58e50d1b568e7d2f80a176149d291653"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-062.json",
+      "sha256": "71d825cc50d6ffe89791d7f8a651bf296560957a5e40c24defac0098c22ea3f4"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-064.json",
+      "sha256": "a79d911130417629782f092cd6163e4646ca99b1932d2c9ef00b5d73d0c19ccf"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-066.json",
+      "sha256": "b97a0c645a6d55b096e028e8c299fe7c9c9868a4f29ce992babe888244d64403"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-068.json",
+      "sha256": "7b10e7bf86878f8d4b99df6df9bbbbf745a32760ad1204cee0b71f5a0e48fca6"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-070.json",
+      "sha256": "2f8ce720284082c088aa7c00cff62eb6af10f926621becbe9796a54c792731bd"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-072.json",
+      "sha256": "e6b21d67663a4761e7bfb15545b4f7929ccedc97320910376947a41481e58ec8"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-074.json",
+      "sha256": "a58c0aa936ded5eda7c3f78878c5e9883d59d2fbe6942e181e3a243f0fea8932"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-076.json",
+      "sha256": "e8f10fa79121288dd48704e853977a129e80516ad0cd670137f1876fc92ad709"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-078.json",
+      "sha256": "4f61647a811e1a128ce5528a24295a602e6668acd9a17016e323c7cc7ceece25"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-080.json",
+      "sha256": "be548a60be519f272ff791adaac5454022b371f25e677b07331c301d2cfc0496"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-082.json",
+      "sha256": "ad49fd3642cb46ae7cb2ed7c36b4956b8ab404100ffc502220fe5a71f14ccd2c"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-084.json",
+      "sha256": "d14d4a0b618bf060b347b263acf6674a2831946e1bf787352e35159c63c34e52"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-086.json",
+      "sha256": "201cfecff76d8d24fbd4f88a1a4af4d32826015479cb598b759018e913c496ac"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-088.json",
+      "sha256": "f27fab9f6b8e6d5e1b2e36e4bf4e59079717d77856c370ac837d97266b0497b4"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-090.json",
+      "sha256": "8e89c60ddda64c7f027ba22226320b2a5364dbec124721b4faf0c68cbd1ec95c"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-092.json",
+      "sha256": "7d462cfd255508788a6c9e9691d5463f34d83b564fb44af055a9ccde0088f5a2"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-094.json",
+      "sha256": "9995e34f9125b595baecc35f1db0ddcd7be6a89eb216fa78a1086a4994bff726"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-096.json",
+      "sha256": "5456d8aa79b73cc8eb60b297ae23b9587156226b1dbe7e9fd7e0bf79048be3ad"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-098.json",
+      "sha256": "791546091066c62e516b1fe887d7c6bff5a6471019cd90e3a09d80dae99a8154"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-100.json",
+      "sha256": "08c38181a84554f67de77535d0eb256f6ac3d300d2daa6fadcaa8f5d7a208446"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-102.json",
+      "sha256": "d9efe8b5dd7ca5515e1ec55e24fdb80ae2e3265d59d997e02553c811792fca29"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-104.json",
+      "sha256": "80f7bca5f0ba72893fd1a1448f8b0ec98ca0f719ce222b11c8cc223025dce2f9"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-106.json",
+      "sha256": "3fcd5d347cf98a56234a9e733cd39b9658a56a1b9d95d0b85a215d7252c6948b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-108.json",
+      "sha256": "5ad77e3c6950a8b64e1760a037421a1a9661e7c090532afa917ba694940d4a1a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-110.json",
+      "sha256": "9b8bc1334a544cf2ec52d9ee1ad8e2bd3f863a9b4a02ef64b6b5fb4bee884117"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-112.json",
+      "sha256": "dbeaff105563a88cd63c31fd01cb50772ee037b650ad32ed8f6aef2614fd48d3"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-114.json",
+      "sha256": "3a28196ec1e24002ac1f2fb5166648ea49e5f35a695ac7d48b89317e29b0ad25"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-116.json",
+      "sha256": "5d6aff1bd8853c0d85b09d40eb0871d1cd31d7cf5e3f692a087908c2ade8093a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-118.json",
+      "sha256": "f8d0ae5e55ac6cb0392358732831d2f545dc4db17147953a3a57262dd6859f5e"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-120.json",
+      "sha256": "4160a3610c8cd0816d6736342d1d19ec8d85e6850cbf7a100fc8588c371280e0"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-122.json",
+      "sha256": "e9e45ad6fea24445dfbee19da81c8b260203e1596f773994f7481c5866c6e84d"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-124.json",
+      "sha256": "0e5a7e06982fc12d8a3a9769672bab53440781abf8ba1b334859e48d7f4c588b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-126.json",
+      "sha256": "0ca5474a07cf03419d5f75c8b762a80718aaf56959b0639025ac08a823fe05f8"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-128.json",
+      "sha256": "dea244d46dfef0d3b7d4091b1237f3fa2f3dfcdd3607bf3f21197cf751d38169"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-130.json",
+      "sha256": "db21d9dc4bd5a6c3800f610086d63900d5bf8256186c4abb842142312a40c8d5"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-132.json",
+      "sha256": "0434df216b4b583fbbbadb2f2148cfa883678ef5ef2948909817bad9041e50c1"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-134.json",
+      "sha256": "ca752ce6bccd87f660983f3e01ffb4b3c23117484ab0acacb85f58362894b506"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-136.json",
+      "sha256": "c1b9251d316cf0ad8525c9929924b0016f13bbb21a77e95430b96c8ea2248d8e"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-138.json",
+      "sha256": "ba420962387950d170740497cedbd85946041d1f47fede430f3d04898587006f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-140.json",
+      "sha256": "9dddab84831c6ec554885ae07b6c70f337562d163eb1989156e76fe5529c037e"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-142.json",
+      "sha256": "d46449aa1ec0ef6b4a5c4c05bdab44896c249f1465fa0e887e30035732ca6f3b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-144.json",
+      "sha256": "34fa29f35eda46cfd19361559dbadc5f829ed1b1daa493489c895ab5e7570f7f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-146.json",
+      "sha256": "e625ff79d34ac6fe84aeddf955a50cb7ed4f4ff9dc58820742b8443b8ab7bfb4"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-148.json",
+      "sha256": "79048db2c075786c024da9e7e20929103341df05deb965485b4d4df26f1766c6"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-150.json",
+      "sha256": "302fbe631afe110b94d116c44037ee091a0f6f0cc4846b2e1d3fa382fbc00392"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-152.json",
+      "sha256": "bbdc14d3de2798f169aec10d130b1dc015447b45545d7dadf886e64f0bd10564"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-154.json",
+      "sha256": "4d2eefc25ab92529b2240b40f1719e02d6984aff4209b337d7920b94c78bd86f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-156.json",
+      "sha256": "b0c1ae1eb6b97bb03b52dd1a8fa81eea1600c7a70c9f97a1386bdf67811e86c3"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-158.json",
+      "sha256": "bc8a04250f2f701931b217c06fa06fc15e5d3e03b821186ddc847472d9b0e093"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-160.json",
+      "sha256": "750d8516e15175c9c543c68a9777c74ee7bb27e53824ff4a8dc642f32caf1386"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-162.json",
+      "sha256": "b66f2cfdf7ae04ebb0eb158484082f613e9f92cc38ce59c3cff24446f145833a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-164.json",
+      "sha256": "62c13ae66e00ae94f1f18859d935a45fcc970d61435ee86c51c95ba285970d9d"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-166.json",
+      "sha256": "86d63b00a90466a782233474d2030a946ad1fa7167dd36c3445d7a09f143800f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-168.json",
+      "sha256": "bf788829e15bdfb31176bbb40c901b39c8ac758ba66a5b1b6848ceb347346f2b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-170.json",
+      "sha256": "e5ac135c86b94af9143c750c2474947b4c129042e7f262eb4fad2b00057ad76a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-172.json",
+      "sha256": "d950a71e907ba971d29eec4f740795ed72da5c7545145af3778e5f18bea295e1"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-174.json",
+      "sha256": "a36b86c6c7a74eeac850981fe23722d764a6ed510d7e45220c2226b4246052e8"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-176.json",
+      "sha256": "c0b85b5cddf2e0264c390f76c4135cb04b4e29171dec98307c1b0612f125d403"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-178.json",
+      "sha256": "58719fbfc82f8b206e4277535c73b9798bc05cb056641be9ed07f3eb3566850a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-180.json",
+      "sha256": "c59425082936638060169683f2cc0cf03623e4ca5d7d3bea49269f9e4eee92c2"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-182.json",
+      "sha256": "3d7319a5585d4491a7581bb78766fac3a93c55df2577c587b28e7fa325c317a3"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-184.json",
+      "sha256": "57f235839f1729a18e804cbcd53567b0c89331406603e78a0ddfe822f2452855"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-186.json",
+      "sha256": "6fa8b979bf4ff94d1ed63373f8d8964c6ef5cbf1b2dce15f528abe27009f955f"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-188.json",
+      "sha256": "a4446233c3166c4641af2f5f3868c2b7c669e12976ac61cee5c4dc6c2c13e16b"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-190.json",
+      "sha256": "dce4c3a4764c94e9281dbe92dc77c56a5fbe1849c3dd779b4a12fc76c1fb3327"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/request-192.json",
+      "sha256": "9820715b37fef44857515b47bdd3c1c8ef12a5997e49f5e2ff897484a2463842"
+    }
+  ]
+}

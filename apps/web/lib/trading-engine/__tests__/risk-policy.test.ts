@@ -5,7 +5,7 @@ import {
   RiskDecisionSchema,
   RiskEvaluationInputSchema,
 } from "@/lib/trading-engine/risk-policy";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 
 const candidate = {
   analysisId: "analysis-1",
@@ -64,6 +64,19 @@ describe("risk policy contracts", () => {
     const result = RiskEvaluationInputSchema.safeParse(riskEvaluationInput);
 
     expect(result.success).toBe(true);
+  });
+
+  it("accepts the full v2 runtime snapshot without retagging or stripping fields", () => {
+    const result = RiskEvaluationInputSchema.parse({ ...riskEvaluationInput, profile: DEFAULT_TRADING_PROFILE_V2 });
+    expect(result.profile).toEqual(DEFAULT_TRADING_PROFILE_V2);
+  });
+
+  it("rejects incomplete v2 rather than filling required fields from defaults", () => {
+    const { regime: _regime, ...scanners } = DEFAULT_TRADING_PROFILE_V2.scanners;
+    expect(RiskEvaluationInputSchema.safeParse({
+      ...riskEvaluationInput,
+      profile: { ...DEFAULT_TRADING_PROFILE_V2, scanners },
+    }).success).toBe(false);
   });
 
   it("fails closed for unsupported account currency and invalid decimal inputs", () => {

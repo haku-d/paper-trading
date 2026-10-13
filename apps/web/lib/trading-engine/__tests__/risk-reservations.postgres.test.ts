@@ -4,7 +4,8 @@ import {
   clearEngineKillSwitch,
   reserveRiskForApprovedDecision,
 } from "@/lib/trading-engine/risk-reservations";
-import { RiskDecision } from "@/lib/trading-engine/risk-policy";
+import { RiskDecision, RiskEvaluationInputSchema } from "@/lib/trading-engine/risk-policy";
+import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
 
 const runPostgresIntegration = process.env.RUN_POSTGRES_INTEGRATION_TESTS === "1";
 const describePostgres = runPostgresIntegration ? describe : describe.skip;
@@ -34,6 +35,20 @@ const approvedDecision: RiskDecision = {
   expiresAt: expiresAt.toISOString(),
 };
 
+const riskContext = RiskEvaluationInputSchema.parse({
+  candidate: { analysisId: `${testRunId}:analysis`, userId: ids.userId, accountId: ids.accountId,
+    symbol: "SHOP.TO", strategyVersion: "chart-signal-v1", profileVersionId: ids.profileVersionId,
+    barTime: now.toISOString(), qualityPassed: true, score: 85 },
+  account: { id: ids.accountId, currency: "CAD", equity: "100000.0000", cashAvailable: "100000.0000" },
+  proposedTrade: { symbol: "SHOP.TO", direction: "long", entryPrice: "50.0000", stopPrice: "47.5000", targetPrice: "55.0000" },
+  portfolio: { openPositionCount: 0, openRiskAmount: "0.0000", grossExposureAmount: "0.0000",
+    symbolExposureAmount: "0.0000", sectorExposureAmount: "0.0000", dayRealizedPnl: "0.0000",
+    currentDrawdownPct: 0, consecutiveLosses: 0 },
+  liquidity: { averageDailyVolumeShares: 1000000 }, controls: { killSwitchActive: false, inputsStale: false },
+  profile: { ...DEFAULT_TRADING_PROFILE, profileId: ids.profileId, profileVersionId: ids.profileVersionId },
+  asOf: now.toISOString(),
+});
+
 async function cleanup(): Promise<void> {
   await prisma.$executeRawUnsafe('DELETE FROM "risk_reservations" WHERE "accountId" = $1', ids.accountId);
   await prisma.$executeRawUnsafe('DELETE FROM "daily_risk_states" WHERE "accountId" = $1', ids.accountId);
@@ -48,93 +63,98 @@ async function cleanup(): Promise<void> {
 }
 
 async function seedGraph(): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "User" ("id", "email", "timezone", "currency", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6)',
-    ids.userId,
-    `${testRunId}@example.test`,
-    "America/Toronto",
-    "CAD",
-    now,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "Account" ("id", "userId", "mode", "name", "currency", "cashBalance", "reservedCash", "initialBalance", "slippageBps", "active", "createdAt", "updatedAt") VALUES ($1, $2, $3::"AccountMode", $4, $5, $6, $7, $8, $9, $10, $11, $12)',
-    ids.accountId,
-    ids.userId,
-    "SANDBOX",
-    "Risk Reservation Test",
-    "CAD",
-    "100000.0000",
-    "0.0000",
-    "100000.0000",
-    5,
-    true,
-    now,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "TradingProfile" ("id", "userId", "accountId", "name", "status", "config", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5::"TradingProfileStatus", $6::jsonb, $7, $8)',
-    ids.profileId,
-    ids.userId,
-    ids.accountId,
-    "Risk Reservation Profile",
-    "ACTIVE",
-    "{}",
-    now,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "TradingProfileVersion" ("id", "profileId", "version", "status", "schemaVersion", "config", "activatedAt", "createdAt") VALUES ($1, $2, $3, $4::"TradingProfileStatus", $5, $6::jsonb, $7, $8)',
-    ids.profileVersionId,
-    ids.profileId,
-    1,
-    "ACTIVE",
-    "trading-profile.v1",
-    "{}",
-    now,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "risk_policy_versions" ("id", "key", "profileVersionId", "schemaVersion", "config", "active", "createdAt") VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)',
-    ids.policyVersionId,
-    `${testRunId}:risk-policy-key`,
-    ids.profileVersionId,
-    "risk-policy.v1",
-    "{}",
-    true,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "market_sessions" ("id", "venue", "sessionDate", "timezone", "openAt", "closeAt", "forcedExitAt", "status", "isEarlyClose", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7, $8::"MarketSessionStatus", $9, $10, $11)',
-    ids.sessionId,
-    "XTSE",
-    new Date("2026-09-06T04:00:00.000Z"),
-    "America/Toronto",
-    new Date("2026-09-06T13:30:00.000Z"),
-    new Date("2026-09-06T20:00:00.000Z"),
-    new Date("2026-09-06T19:50:00.000Z"),
-    "OPEN",
-    false,
-    now,
-    now,
-  );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "risk_decision_records" ("id", "accountId", "profileVersionId", "policyVersionId", "outcome", "symbol", "approvedQty", "riskAmount", "buyingPowerRequired", "reasonCodes", "inputSnapshot", "decidedAt", "expiresAt", "createdAt") VALUES ($1, $2, $3, $4, $5::"RiskDecisionOutcome", $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)',
-    ids.riskDecisionId,
-    ids.accountId,
-    ids.profileVersionId,
-    ids.policyVersionId,
-    "APPROVE",
-    "SHOP.TO",
-    "10",
-    "25.0000",
-    "500.0000",
-    "[]",
-    "{}",
-    now,
-    expiresAt,
-    now,
-  );
+  await prisma.user.create({
+    data: {
+      id: ids.userId,
+      email: `${testRunId}@example.test`,
+      timezone: "America/Toronto",
+      currency: "CAD",
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await prisma.account.create({
+    data: {
+      id: ids.accountId,
+      userId: ids.userId,
+      mode: "SANDBOX",
+      name: "Risk Reservation Test",
+      currency: "CAD",
+      cashBalance: "100000.0000",
+      reservedCash: "0.0000",
+      initialBalance: "100000.0000",
+      slippageBps: 5,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await prisma.tradingProfile.create({
+    data: {
+      id: ids.profileId,
+      userId: ids.userId,
+      accountId: ids.accountId,
+      name: "Risk Reservation Profile",
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await prisma.tradingProfileVersion.create({
+    data: {
+      id: ids.profileVersionId,
+      profileId: ids.profileId,
+      version: 1,
+      status: "ACTIVE",
+      schemaVersion: "trading-profile.v1",
+      config: {},
+      activatedAt: now,
+      createdAt: now,
+    },
+  });
+  await prisma.riskPolicyVersion.create({
+    data: {
+      id: ids.policyVersionId,
+      key: `${testRunId}:risk-policy-key`,
+      profileVersionId: ids.profileVersionId,
+      schemaVersion: "risk-policy.v1",
+      config: {},
+      active: true,
+      createdAt: now,
+    },
+  });
+  await prisma.marketSession.create({
+    data: {
+      id: ids.sessionId,
+      venue: "XTSE",
+      sessionDate: new Date("2026-09-06T04:00:00.000Z"),
+      timezone: "America/Toronto",
+      openAt: new Date("2026-09-06T13:30:00.000Z"),
+      closeAt: new Date("2026-09-06T20:00:00.000Z"),
+      forcedExitAt: new Date("2026-09-06T19:50:00.000Z"),
+      status: "OPEN",
+      isEarlyClose: false,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  await prisma.riskDecisionRecord.create({
+    data: {
+      id: ids.riskDecisionId,
+      accountId: ids.accountId,
+      profileVersionId: ids.profileVersionId,
+      policyVersionId: ids.policyVersionId,
+      outcome: "APPROVE",
+      symbol: "SHOP.TO",
+      approvedQty: "10",
+      riskAmount: "25.0000",
+      buyingPowerRequired: "500.0000",
+      reasonCodes: [],
+      inputSnapshot: riskContext,
+      decidedAt: now,
+      expiresAt,
+      createdAt: now,
+    },
+  });
 }
 
 describePostgres("risk reservations against real PostgreSQL", () => {
@@ -188,18 +208,29 @@ describePostgres("risk reservations against real PostgreSQL", () => {
     expect(dailyStates).toEqual([{ openRiskAmount: "25.0000", grossExposureAmount: "500.0000", entriesApproved: 1 }]);
   });
 
+  it("rejects missing persisted risk context before allocating new capacity", async () => {
+    await prisma.riskDecisionRecord.update({ where: { id: ids.riskDecisionId }, data: { inputSnapshot: {} } });
+    expect(await reserveRiskForApprovedDecision({
+      riskDecisionId: ids.riskDecisionId, idempotencyKey: `${testRunId}:reservation`,
+      accountId: ids.accountId, sessionId: ids.sessionId, symbol: "SHOP.TO", decision: approvedDecision, now,
+    })).toEqual({ outcome: "REJECTED", reasonCodes: ["RISK_PROPOSED_TRADE_INVALID"] });
+    expect(await prisma.riskReservation.count({ where: { accountId: ids.accountId } })).toBe(0);
+    expect(await prisma.dailyRiskState.count({ where: { accountId: ids.accountId } })).toBe(0);
+  });
+
   it("clears kill switches exactly once", async () => {
-    await prisma.$executeRawUnsafe(
-      'INSERT INTO "engine_kill_switches" ("id", "scope", "accountId", "active", "reasonCode", "reason", "metadata", "activatedAt") VALUES ($1, $2::"KillSwitchScope", $3, $4, $5, $6, $7::jsonb, $8)',
-      ids.killSwitchId,
-      "ACCOUNT",
-      ids.accountId,
-      true,
-      "RISK_KILL_SWITCH_ACTIVE",
-      "operator pause",
-      "{}",
-      now,
-    );
+    await prisma.engineKillSwitch.create({
+      data: {
+        id: ids.killSwitchId,
+        scope: "ACCOUNT",
+        accountId: ids.accountId,
+        active: true,
+        reasonCode: "RISK_KILL_SWITCH_ACTIVE",
+        reason: "operator pause",
+        metadata: {},
+        activatedAt: now,
+      },
+    });
 
     const results = await Promise.all([
       clearEngineKillSwitch({ id: ids.killSwitchId, clearedBy: ids.userId, now }),

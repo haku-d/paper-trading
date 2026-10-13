@@ -1,0 +1,4006 @@
+{
+  "run": {
+    "mode": "V2_HISTORICAL_CHART_REPLAY",
+    "profileVersionId": "v40-research-regime-6bars-fixed-2r",
+    "symbol": "IVN.TO",
+    "benchmarkSymbol": "XIU.TO",
+    "date": "2026-10-09",
+    "interval": "5m",
+    "initialBalance": "100000.0000",
+    "targetR": 2,
+    "exitPolicyId": "RESEARCH_FIXED_2R"
+  },
+  "summary": {
+    "barsProcessed": 78,
+    "trades": 0,
+    "closedTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "rejectedEntries": 12,
+    "endingCash": "100000.0000",
+    "endingEquity": "100000.0000",
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000",
+    "commissions": "0.0000",
+    "pendingEntry": false
+  },
+  "timeline": [
+    {
+      "barTime": "2026-10-09T13:30:00.000Z",
+      "asOf": "2026-10-09T13:35:00.000Z",
+      "visibleBars": 1,
+      "benchmarkVisibleBars": 1,
+      "regime": null,
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T13:35:00.000Z",
+      "asOf": "2026-10-09T13:40:00.000Z",
+      "visibleBars": 2,
+      "benchmarkVisibleBars": 2,
+      "regime": null,
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "vwap_reclaim",
+      "score": 78,
+      "decision": "REJECTED",
+      "reasons": [
+        "PLAN_INPUT_UNAVAILABLE",
+        "REGIME_HISTORY_INSUFFICIENT",
+        "ATR_UNAVAILABLE",
+        "INSUFFICIENT_BARS",
+        "INVALID_ENTRY_STOP_TARGET"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.529999732971191,
+        "entryPrice": 11.529999732971191,
+        "atrPrice": null,
+        "scoreAtrPctPoints": null,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% unavailable or invalid (ATR14/reference price required)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": false,
+        "score.volatility": 0,
+        "score.relative_volume": 18,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 15,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.529999732971191,
+        "quote.quotePrice": 11.529999732971191,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.529999732971191,
+        "bars.quotePrice": 11.529999732971191,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": null,
+        "planPrices.riskDistance": null,
+        "planPrices.rewardDistance": null,
+        "planPrices.stopAtrMultiple": null,
+        "planPrices.rewardRisk": null,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": null,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T13:40:00.000Z",
+      "asOf": "2026-10-09T13:45:00.000Z",
+      "visibleBars": 3,
+      "benchmarkVisibleBars": 3,
+      "regime": null,
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T13:45:00.000Z",
+      "asOf": "2026-10-09T13:50:00.000Z",
+      "visibleBars": 4,
+      "benchmarkVisibleBars": 4,
+      "regime": null,
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "vwap_reclaim",
+      "score": 74,
+      "decision": "REJECTED",
+      "reasons": [
+        "PLAN_INPUT_UNAVAILABLE",
+        "REGIME_HISTORY_INSUFFICIENT",
+        "ATR_UNAVAILABLE",
+        "INSUFFICIENT_BARS",
+        "INVALID_ENTRY_STOP_TARGET"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.539999961853027,
+        "entryPrice": 11.539999961853027,
+        "atrPrice": null,
+        "scoreAtrPctPoints": null,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% unavailable or invalid (ATR14/reference price required)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": false,
+        "score.volatility": 0,
+        "score.relative_volume": 14,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 15,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.539999961853027,
+        "quote.quotePrice": 11.539999961853027,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.539999961853027,
+        "bars.quotePrice": 11.539999961853027,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": null,
+        "planPrices.riskDistance": null,
+        "planPrices.rewardDistance": null,
+        "planPrices.stopAtrMultiple": null,
+        "planPrices.rewardRisk": null,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": null,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T13:50:00.000Z",
+      "asOf": "2026-10-09T13:55:00.000Z",
+      "visibleBars": 5,
+      "benchmarkVisibleBars": 5,
+      "regime": null,
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T13:55:00.000Z",
+      "asOf": "2026-10-09T14:00:00.000Z",
+      "visibleBars": 6,
+      "benchmarkVisibleBars": 6,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.78), Price > EMA20 (52.74), EMA20 ≥ EMA50 (52.71)"
+        ],
+        "inputs": {
+          "vwap": 52.778980039866376,
+          "emaShort": 52.739466616706764,
+          "emaLong": 52.71195276262394,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.86000061035156,
+          "sessionChangePct": 0.004561035411222126,
+          "barCount": 6
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:00:00.000Z",
+      "asOf": "2026-10-09T14:05:00.000Z",
+      "visibleBars": 7,
+      "benchmarkVisibleBars": 7,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.25%."
+        ],
+        "inputs": {
+          "vwap": 52.77972600079053,
+          "emaShort": 52.74046979606803,
+          "emaLong": 52.71344481114849,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.75,
+          "sessionChangePct": 0.0024705638683785876,
+          "barCount": 7
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:05:00.000Z",
+      "asOf": "2026-10-09T14:10:00.000Z",
+      "visibleBars": 8,
+      "benchmarkVisibleBars": 8,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.29%."
+        ],
+        "inputs": {
+          "vwap": 52.77889827675293,
+          "emaShort": 52.743282240039036,
+          "emaLong": 52.7156626796432,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.77000045776367,
+          "sessionChangePct": 0.0028506561939136365,
+          "barCount": 8
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:10:00.000Z",
+      "asOf": "2026-10-09T14:15:00.000Z",
+      "visibleBars": 9,
+      "benchmarkVisibleBars": 9,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.78), Price > EMA20 (52.75), EMA20 ≥ EMA50 (52.72)"
+        ],
+        "inputs": {
+          "vwap": 52.77965053954526,
+          "emaShort": 52.749636443205894,
+          "emaLong": 52.71936223625684,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.810001373291016,
+          "sessionChangePct": 0.0036108408449837346,
+          "barCount": 9
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:15:00.000Z",
+      "asOf": "2026-10-09T14:20:00.000Z",
+      "visibleBars": 10,
+      "benchmarkVisibleBars": 10,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.78), Price > EMA20 (52.76), EMA20 ≥ EMA50 (52.72)"
+        ],
+        "inputs": {
+          "vwap": 52.78035498536953,
+          "emaShort": 52.75538548416638,
+          "emaLong": 52.72291671221897,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.810001373291016,
+          "sessionChangePct": 0.0036108408449837346,
+          "barCount": 10
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:20:00.000Z",
+      "asOf": "2026-10-09T14:25:00.000Z",
+      "visibleBars": 11,
+      "benchmarkVisibleBars": 11,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.78), Price > EMA20 (52.76), EMA20 ≥ EMA50 (52.73)"
+        ],
+        "inputs": {
+          "vwap": 52.7810351608761,
+          "emaShort": 52.76439624511445,
+          "emaLong": 52.727900310724934,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.849998474121094,
+          "sessionChangePct": 0.004370953000855371,
+          "barCount": 11
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:25:00.000Z",
+      "asOf": "2026-10-09T14:30:00.000Z",
+      "visibleBars": 12,
+      "benchmarkVisibleBars": 12,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.78), Price > EMA20 (52.77), EMA20 ≥ EMA50 (52.73)"
+        ],
+        "inputs": {
+          "vwap": 52.78364570537391,
+          "emaShort": 52.77350142275608,
+          "emaLong": 52.73308071463186,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.86000061035156,
+          "sessionChangePct": 0.004561035411222126,
+          "barCount": 12
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:30:00.000Z",
+      "asOf": "2026-10-09T14:35:00.000Z",
+      "visibleBars": 13,
+      "benchmarkVisibleBars": 13,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.79), Price > EMA20 (52.78), EMA20 ≥ EMA50 (52.74)"
+        ],
+        "inputs": {
+          "vwap": 52.7923112174859,
+          "emaShort": 52.77792982961971,
+          "emaLong": 52.73648930209038,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.81999969482422,
+          "sessionChangePct": 0.0038008507601520283,
+          "barCount": 13
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:35:00.000Z",
+      "asOf": "2026-10-09T14:40:00.000Z",
+      "visibleBars": 14,
+      "benchmarkVisibleBars": 14,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.80), Price > EMA20 (52.78), EMA20 ≥ EMA50 (52.74)"
+        ],
+        "inputs": {
+          "vwap": 52.79766656715123,
+          "emaShort": 52.78384128895001,
+          "emaLong": 52.74054855112951,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.84000015258789,
+          "sessionChangePct": 0.0041809430856870776,
+          "barCount": 14
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:40:00.000Z",
+      "asOf": "2026-10-09T14:45:00.000Z",
+      "visibleBars": 15,
+      "benchmarkVisibleBars": 15,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.80), Price > EMA20 (52.79), EMA20 ≥ EMA50 (52.74)"
+        ],
+        "inputs": {
+          "vwap": 52.79971311937967,
+          "emaShort": 52.78918975215361,
+          "emaLong": 52.7444486139318,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.84000015258789,
+          "sessionChangePct": 0.0041809430856870776,
+          "barCount": 15
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 63,
+      "decision": "REJECTED",
+      "reasons": [
+        "ELEVATED_GAP_GATE_FAILED"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.515000343322754,
+        "entryPrice": 11.515000343322754,
+        "atrPrice": 0.05642863682338169,
+        "scoreAtrPctPoints": 0.49004459523184624,
+        "scoreIneligible": false,
+        "scoreIneligibleReason": null,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "FAIL",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.45742534160614,
+        "stopPrice": 11.45742534,
+        "targetPrice": 11.63015035,
+        "rawRiskDistance": 0.05757500171661377,
+        "riskDistance": 0.057575003322754,
+        "minimumDistance": 0.05757500171661377,
+        "roundingDelta": 1.60614023e-9,
+        "stopBps": 50.0000013948243,
+        "stopAtrMultiple": 1.0203153321417344,
+        "rewardRisk": 2.000000000551246,
+        "score.volatility": 8,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 10,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.515000343322754,
+        "quote.quotePrice": 11.515000343322754,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.515000343322754,
+        "bars.quotePrice": 11.515000343322754,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.05642863682338169,
+        "planPrices.riskDistance": 0.05757500332275356,
+        "planPrices.rewardDistance": 0.11515000667724529,
+        "planPrices.stopAtrMultiple": 1.0203153321417266,
+        "planPrices.rewardRisk": 2.0000000005512493,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.05757500171661377,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:45:00.000Z",
+      "asOf": "2026-10-09T14:50:00.000Z",
+      "visibleBars": 16,
+      "benchmarkVisibleBars": 16,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.80), Price > EMA20 (52.79), EMA20 ≥ EMA50 (52.75)"
+        ],
+        "inputs": {
+          "vwap": 52.80242930338996,
+          "emaShort": 52.794981059007654,
+          "emaLong": 52.748587824135306,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.849998474121094,
+          "sessionChangePct": 0.004370953000855371,
+          "barCount": 16
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "range_expansion",
+      "score": 76,
+      "decision": "ENTRY_PENDING",
+      "reasons": [],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.579999923706055,
+        "entryPrice": 11.579999923706055,
+        "atrPrice": 0.05142859050205776,
+        "scoreAtrPctPoints": 0.4441156376588178,
+        "scoreIneligible": false,
+        "scoreIneligibleReason": null,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "PASS",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.522099924087525,
+        "stopPrice": 11.52209992,
+        "targetPrice": 11.69579994,
+        "rawRiskDistance": 0.057899999618530276,
+        "riskDistance": 0.057900003706055,
+        "minimumDistance": 0.057899999618530276,
+        "roundingDelta": 4.087524725e-9,
+        "stopBps": 50.00000352981412,
+        "stopAtrMultiple": 1.1258329878540674,
+        "rewardRisk": 2.0000001533995584,
+        "score.volatility": 8,
+        "score.relative_volume": 8,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 15,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.579999923706055,
+        "quote.quotePrice": 11.579999923706055,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.579999923706055,
+        "bars.quotePrice": 11.579999923706055,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.05142859050205776,
+        "planPrices.riskDistance": 0.05790000370605419,
+        "planPrices.rewardDistance": 0.11580001629394587,
+        "planPrices.stopAtrMultiple": 1.1258329878540516,
+        "planPrices.rewardRisk": 2.0000001533996015,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.057899999618530276,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:50:00.000Z",
+      "asOf": "2026-10-09T14:55:00.000Z",
+      "visibleBars": 17,
+      "benchmarkVisibleBars": 17,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.80), Price > EMA20 (52.80), EMA20 ≥ EMA50 (52.75)"
+        ],
+        "inputs": {
+          "vwap": 52.80481145247363,
+          "emaShort": 52.80117339723088,
+          "emaLong": 52.75295695300653,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.86000061035156,
+          "sessionChangePct": 0.004561035411222126,
+          "barCount": 17
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "range_expansion",
+      "score": 76,
+      "decision": "REJECTED",
+      "reasons": [
+        "REWARD_RISK_BELOW_MINIMUM"
+      ],
+      "evidence": {
+        "phase": "NEXT_OPEN",
+        "entryPrice": 11.58578992,
+        "triggerClose": 11.579999923706055,
+        "stopPrice": 11.52209992,
+        "targetPrice": 11.69579994,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "riskDistance": 0.06369,
+        "rewardRisk": 1.7272730412937667,
+        "riskGate": "PASS",
+        "qualityGate": "FAIL",
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.579999923706055,
+        "quote.quotePrice": 11.58578992,
+        "quote.divergencePct": 0.049999968325493215,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.579999923706055,
+        "bars.quotePrice": 11.58578992,
+        "bars.divergencePct": 0.049999968325493215,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.05142859050205776,
+        "planPrices.riskDistance": 0.06368999999999936,
+        "planPrices.rewardDistance": 0.11001002000000071,
+        "planPrices.stopAtrMultiple": 1.2384162073710925,
+        "planPrices.rewardRisk": 1.727273041293795,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.0579289496,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T14:55:00.000Z",
+      "asOf": "2026-10-09T15:00:00.000Z",
+      "visibleBars": 18,
+      "benchmarkVisibleBars": 18,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.81), Price > EMA20 (52.81), EMA20 ≥ EMA50 (52.76)"
+        ],
+        "inputs": {
+          "vwap": 52.8061003305685,
+          "emaShort": 52.80582340455376,
+          "emaLong": 52.756762502854166,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.849998474121094,
+          "sessionChangePct": 0.004370953000855371,
+          "barCount": 18
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:00:00.000Z",
+      "asOf": "2026-10-09T15:05:00.000Z",
+      "visibleBars": 19,
+      "benchmarkVisibleBars": 19,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.81), Price > EMA20 (52.82), EMA20 ≥ EMA50 (52.76)"
+        ],
+        "inputs": {
+          "vwap": 52.81464653856722,
+          "emaShort": 52.81574497054027,
+          "emaLong": 52.76277181048389,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.90999984741211,
+          "sessionChangePct": 0.005511229977460518,
+          "barCount": 19
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "breakout_candidate",
+      "score": 88,
+      "decision": "ENTRY_PENDING",
+      "reasons": [],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.720000267028809,
+        "entryPrice": 11.720000267028809,
+        "atrPrice": 0.046785831451416016,
+        "scoreAtrPctPoints": 0.399196504995276,
+        "scoreIneligible": false,
+        "scoreIneligibleReason": null,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "PASS",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.661400265693665,
+        "stopPrice": 11.66140026,
+        "targetPrice": 11.83720029,
+        "rawRiskDistance": 0.05860000133514404,
+        "riskDistance": 0.058600007028809,
+        "minimumDistance": 0.05860000133514404,
+        "roundingDelta": 5.693664955e-9,
+        "stopBps": 50.00000485807579,
+        "stopAtrMultiple": 1.2525160975211314,
+        "rewardRisk": 2.000000152108736,
+        "score.volatility": 8,
+        "score.relative_volume": 20,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 15,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.720000267028809,
+        "quote.quotePrice": 11.720000267028809,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.720000267028809,
+        "bars.quotePrice": 11.720000267028809,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.046785831451416016,
+        "planPrices.riskDistance": 0.058600007028807966,
+        "planPrices.rewardDistance": 0.11720002297119159,
+        "planPrices.stopAtrMultiple": 1.2525160975211094,
+        "planPrices.rewardRisk": 2.000000152108781,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.05860000133514404,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:05:00.000Z",
+      "asOf": "2026-10-09T15:10:00.000Z",
+      "visibleBars": 20,
+      "benchmarkVisibleBars": 20,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.82), Price > EMA20 (52.82), EMA20 ≥ EMA50 (52.77)"
+        ],
+        "inputs": {
+          "vwap": 52.815914104124815,
+          "emaShort": 52.82376940438205,
+          "emaLong": 52.76815336795036,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.900001525878906,
+          "sessionChangePct": 0.005321220062292224,
+          "barCount": 20
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "breakout_candidate",
+      "score": 88,
+      "decision": "REJECTED",
+      "reasons": [
+        "STOP_DISTANCE_BELOW_MINIMUM"
+      ],
+      "evidence": {
+        "phase": "NEXT_OPEN",
+        "entryPrice": 11.71585504,
+        "triggerClose": 11.720000267028809,
+        "stopPrice": 11.66140026,
+        "targetPrice": 11.83720029,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "riskDistance": 0.05445478,
+        "rewardRisk": 2.228367280154286,
+        "riskGate": "PASS",
+        "qualityGate": "FAIL",
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.720000267028809,
+        "quote.quotePrice": 11.71585504,
+        "quote.divergencePct": 0.03536883049798981,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.720000267028809,
+        "bars.quotePrice": 11.71585504,
+        "bars.divergencePct": 0.03536883049798981,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.046785831451416016,
+        "planPrices.riskDistance": 0.05445477999999859,
+        "planPrices.rewardDistance": 0.12134525000000096,
+        "planPrices.stopAtrMultiple": 1.1639160470311674,
+        "planPrices.rewardRisk": 2.228367280154361,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.058579275199999996,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:10:00.000Z",
+      "asOf": "2026-10-09T15:15:00.000Z",
+      "visibleBars": 21,
+      "benchmarkVisibleBars": 21,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.82), Price > EMA20 (52.84), EMA20 ≥ EMA50 (52.78)"
+        ],
+        "inputs": {
+          "vwap": 52.82003757170744,
+          "emaShort": 52.83579143853037,
+          "emaLong": 52.77528463834209,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 21
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:15:00.000Z",
+      "asOf": "2026-10-09T15:20:00.000Z",
+      "visibleBars": 22,
+      "benchmarkVisibleBars": 22,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.83), Price > EMA20 (52.85), EMA20 ≥ EMA50 (52.78)"
+        ],
+        "inputs": {
+          "vwap": 52.82846805940681,
+          "emaShort": 52.85047812804813,
+          "emaLong": 52.783704914425414,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.9900016784668,
+          "sessionChangePct": 0.007031599279600714,
+          "barCount": 22
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:20:00.000Z",
+      "asOf": "2026-10-09T15:25:00.000Z",
+      "visibleBars": 23,
+      "benchmarkVisibleBars": 23,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.83), Price > EMA20 (52.86), EMA20 ≥ EMA50 (52.79)"
+        ],
+        "inputs": {
+          "vwap": 52.833458936587625,
+          "emaShort": 52.863766085230864,
+          "emaLong": 52.79179498360351,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.9900016784668,
+          "sessionChangePct": 0.007031599279600714,
+          "barCount": 23
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:25:00.000Z",
+      "asOf": "2026-10-09T15:30:00.000Z",
+      "visibleBars": 24,
+      "benchmarkVisibleBars": 24,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.84), Price > EMA20 (52.87), EMA20 ≥ EMA50 (52.80)"
+        ],
+        "inputs": {
+          "vwap": 52.83579456237522,
+          "emaShort": 52.873883717180604,
+          "emaLong": 52.79878346348977,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 24
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:30:00.000Z",
+      "asOf": "2026-10-09T15:35:00.000Z",
+      "visibleBars": 25,
+      "benchmarkVisibleBars": 25,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.84), Price > EMA20 (52.88), EMA20 ≥ EMA50 (52.81)"
+        ],
+        "inputs": {
+          "vwap": 52.83790685672922,
+          "emaShort": 52.88303776513513,
+          "emaLong": 52.80549788534128,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 25
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:35:00.000Z",
+      "asOf": "2026-10-09T15:40:00.000Z",
+      "visibleBars": 26,
+      "benchmarkVisibleBars": 26,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.84), Price > EMA20 (52.89), EMA20 ≥ EMA50 (52.81)"
+        ],
+        "inputs": {
+          "vwap": 52.83904507612243,
+          "emaShort": 52.888462609094546,
+          "emaLong": 52.81077242421845,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 26
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:40:00.000Z",
+      "asOf": "2026-10-09T15:45:00.000Z",
+      "visibleBars": 27,
+      "benchmarkVisibleBars": 27,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.85), Price > EMA20 (52.89), EMA20 ≥ EMA50 (52.82)"
+        ],
+        "inputs": {
+          "vwap": 52.84998420927652,
+          "emaShort": 52.893370801248295,
+          "emaLong": 52.81584011843377,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 27
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:45:00.000Z",
+      "asOf": "2026-10-09T15:50:00.000Z",
+      "visibleBars": 28,
+      "benchmarkVisibleBars": 28,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.85), Price > EMA20 (52.89), EMA20 ≥ EMA50 (52.82)"
+        ],
+        "inputs": {
+          "vwap": 52.850161488959884,
+          "emaShort": 52.894954519930565,
+          "emaLong": 52.819532656825075,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.90999984741211,
+          "sessionChangePct": 0.005511229977460518,
+          "barCount": 28
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:50:00.000Z",
+      "asOf": "2026-10-09T15:55:00.000Z",
+      "visibleBars": 29,
+      "benchmarkVisibleBars": 29,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.90), EMA20 ≥ EMA50 (52.82)"
+        ],
+        "inputs": {
+          "vwap": 52.85509525173701,
+          "emaShort": 52.89924443486184,
+          "emaLong": 52.8242568125068,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 29
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "range_expansion",
+      "score": 68,
+      "decision": "REJECTED",
+      "reasons": [
+        "ELEVATED_GAP_GATE_FAILED"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.694999694824219,
+        "entryPrice": 11.694999694824219,
+        "atrPrice": 0.04928582055228097,
+        "scoreAtrPctPoints": 0.4214264372669722,
+        "scoreIneligible": false,
+        "scoreIneligibleReason": null,
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "FAIL",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.636524696350097,
+        "stopPrice": 11.63652469,
+        "targetPrice": 11.81194971,
+        "rawRiskDistance": 0.0584749984741211,
+        "riskDistance": 0.058475004824219,
+        "minimumDistance": 0.0584749984741211,
+        "roundingDelta": 6.350097905e-9,
+        "stopBps": 50.00000542975466,
+        "stopAtrMultiple": 1.186446815107611,
+        "rewardRisk": 2.000000094524883,
+        "score.volatility": 8,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 15,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.694999694824219,
+        "quote.quotePrice": 11.694999694824219,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.694999694824219,
+        "bars.quotePrice": 11.694999694824219,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.04928582055228097,
+        "planPrices.riskDistance": 0.05847500482421886,
+        "planPrices.rewardDistance": 0.11695001517578163,
+        "planPrices.stopAtrMultiple": 1.1864468151076082,
+        "planPrices.rewardRisk": 2.000000094524899,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.0584749984741211,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T15:55:00.000Z",
+      "asOf": "2026-10-09T16:00:00.000Z",
+      "visibleBars": 30,
+      "benchmarkVisibleBars": 30,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.90), EMA20 ≥ EMA50 (52.83)"
+        ],
+        "inputs": {
+          "vwap": 52.85620460359693,
+          "emaShort": 52.90312578646633,
+          "emaLong": 52.8287957071814,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 30
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:00:00.000Z",
+      "asOf": "2026-10-09T16:05:00.000Z",
+      "visibleBars": 31,
+      "benchmarkVisibleBars": 31,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.90), EMA20 ≥ EMA50 (52.83)"
+        ],
+        "inputs": {
+          "vwap": 52.85747047046994,
+          "emaShort": 52.904732680035764,
+          "emaLong": 52.83237227430939,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.91999816894531,
+          "sessionChangePct": 0.0057012398926288115,
+          "barCount": 31
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:05:00.000Z",
+      "asOf": "2026-10-09T16:10:00.000Z",
+      "visibleBars": 32,
+      "benchmarkVisibleBars": 32,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.91), EMA20 ≥ EMA50 (52.84)"
+        ],
+        "inputs": {
+          "vwap": 52.85828023015907,
+          "emaShort": 52.90618653612239,
+          "emaLong": 52.83580858390296,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.91999816894531,
+          "sessionChangePct": 0.0057012398926288115,
+          "barCount": 32
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:10:00.000Z",
+      "asOf": "2026-10-09T16:15:00.000Z",
+      "visibleBars": 33,
+      "benchmarkVisibleBars": 33,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.91), EMA20 ≥ EMA50 (52.84)"
+        ],
+        "inputs": {
+          "vwap": 52.859627619520296,
+          "emaShort": 52.910359319628775,
+          "emaLong": 52.84028670857106,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 33
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:15:00.000Z",
+      "asOf": "2026-10-09T16:20:00.000Z",
+      "visibleBars": 34,
+      "benchmarkVisibleBars": 34,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.86), Price > EMA20 (52.92), EMA20 ≥ EMA50 (52.85)"
+        ],
+        "inputs": {
+          "vwap": 52.864112450062414,
+          "emaShort": 52.916991721781876,
+          "emaLong": 52.8457656432246,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.97999954223633,
+          "sessionChangePct": 0.006841516869233959,
+          "barCount": 34
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 45,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.65999984741211,
+        "entryPrice": 11.65999984741211,
+        "atrPrice": 0.036785943167550225,
+        "scoreAtrPctPoints": 0.3154883674866833,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.60169984817505,
+        "stopPrice": 11.60169984,
+        "targetPrice": 11.77659987,
+        "rawRiskDistance": 0.05829999923706055,
+        "riskDistance": 0.05830000741211,
+        "minimumDistance": 0.05829999923706055,
+        "roundingDelta": 8.17504945e-9,
+        "stopBps": 50.00000701119173,
+        "stopAtrMultiple": 1.5848447094741844,
+        "rewardRisk": 2.0000001331675645,
+        "score.volatility": 0,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 0,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.65999984741211,
+        "quote.quotePrice": 11.65999984741211,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.65999984741211,
+        "bars.quotePrice": 11.65999984741211,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.036785943167550225,
+        "planPrices.riskDistance": 0.05830000741210917,
+        "planPrices.rewardDistance": 0.1166000225878907,
+        "planPrices.stopAtrMultiple": 1.5848447094741618,
+        "planPrices.rewardRisk": 2.0000001331676054,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.05829999923706055,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:20:00.000Z",
+      "asOf": "2026-10-09T16:25:00.000Z",
+      "visibleBars": 35,
+      "benchmarkVisibleBars": 35,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.92), EMA20 ≥ EMA50 (52.85)"
+        ],
+        "inputs": {
+          "vwap": 52.865674555746516,
+          "emaShort": 52.92204024548866,
+          "emaLong": 52.85063762665513,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 35
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:25:00.000Z",
+      "asOf": "2026-10-09T16:30:00.000Z",
+      "visibleBars": 36,
+      "benchmarkVisibleBars": 36,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.93), EMA20 ≥ EMA50 (52.86)"
+        ],
+        "inputs": {
+          "vwap": 52.86618379736484,
+          "emaShort": 52.92660795741385,
+          "emaLong": 52.85531855191192,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 36
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:30:00.000Z",
+      "asOf": "2026-10-09T16:35:00.000Z",
+      "visibleBars": 37,
+      "benchmarkVisibleBars": 37,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.93), EMA20 ≥ EMA50 (52.86)"
+        ],
+        "inputs": {
+          "vwap": 52.86794867592249,
+          "emaShort": 52.92883584365438,
+          "emaLong": 52.85903157979536,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 37
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:35:00.000Z",
+      "asOf": "2026-10-09T16:40:00.000Z",
+      "visibleBars": 38,
+      "benchmarkVisibleBars": 38,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.93), EMA20 ≥ EMA50 (52.86)"
+        ],
+        "inputs": {
+          "vwap": 52.86837849126612,
+          "emaShort": 52.931327842454415,
+          "emaLong": 52.86279511906043,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95500183105469,
+          "sessionChangePct": 0.006366455833713994,
+          "barCount": 38
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:40:00.000Z",
+      "asOf": "2026-10-09T16:45:00.000Z",
+      "visibleBars": 39,
+      "benchmarkVisibleBars": 39,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.87)"
+        ],
+        "inputs": {
+          "vwap": 52.87109130192236,
+          "emaShort": 52.935963242433644,
+          "emaLong": 52.86739137094968,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.97999954223633,
+          "sessionChangePct": 0.006841516869233959,
+          "barCount": 39
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:45:00.000Z",
+      "asOf": "2026-10-09T16:50:00.000Z",
+      "visibleBars": 40,
+      "benchmarkVisibleBars": 40,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.87)"
+        ],
+        "inputs": {
+          "vwap": 52.871660586346266,
+          "emaShort": 52.941109760151086,
+          "emaLong": 52.8721996183033,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.9900016784668,
+          "sessionChangePct": 0.007031599279600714,
+          "barCount": 40
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:50:00.000Z",
+      "asOf": "2026-10-09T16:55:00.000Z",
+      "visibleBars": 41,
+      "benchmarkVisibleBars": 41,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.87), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.88)"
+        ],
+        "inputs": {
+          "vwap": 52.87205391170209,
+          "emaShort": 52.94290874341981,
+          "emaLong": 52.87564273462367,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.959999084472656,
+          "sessionChangePct": 0.006461424543698909,
+          "barCount": 41
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 55,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.640000343322754,
+        "entryPrice": 11.640000343322754,
+        "atrPrice": 0.03642892837524414,
+        "scoreAtrPctPoints": 0.31296329296194114,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.58180034160614,
+        "stopPrice": 11.58180034,
+        "targetPrice": 11.75640035,
+        "rawRiskDistance": 0.05820000171661377,
+        "riskDistance": 0.058200003322754,
+        "minimumDistance": 0.05820000171661377,
+        "roundingDelta": 1.60614023e-9,
+        "stopBps": 50.000001379845514,
+        "stopAtrMultiple": 1.5976314955864785,
+        "rewardRisk": 2.0000000005453265,
+        "score.volatility": 0,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 10,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.640000343322754,
+        "quote.quotePrice": 11.640000343322754,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.640000343322754,
+        "bars.quotePrice": 11.640000343322754,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.03642892837524414,
+        "planPrices.riskDistance": 0.05820000332275477,
+        "planPrices.rewardDistance": 0.11640000667724593,
+        "planPrices.stopAtrMultiple": 1.5976314955864996,
+        "planPrices.rewardRisk": 2.000000000545299,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.05820000171661377,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T16:55:00.000Z",
+      "asOf": "2026-10-09T17:00:00.000Z",
+      "visibleBars": 42,
+      "benchmarkVisibleBars": 42,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.88)"
+        ],
+        "inputs": {
+          "vwap": 52.87544938370577,
+          "emaShort": 52.9440604660517,
+          "emaLong": 52.87875485605233,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95500183105469,
+          "sessionChangePct": 0.006366455833713994,
+          "barCount": 42
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:00:00.000Z",
+      "asOf": "2026-10-09T17:05:00.000Z",
+      "visibleBars": 43,
+      "benchmarkVisibleBars": 43,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.88)"
+        ],
+        "inputs": {
+          "vwap": 52.87620542386691,
+          "emaShort": 52.94462620861244,
+          "emaLong": 52.88154881318516,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 43
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:05:00.000Z",
+      "asOf": "2026-10-09T17:10:00.000Z",
+      "visibleBars": 44,
+      "benchmarkVisibleBars": 44,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.61%."
+        ],
+        "inputs": {
+          "vwap": 52.87681890128156,
+          "emaShort": 52.94418548652639,
+          "emaLong": 52.88384096273512,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 44
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:10:00.000Z",
+      "asOf": "2026-10-09T17:15:00.000Z",
+      "visibleBars": 45,
+      "benchmarkVisibleBars": 45,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.59%."
+        ],
+        "inputs": {
+          "vwap": 52.87709562267513,
+          "emaShort": 52.94283451687396,
+          "emaLong": 52.88565113302692,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.93000030517578,
+          "sessionChangePct": 0.005891322302995567,
+          "barCount": 45
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:15:00.000Z",
+      "asOf": "2026-10-09T17:20:00.000Z",
+      "visibleBars": 46,
+      "benchmarkVisibleBars": 46,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.94), EMA20 ≥ EMA50 (52.89)"
+        ],
+        "inputs": {
+          "vwap": 52.87714948245453,
+          "emaShort": 52.94351701649924,
+          "emaLong": 52.88817464792545,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 46
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:20:00.000Z",
+      "asOf": "2026-10-09T17:25:00.000Z",
+      "visibleBars": 47,
+      "benchmarkVisibleBars": 47,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.89)"
+        ],
+        "inputs": {
+          "vwap": 52.8772266628539,
+          "emaShort": 52.94508673725861,
+          "emaLong": 52.89099129249593,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.959999084472656,
+          "sessionChangePct": 0.006461424543698909,
+          "barCount": 47
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:25:00.000Z",
+      "asOf": "2026-10-09T17:30:00.000Z",
+      "visibleBars": 48,
+      "benchmarkVisibleBars": 48,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.61%."
+        ],
+        "inputs": {
+          "vwap": 52.87724798025328,
+          "emaShort": 52.94460215530151,
+          "emaLong": 52.89291314873959,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.939998626708984,
+          "sessionChangePct": 0.00608133221816386,
+          "barCount": 48
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:30:00.000Z",
+      "asOf": "2026-10-09T17:35:00.000Z",
+      "visibleBars": 49,
+      "benchmarkVisibleBars": 49,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.90)"
+        ],
+        "inputs": {
+          "vwap": 52.87750470310674,
+          "emaShort": 52.94511630840989,
+          "emaLong": 52.89515187870821,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.95000076293945,
+          "sessionChangePct": 0.006271414628530616,
+          "barCount": 49
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 55,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.640000343322754,
+        "entryPrice": 11.640000343322754,
+        "atrPrice": 0.02678605488368443,
+        "scoreAtrPctPoints": 0.2301207396359757,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.58180034160614,
+        "stopPrice": 11.58180034,
+        "targetPrice": 11.75640035,
+        "rawRiskDistance": 0.05820000171661377,
+        "riskDistance": 0.058200003322754,
+        "minimumDistance": 0.05820000171661377,
+        "roundingDelta": 1.60614023e-9,
+        "stopBps": 50.000001379845514,
+        "stopAtrMultiple": 2.1727724958184873,
+        "rewardRisk": 2.0000000005453265,
+        "score.volatility": 0,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 10,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.640000343322754,
+        "quote.quotePrice": 11.640000343322754,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.640000343322754,
+        "bars.quotePrice": 11.640000343322754,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.02678605488368443,
+        "planPrices.riskDistance": 0.05820000332275477,
+        "planPrices.rewardDistance": 0.11640000667724593,
+        "planPrices.stopAtrMultiple": 2.1727724958185157,
+        "planPrices.rewardRisk": 2.000000000545299,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.05820000171661377,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:35:00.000Z",
+      "asOf": "2026-10-09T17:40:00.000Z",
+      "visibleBars": 50,
+      "benchmarkVisibleBars": 50,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.90)"
+        ],
+        "inputs": {
+          "vwap": 52.8778064537545,
+          "emaShort": 52.94748630005686,
+          "emaLong": 52.89808714702174,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 50
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:40:00.000Z",
+      "asOf": "2026-10-09T17:45:00.000Z",
+      "visibleBars": 51,
+      "benchmarkVisibleBars": 51,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.90)"
+        ],
+        "inputs": {
+          "vwap": 52.87793485225759,
+          "emaShort": 52.94963057821364,
+          "emaLong": 52.90090730677396,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 51
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:45:00.000Z",
+      "asOf": "2026-10-09T17:50:00.000Z",
+      "visibleBars": 52,
+      "benchmarkVisibleBars": 52,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.90)"
+        ],
+        "inputs": {
+          "vwap": 52.87798744451063,
+          "emaShort": 52.951570639403116,
+          "emaLong": 52.90361687202609,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 52
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:50:00.000Z",
+      "asOf": "2026-10-09T17:55:00.000Z",
+      "visibleBars": 53,
+      "benchmarkVisibleBars": 53,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.95), EMA20 ≥ EMA50 (52.91)"
+        ],
+        "inputs": {
+          "vwap": 52.87810069669961,
+          "emaShort": 52.95427815395866,
+          "emaLong": 52.90661227085787,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.97999954223633,
+          "sessionChangePct": 0.006841516869233959,
+          "barCount": 53
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T17:55:00.000Z",
+      "asOf": "2026-10-09T18:00:00.000Z",
+      "visibleBars": 54,
+      "benchmarkVisibleBars": 54,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.96), EMA20 ≥ EMA50 (52.91)"
+        ],
+        "inputs": {
+          "vwap": 52.88015876063574,
+          "emaShort": 52.9595848365848,
+          "emaLong": 52.91066662578631,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.0099983215332,
+          "sessionChangePct": 0.007411619109937301,
+          "barCount": 54
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:00:00.000Z",
+      "asOf": "2026-10-09T18:05:00.000Z",
+      "visibleBars": 55,
+      "benchmarkVisibleBars": 55,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.97), EMA20 ≥ EMA50 (52.92)"
+        ],
+        "inputs": {
+          "vwap": 52.88111534273814,
+          "emaShort": 52.965814997469955,
+          "emaLong": 52.915150347358576,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.025001525878906,
+          "sessionChangePct": 0.007696742725487434,
+          "barCount": 55
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:05:00.000Z",
+      "asOf": "2026-10-09T18:10:00.000Z",
+      "visibleBars": 56,
+      "benchmarkVisibleBars": 56,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.88), Price > EMA20 (52.97), EMA20 ≥ EMA50 (52.92)"
+        ],
+        "inputs": {
+          "vwap": 52.884108621932114,
+          "emaShort": 52.97049922529648,
+          "emaLong": 52.91906599607582,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.01499938964844,
+          "sessionChangePct": 0.007506660315120679,
+          "barCount": 56
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:10:00.000Z",
+      "asOf": "2026-10-09T18:15:00.000Z",
+      "visibleBars": 57,
+      "benchmarkVisibleBars": 57,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.89), Price > EMA20 (52.97), EMA20 ≥ EMA50 (52.92)"
+        ],
+        "inputs": {
+          "vwap": 52.886747151812635,
+          "emaShort": 52.97426104398569,
+          "emaLong": 52.92263196962317,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.0099983215332,
+          "sessionChangePct": 0.007411619109937301,
+          "barCount": 57
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:15:00.000Z",
+      "asOf": "2026-10-09T18:20:00.000Z",
+      "visibleBars": 58,
+      "benchmarkVisibleBars": 58,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.89), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.93)"
+        ],
+        "inputs": {
+          "vwap": 52.889535339901585,
+          "emaShort": 52.97718866533136,
+          "emaLong": 52.92586213034835,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.005001068115234,
+          "sessionChangePct": 0.0073166503999523855,
+          "barCount": 58
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:20:00.000Z",
+      "asOf": "2026-10-09T18:25:00.000Z",
+      "visibleBars": 59,
+      "benchmarkVisibleBars": 59,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.89), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.93)"
+        ],
+        "inputs": {
+          "vwap": 52.892026512892784,
+          "emaShort": 52.97936117339505,
+          "emaLong": 52.92876949778567,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53,
+          "sessionChangePct": 0.007221609194769008,
+          "barCount": 59
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:25:00.000Z",
+      "asOf": "2026-10-09T18:30:00.000Z",
+      "visibleBars": 60,
+      "benchmarkVisibleBars": 60,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.89), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.93)"
+        ],
+        "inputs": {
+          "vwap": 52.89351071883039,
+          "emaShort": 52.980374554830455,
+          "emaLong": 52.93117075977317,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.9900016784668,
+          "sessionChangePct": 0.007031599279600714,
+          "barCount": 60
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:30:00.000Z",
+      "asOf": "2026-10-09T18:35:00.000Z",
+      "visibleBars": 61,
+      "benchmarkVisibleBars": 61,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.68%."
+        ],
+        "inputs": {
+          "vwap": 52.89507561561727,
+          "emaShort": 52.9803388393453,
+          "emaLong": 52.933085613987416,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.97999954223633,
+          "sessionChangePct": 0.006841516869233959,
+          "barCount": 61
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:35:00.000Z",
+      "asOf": "2026-10-09T18:40:00.000Z",
+      "visibleBars": 62,
+      "benchmarkVisibleBars": 62,
+      "regime": {
+        "regime": "NEUTRAL",
+        "score": 0.5,
+        "reasonCodes": [
+          "NEUTRAL_FALLTHROUGH"
+        ],
+        "reasons": [
+          "Not all SUPPORTIVE conditions met and no HOSTILE conditions triggered. Session change 0.67%."
+        ],
+        "inputs": {
+          "vwap": 52.895610029074895,
+          "emaShort": 52.97935430423652,
+          "emaLong": 52.93453328483902,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.970001220703125,
+          "sessionChangePct": 0.006651506954065665,
+          "barCount": 62
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:40:00.000Z",
+      "asOf": "2026-10-09T18:45:00.000Z",
+      "visibleBars": 63,
+      "benchmarkVisibleBars": 63,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.90), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.94)"
+        ],
+        "inputs": {
+          "vwap": 52.89606426412154,
+          "emaShort": 52.9803683398775,
+          "emaLong": 52.936708515961676,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 52.9900016784668,
+          "sessionChangePct": 0.007031599279600714,
+          "barCount": 63
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:45:00.000Z",
+      "asOf": "2026-10-09T18:50:00.000Z",
+      "visibleBars": 64,
+      "benchmarkVisibleBars": 64,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.91), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.94)"
+        ],
+        "inputs": {
+          "vwap": 52.90965573380909,
+          "emaShort": 52.98223802179393,
+          "emaLong": 52.93919053494357,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53,
+          "sessionChangePct": 0.007221609194769008,
+          "barCount": 64
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 69,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE",
+        "ENTRY_OUTSIDE_SESSION_WINDOW"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.664999961853027,
+        "entryPrice": 11.664999961853027,
+        "atrPrice": 0.022143023354666575,
+        "scoreAtrPctPoints": 0.1898244614408818,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.606674962043762,
+        "stopPrice": 11.60667496,
+        "targetPrice": 11.78164997,
+        "rawRiskDistance": 0.058324999809265136,
+        "riskDistance": 0.058325001853027,
+        "minimumDistance": 0.058324999809265136,
+        "roundingDelta": 2.043761865e-9,
+        "stopBps": 50.00000175204618,
+        "stopAtrMultiple": 2.6340125699562695,
+        "rewardRisk": 2.000000076140915,
+        "score.volatility": 0,
+        "score.relative_volume": 14,
+        "score.trend_alignment": 15,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 10,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.664999961853027,
+        "quote.quotePrice": 11.664999961853027,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.664999961853027,
+        "bars.quotePrice": 11.664999961853027,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.022143023354666575,
+        "planPrices.riskDistance": 0.058325001853027914,
+        "planPrices.rewardDistance": 0.1166500081469728,
+        "planPrices.stopAtrMultiple": 2.634012569956311,
+        "planPrices.rewardRisk": 2.00000007614088,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.058324999809265136,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:50:00.000Z",
+      "asOf": "2026-10-09T18:55:00.000Z",
+      "visibleBars": 65,
+      "benchmarkVisibleBars": 65,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.91), Price > EMA20 (52.98), EMA20 ≥ EMA50 (52.94)"
+        ],
+        "inputs": {
+          "vwap": 52.91150968332612,
+          "emaShort": 52.98488185986434,
+          "emaLong": 52.94196731088826,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.0099983215332,
+          "sessionChangePct": 0.007411619109937301,
+          "barCount": 65
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T18:55:00.000Z",
+      "asOf": "2026-10-09T19:00:00.000Z",
+      "visibleBars": 66,
+      "benchmarkVisibleBars": 66,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.92), Price > EMA20 (52.99), EMA20 ≥ EMA50 (52.95)"
+        ],
+        "inputs": {
+          "vwap": 52.91780531527898,
+          "emaShort": 52.99108351483541,
+          "emaLong": 52.94620385701266,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.04999923706055,
+          "sessionChangePct": 0.0081718037610074,
+          "barCount": 66
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 45,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE",
+        "ENTRY_OUTSIDE_SESSION_WINDOW"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.645000457763672,
+        "entryPrice": 11.645000457763672,
+        "atrPrice": 0.02392877851213728,
+        "scoreAtrPctPoints": 0.2054854235422899,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.586775455474854,
+        "stopPrice": 11.58677545,
+        "targetPrice": 11.76145048,
+        "rawRiskDistance": 0.05822500228881836,
+        "riskDistance": 0.058225007763672,
+        "minimumDistance": 0.05822500228881836,
+        "roundingDelta": 5.47485364e-9,
+        "stopBps": 50.00000470146279,
+        "stopAtrMultiple": 2.433262848504315,
+        "rewardRisk": 2.0000001152251285,
+        "score.volatility": 0,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 10,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 5,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.645000457763672,
+        "quote.quotePrice": 11.645000457763672,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.645000457763672,
+        "bars.quotePrice": 11.645000457763672,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.02392877851213728,
+        "planPrices.riskDistance": 0.058225007763672565,
+        "planPrices.rewardDistance": 0.11645002223632872,
+        "planPrices.stopAtrMultiple": 2.433262848504339,
+        "planPrices.rewardRisk": 2.0000001152251214,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.058225002288818356,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:00:00.000Z",
+      "asOf": "2026-10-09T19:05:00.000Z",
+      "visibleBars": 67,
+      "benchmarkVisibleBars": 67,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.92), Price > EMA20 (53.00), EMA20 ≥ EMA50 (52.95)"
+        ],
+        "inputs": {
+          "vwap": 52.92059943101062,
+          "emaShort": 52.99955192590391,
+          "emaLong": 52.95145083638686,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 67
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": "candle_pattern_entry",
+      "score": 50,
+      "decision": "REJECTED",
+      "reasons": [
+        "SCORE_INELIGIBLE",
+        "ENTRY_OUTSIDE_SESSION_WINDOW"
+      ],
+      "evidence": {
+        "phase": "TRIGGER_CLOSE",
+        "referencePrice": 11.654999732971191,
+        "entryPrice": 11.654999732971191,
+        "atrPrice": 0.023571627480643138,
+        "scoreAtrPctPoints": 0.20224477066233323,
+        "scoreIneligible": true,
+        "scoreIneligibleReason": "ATR% below 0.35% (v2 §10.1 ineligible)",
+        "targetR": 2,
+        "minRewardRisk": 2,
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "regimeGate": "NOT_EVALUATED",
+        "bracketAvailable": true,
+        "rawStopPrice": 11.596724734306335,
+        "stopPrice": 11.59672473,
+        "targetPrice": 11.77154974,
+        "rawRiskDistance": 0.058274998664855956,
+        "riskDistance": 0.058275002971191,
+        "minimumDistance": 0.058274998664855956,
+        "roundingDelta": 4.306335045e-9,
+        "stopBps": 50.00000369483925,
+        "stopAtrMultiple": 2.4722519910449985,
+        "rewardRisk": 2.000000018643105,
+        "score.volatility": 0,
+        "score.relative_volume": 0,
+        "score.trend_alignment": 10,
+        "score.structure_quality": 20,
+        "score.trigger_quality": 10,
+        "score.execution_quality": 10,
+        "quote.quoteAgeMs": 0,
+        "quote.maxQuoteAgeMs": 60000,
+        "quote.quoteFutureToleranceMs": 5000,
+        "quote.barAgeMs": 300000,
+        "quote.maxBarAgeMs": 900000,
+        "quote.intervalMs": 300000,
+        "quote.latestClose": 11.654999732971191,
+        "quote.quotePrice": 11.654999732971191,
+        "quote.divergencePct": 0,
+        "quote.maxDivergencePct": 10,
+        "bars.quoteAgeMs": 0,
+        "bars.maxQuoteAgeMs": 60000,
+        "bars.quoteFutureToleranceMs": 5000,
+        "bars.barAgeMs": 300000,
+        "bars.maxBarAgeMs": 900000,
+        "bars.intervalMs": 300000,
+        "bars.latestClose": 11.654999732971191,
+        "bars.quotePrice": 11.654999732971191,
+        "bars.divergencePct": 0,
+        "bars.maxDivergencePct": 10,
+        "planPrices.atr14": 0.023571627480643138,
+        "planPrices.riskDistance": 0.05827500297119137,
+        "planPrices.rewardDistance": 0.11655000702880791,
+        "planPrices.stopAtrMultiple": 2.472251991045014,
+        "planPrices.rewardRisk": 2.0000000186430738,
+        "planPrices.minStopAtrMultiple": 0.5,
+        "planPrices.maxStopAtrMultiple": 3,
+        "planPrices.minStopBps": 50,
+        "planPrices.minRewardBps": 20,
+        "planPrices.minRewardRisk": 2,
+        "planPrices.lateVwapReclaimDistance": 0.058274998664855956,
+        "planPrices.comparisonTolerance": 1e-9,
+        "liquidity.historyCount": 104,
+        "liquidity.completedHistoryCount": 104,
+        "liquidity.requiredCount": 20,
+        "liquidity.windowCount": 20,
+        "liquidity.advShares": 3489215,
+        "liquidity.medianDollarVolumeCad": 40211494.26231384,
+        "liquidity.minAdvShares": 300000,
+        "liquidity.minMedianDollarVolumeCad": 2000000,
+        "spread.status": "MISSING",
+        "spread.midpoint": null,
+        "spread.spreadBps": null,
+        "spread.bidPrice": null,
+        "spread.askPrice": null,
+        "spread.maxSpreadBps": 75,
+        "spread.executionContext": "PAPER",
+        "spread.profileAllowsMissingSpread": true,
+        "spread.missingSpreadAllowed": true,
+        "spread.comparisonTolerance": 1e-9
+      },
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:05:00.000Z",
+      "asOf": "2026-10-09T19:10:00.000Z",
+      "visibleBars": 68,
+      "benchmarkVisibleBars": 68,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.92), Price > EMA20 (53.01), EMA20 ≥ EMA50 (52.96)"
+        ],
+        "inputs": {
+          "vwap": 52.9248945347537,
+          "emaShort": 53.007213821632554,
+          "emaLong": 52.95649205186403,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 68
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:10:00.000Z",
+      "asOf": "2026-10-09T19:15:00.000Z",
+      "visibleBars": 69,
+      "benchmarkVisibleBars": 69,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.93), Price > EMA20 (53.01), EMA20 ≥ EMA50 (52.96)"
+        ],
+        "inputs": {
+          "vwap": 52.92832623585508,
+          "emaShort": 53.012241207504786,
+          "emaLong": 52.9605512409396,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.060001373291016,
+          "sessionChangePct": 0.008361886171374155,
+          "barCount": 69
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:15:00.000Z",
+      "asOf": "2026-10-09T19:20:00.000Z",
+      "visibleBars": 70,
+      "benchmarkVisibleBars": 70,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.93), Price > EMA20 (53.02), EMA20 ≥ EMA50 (52.96)"
+        ],
+        "inputs": {
+          "vwap": 52.928765545994864,
+          "emaShort": 53.01774201582092,
+          "emaLong": 52.96484333717038,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.06999969482422,
+          "sessionChangePct": 0.008551896086542448,
+          "barCount": 70
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:20:00.000Z",
+      "asOf": "2026-10-09T19:25:00.000Z",
+      "visibleBars": 71,
+      "benchmarkVisibleBars": 71,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.93), Price > EMA20 (53.02), EMA20 ≥ EMA50 (52.97)"
+        ],
+        "inputs": {
+          "vwap": 52.9296387889638,
+          "emaShort": 53.02367152203366,
+          "emaLong": 52.96935935653839,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 71
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:25:00.000Z",
+      "asOf": "2026-10-09T19:30:00.000Z",
+      "visibleBars": 72,
+      "benchmarkVisibleBars": 72,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.93), Price > EMA20 (53.03), EMA20 ≥ EMA50 (52.97)"
+        ],
+        "inputs": {
+          "vwap": 52.93201461018483,
+          "emaShort": 53.02903631336899,
+          "emaLong": 52.97369827710766,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 72
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:30:00.000Z",
+      "asOf": "2026-10-09T19:35:00.000Z",
+      "visibleBars": 73,
+      "benchmarkVisibleBars": 73,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.93), Price > EMA20 (53.04), EMA20 ≥ EMA50 (52.98)"
+        ],
+        "inputs": {
+          "vwap": 52.93413510904831,
+          "emaShort": 53.035794614393005,
+          "emaLong": 52.97865122601015,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.099998474121094,
+          "sessionChangePct": 0.00912199832724579,
+          "barCount": 73
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:35:00.000Z",
+      "asOf": "2026-10-09T19:40:00.000Z",
+      "visibleBars": 74,
+      "benchmarkVisibleBars": 74,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.94), Price > EMA20 (53.04), EMA20 ≥ EMA50 (52.98)"
+        ],
+        "inputs": {
+          "vwap": 52.93724390751242,
+          "emaShort": 53.043814073201744,
+          "emaLong": 52.98419427329935,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.119998931884766,
+          "sessionChangePct": 0.00950209065278084,
+          "barCount": 74
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:40:00.000Z",
+      "asOf": "2026-10-09T19:45:00.000Z",
+      "visibleBars": 75,
+      "benchmarkVisibleBars": 75,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.94), Price > EMA20 (53.05), EMA20 ≥ EMA50 (52.99)"
+        ],
+        "inputs": {
+          "vwap": 52.93792508272688,
+          "emaShort": 53.0501175529303,
+          "emaLong": 52.98912785514454,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.11000061035156,
+          "sessionChangePct": 0.009312080737612546,
+          "barCount": 75
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:45:00.000Z",
+      "asOf": "2026-10-09T19:50:00.000Z",
+      "visibleBars": 76,
+      "benchmarkVisibleBars": 76,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.96), Price > EMA20 (53.06), EMA20 ≥ EMA50 (52.99)"
+        ],
+        "inputs": {
+          "vwap": 52.95754823022199,
+          "emaShort": 53.05677292235453,
+          "emaLong": 52.9942600542324,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.119998931884766,
+          "sessionChangePct": 0.00950209065278084,
+          "barCount": 76
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:50:00.000Z",
+      "asOf": "2026-10-09T19:55:00.000Z",
+      "visibleBars": 77,
+      "benchmarkVisibleBars": 77,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.97), Price > EMA20 (53.06), EMA20 ≥ EMA50 (53.00)"
+        ],
+        "inputs": {
+          "vwap": 52.96901373185286,
+          "emaShort": 53.058985199373595,
+          "emaLong": 52.99762247685288,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 77
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    },
+    {
+      "barTime": "2026-10-09T19:55:00.000Z",
+      "asOf": "2026-10-09T20:00:00.000Z",
+      "visibleBars": 78,
+      "benchmarkVisibleBars": 78,
+      "regime": {
+        "regime": "SUPPORTIVE",
+        "score": 0.85,
+        "reasonCodes": [
+          "SUPPORTIVE_ALL_CLAUSES"
+        ],
+        "reasons": [
+          "Price > VWAP (52.97), Price > EMA20 (53.06), EMA20 ≥ EMA50 (53.00)"
+        ],
+        "inputs": {
+          "vwap": 52.96901373185286,
+          "emaShort": 53.060986783343225,
+          "emaLong": 53.00085303976276,
+          "openingRangeLow": 52.619998931884766,
+          "openingRangeHigh": 52.88999938964844,
+          "sessionOpenPrice": 52.619998931884766,
+          "currentPrice": 53.08000183105469,
+          "sessionChangePct": 0.008741978496909204,
+          "barCount": 78
+        }
+      },
+      "gapBand": "ELEVATED",
+      "gapPct": 3.04659639100921,
+      "signal": null,
+      "score": null,
+      "decision": "NO_SIGNAL",
+      "reasons": [],
+      "evidence": null,
+      "cash": "100000.0000",
+      "equity": "100000.0000",
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000"
+    }
+  ],
+  "trades": [],
+  "assumptions": [
+    "Historical research simulator, not production parity. Single .TO TSX symbol, CAD cash account, whole shares, no DB or live quotes. Pure-core symbol and benchmark fixtures are caller-trusted and assumed CAD/Toronto; the CLI validates provider metadata for all four bar responses before replay. No currency conversion is performed.",
+    "Bar timestamps denote opens. Detection/score/quality/regime use completed prefixes only; orders fill at the next contiguous bar open, with risk re-evaluated there. Entries retain the actual next-open timestamp even if they exit that candle. Opening-gap exits have BAR_OPEN timestamps; close decisions use BAR_CLOSE; other bracket touches use INTRABAR_UNKNOWN with exitAt equal to observation close, not exact intrabar execution time.",
+    "ATR-based stop (one ATR or minimum stop bps), rounded down at eight research decimals, and explicit fixed 2R target derived from actual stop distance and rounded up. Not an exchange tick policy or structural production plan. Production v2 bar state machine handles subsequent closes; no partial runners, chart-out exits or profit-protection overlays.",
+    "Stop wins when stop and target both touch; stop gaps fill at worse open, targets at limit, market buys/sells use adverse slippage. No partial fills, queue, tick rounding or intrabar path reconstruction.",
+    "Market-fill slippage assumed 5 bps. Commissions use profile per-share/minimum values per fill; fees reduce buying power and net PnL.",
+    "Missing historical spread remains missing for production quality policy; production score builder assumes 8 bps when absent. Supplied spread fixtures are trusted historical observations.",
+    "Corporate actions are NOT fetched or inferred from adjusted candles. Absent fixtures assume no known events; supplied events must have been known at session open. No split/dividend accounting or halt simulation.",
+    "Shared score builder converts ATR price amount to percentage points using the matching completed trigger close (quote fallback only if trigger is missing); unavailable/invalid ATR remains null and ineligible. The 0.35 percentage-point floor and trigger-inclusive RVOL denominator are unchanged. Production score features retain placeholder structure booleans and 0.4% participation estimate. Shared v1 risk evaluator is explicitly projected from validated v2 values; replay adds v2 absolute-risk cap and configurable consecutive-loss lock (zero disables it).",
+    "Regime uses only the first configured benchmark, session 5m EMA/VWAP and first six visible bars for opening range. Prior benchmark daily history is required but not mixed into intraday EMAs. No proxy fallback.",
+    "Production decision retains its built-in gap thresholds and elevated-gap logic; replay does not claim every profile knob is honored by production modules.",
+    "Only prior Toronto trading dates enter daily history. Partial contiguous sessions are allowed; no synthetic end-of-input liquidation. Open positions/pending orders remain explicit in results."
+  ]
+}

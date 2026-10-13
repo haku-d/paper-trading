@@ -4,7 +4,8 @@ import { canAccessAccountMode, canAccessEngineAdministration } from "@/lib/auth/
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
-import { TradingProfileSnapshotSchema } from "@/lib/trading-engine/trading-profile";
+import { RuntimeTradingProfileSnapshotSchema } from "@/lib/trading-engine/trading-profile";
+import { TradingProfileIdentityError, unwrapTradingProfileImport } from "@/lib/trading-engine/trading-profile-identity";
 import {
   createDraftTradingProfileVersion,
   getEditableTradingProfile,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/trading-engine/trading-profile-repository";
 
 const SaveTradingProfileSchema = z.object({
-  profile: TradingProfileSnapshotSchema,
+  profile: RuntimeTradingProfileSnapshotSchema,
 });
 
 function profileResponse(record: TradingProfileRecord, account: { id: string; mode: "SANDBOX" | "LIVE" }) {
@@ -85,6 +86,15 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  try {
+    unwrapTradingProfileImport(body);
+  } catch (error) {
+    if (error instanceof TradingProfileIdentityError) {
+      return NextResponse.json({ error: "Validation failed", details: error.message }, { status: 422 });
+    }
+    throw error;
+  }
+
   const parsed = SaveTradingProfileSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -93,12 +103,20 @@ export async function PUT(request: Request) {
     );
   }
 
-  const record = await createDraftTradingProfileVersion({
-    userId: requestAuth.userId,
-    accountId: account.id,
-    snapshot: parsed.data.profile,
-    actorId: requestAuth.userId,
-  });
+  let record;
+  try {
+    record = await createDraftTradingProfileVersion({
+      userId: requestAuth.userId,
+      accountId: account.id,
+      snapshot: parsed.data.profile,
+      actorId: requestAuth.userId,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: "Validation failed", details: error.flatten() }, { status: 422 });
+    }
+    throw error;
+  }
 
   return NextResponse.json(profileResponse(record, account), { status: 201 });
 }

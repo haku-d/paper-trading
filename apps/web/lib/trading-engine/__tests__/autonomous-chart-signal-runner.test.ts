@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Bar, type Quote } from "@/lib/market-data/types";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
+import type { TradingProfileRecord } from "../trading-profile-repository";
 
 const mocks = vi.hoisted(() => ({
   monitorAccountDailyLoss: vi.fn(),
@@ -398,11 +399,138 @@ describe("runAutonomousChartSignalForSymbol", () => {
     });
   });
 
+  function runtimeProfile(snapshot: TradingProfileRecord["snapshot"] = DEFAULT_TRADING_PROFILE): TradingProfileRecord {
+    return {
+      profile: {
+        id: "pinned-profile", userId: "user-1", accountId: "account-1", name: snapshot.name,
+        activeVersionId: "pinned-version", createdAt: asOf, updatedAt: asOf,
+      },
+      version: {
+        id: "pinned-version", profileId: "pinned-profile", version: 38, status: "ACTIVE",
+        schemaVersion: snapshot.schemaVersion, config: {}, createdBy: "user-1",
+        activatedAt: asOf, archivedAt: null, createdAt: asOf,
+      },
+      snapshot: { ...snapshot, profileId: "pinned-profile", profileVersionId: "pinned-version" },
+    };
+  }
+
+  it("uses the pinned record for entry and attribution without rereading or using a conflicting snapshot", async () => {
+    const selectedProfile = runtimeProfile();
+    mocks.getOrCreateActiveTradingProfile.mockResolvedValue({ snapshot: DEFAULT_TRADING_PROFILE_V2 });
+
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf,
+      runtimeProfile: selectedProfile, tradingProfile: DEFAULT_TRADING_PROFILE_V2,
+    });
+
+    expect(result.outcome).toBe("ENTRY_CREATED");
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(mocks.monitorAccountDailyLoss).toHaveBeenCalledWith(expect.objectContaining({ profile: selectedProfile.snapshot }));
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal.mock.calls[0][0].tradingProfile).toBe(selectedProfile.snapshot);
+  });
+
+  it("attributes a persisted scan decision to the pinned version without rereading", async () => {
+    mocks.detectTradeCandidateSignals.mockReturnValue([]);
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf,
+      runtimeProfile: runtimeProfile(),
+    });
+
+    expect(result.outcome).toBe("NO_SIGNAL");
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(mocks.qualityDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ profileVersionId: "pinned-version" }),
+    }));
+  });
+
+  it.each(["userId", "accountId"] as const)("blocks a pinned record with mismatched %s before any processing", async (field) => {
+    const selectedProfile = runtimeProfile();
+    selectedProfile.profile[field] = "other-owner";
+
+    expect(await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf,
+      runtimeProfile: selectedProfile,
+    })).toEqual({ outcome: "BLOCKED", symbol: "SHOP.TO", reasonCodes: ["RUNTIME_PROFILE_OWNERSHIP_MISMATCH"] });
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperExitFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.qualityDecisionRecordUpsert).not.toHaveBeenCalled();
+  });
+
+  it.each(["profile.id", "version.id", "version.profileId", "snapshot.profileId", "snapshot.profileVersionId"])("rejects pinned identity mismatch in %s before market or persistence", async (field) => {
+    const selectedProfile = runtimeProfile();
+    const [record, key] = field.split(".");
+    (selectedProfile[record as keyof TradingProfileRecord] as unknown as Record<string, unknown>)[key] = "mismatched-id";
+
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf, runtimeProfile: selectedProfile,
+    });
+
+    expect(result).toEqual({ outcome: "BLOCKED", symbol: "SHOP.TO", reasonCodes: ["RUNTIME_PROFILE_OWNERSHIP_MISMATCH"] });
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
+    expect(marketDataMock.getBars).not.toHaveBeenCalled();
+    expect(mocks.strategyVersionUpsert).not.toHaveBeenCalled();
+    expect(mocks.scoreCardRecordUpsert).not.toHaveBeenCalled();
+    expect(mocks.qualityDecisionRecordUpsert).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperExitFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it.each(["invalid-field", "schema-tag-mismatch"])("rejects a pinned runtime schema: %s", async (invalid) => {
+    const selectedProfile = runtimeProfile();
+    if (invalid === "invalid-field") selectedProfile.snapshot.autonomous = { ...selectedProfile.snapshot.autonomous, entryInterval: "invalid" as never };
+    else selectedProfile.version.schemaVersion = "trading-profile.v2";
+
+    expect(await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf, runtimeProfile: selectedProfile,
+    })).toEqual({ outcome: "BLOCKED", symbol: "SHOP.TO", reasonCodes: ["RUNTIME_PROFILE_SCHEMA_INVALID"] });
+    expect(marketDataMock.getQuote).not.toHaveBeenCalled();
+    expect(mocks.qualityDecisionRecordUpsert).not.toHaveBeenCalled();
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+  });
+
+  it("accepts a valid pinned version that is no longer active", async () => {
+    const selectedProfile = runtimeProfile();
+    selectedProfile.profile.activeVersionId = "new-active-version";
+    selectedProfile.version.status = "ARCHIVED";
+    expect((await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf, runtimeProfile: selectedProfile,
+    })).outcome).toBe("ENTRY_CREATED");
+    expect(mocks.getOrCreateActiveTradingProfile).not.toHaveBeenCalled();
+  });
+
   it("requires an account before autonomous chart-signal execution", async () => {
     const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", symbol: "SHOP.TO", asOf });
 
     expect(result).toEqual({ outcome: "BLOCKED", symbol: "SHOP.TO", reasonCodes: ["ACCOUNT_REQUIRED"] });
     expect(marketDataMock.getQuote).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it.each(["supplied", "active", "pinned"])("blocks a %s v2 profile from v1 entry execution", async (source) => {
+    mocks.getOrCreateActiveTradingProfile.mockResolvedValue({ snapshot: DEFAULT_TRADING_PROFILE_V2 });
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf,
+      ...(source === "supplied" ? { tradingProfile: DEFAULT_TRADING_PROFILE_V2 } : {}),
+      ...(source === "pinned" ? { runtimeProfile: runtimeProfile(DEFAULT_TRADING_PROFILE_V2) } : {}),
+    });
+    expect(result).toEqual({ outcome: "BLOCKED", symbol: "SHOP.TO", reasonCodes: ["V2_PROFILE_REQUIRES_V2_RUNNER"] });
+    expect(mocks.monitorAccountDailyLoss).not.toHaveBeenCalled();
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it.each(["supplied", "pinned"])("preserves exits with a %s v2 profile even when v2 entry execution is disabled", async (source) => {
+    const outSignal = entrySignal({ id: "candle_pattern_exit", direction: "out" });
+    mocks.detectTradeCandidateSignals.mockReturnValue([outSignal]);
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf,
+      ...(source === "supplied" ? { tradingProfile: DEFAULT_TRADING_PROFILE_V2 } : { runtimeProfile: runtimeProfile(DEFAULT_TRADING_PROFILE_V2) }),
+      sequenceState: { hasOpenTrade: true, hasOpenPosition: true },
+    });
+    expect(result).toMatchObject({ outcome: "EXIT_CREATED", lifecycle: { exitOrderId: "exit-order-1" } });
+    expect(mocks.executeAutonomousPaperExitFromChartSignal).toHaveBeenCalledOnce();
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
   });
 
@@ -569,7 +697,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
       ...DEFAULT_TRADING_PROFILE,
       profileId: "supplied-profile",
       profileVersionId: "supplied-version",
-      autonomous: { entryInterval: "2m" as const },
+      autonomous: { ...DEFAULT_TRADING_PROFILE.autonomous, entryInterval: "2m" as const },
     };
 
     await runAutonomousChartSignalForSymbol({

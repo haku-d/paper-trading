@@ -1,0 +1,7 @@
+{
+  "classification": "FRESH_ARCHIVED_HISTORICAL_DATASET_NOT_ORIGINAL_INCIDENT",
+  "originalIncident": "BTO.TO 2026-10-07 13:10 Toronto / 17:10 UTC; a diagnostic candidate, not a proven missed trade",
+  "evidencePolicy": "Complete matching timeline rows retained, including any newly added evidence fields. Fresh data cannot establish exact original incident attribution.",
+  "status": "BTO_NOT_REQUESTED",
+  "candidates": []
+}

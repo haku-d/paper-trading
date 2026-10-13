@@ -19,10 +19,12 @@ import { detectTradeCandidateSignals, type TradeCandidateSignal } from "./trade-
 import {
   DEFAULT_AUTONOMOUS_ENTRY_INTERVAL,
   DEFAULT_TRADING_PROFILE,
+  TRADING_PROFILE_V2_SCHEMA_VERSION,
+  RuntimeTradingProfileSnapshotSchema,
   type AutonomousEntryInterval,
-  type TradingProfileSnapshot,
+  type RuntimeTradingProfileSnapshot,
 } from "./trading-profile";
-import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
+import { getOrCreateActiveTradingProfile, type TradingProfileRecord } from "./trading-profile-repository";
 import { STRATEGY_CONTRACT_VERSION } from "./pipeline-contracts";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
 import { areChartBarsValid, CHART_QUOTE_FUTURE_TOLERANCE_MS } from "./chart-market-snapshot";
@@ -102,7 +104,7 @@ export type ExecuteAutonomousChartSignalEntryWithGuardOptions = {
   bars: Bar[];
   dailyBars?: Bar[];
   planner?: EntryPlannerInput;
-  tradingProfile: TradingProfileSnapshot;
+  tradingProfile: RuntimeTradingProfileSnapshot;
   asOf?: Date;
   sessionId?: string;
   enabled?: boolean;
@@ -112,7 +114,9 @@ export type RunAutonomousChartSignalForSymbolOptions = {
   userId: string;
   accountId?: string | null;
   symbol: string;
-  tradingProfile?: TradingProfileSnapshot;
+  tradingProfile?: RuntimeTradingProfileSnapshot;
+  /** Pinned record takes precedence over tradingProfile and skips active-profile resolution. */
+  runtimeProfile?: TradingProfileRecord;
   asOf?: Date;
   sessionId?: string;
   sequenceState?: ChartEntrySequenceState;
@@ -171,7 +175,7 @@ async function ensureChartSignalStrategyVersion(key = "chart-signal-v1"): Promis
 }
 
 async function persistAutonomousScanDecision(input: {
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
   symbol: string;
   barTime: Date;
   decidedAt: Date;
@@ -246,7 +250,7 @@ export function autonomousEntryIntervalMs(interval: AutonomousEntryInterval): nu
   }
 }
 
-export function resolveAutonomousEntryInterval(profile: TradingProfileSnapshot): AutonomousEntryInterval {
+export function resolveAutonomousEntryInterval(profile: RuntimeTradingProfileSnapshot): AutonomousEntryInterval {
   return profile.autonomous.entryInterval;
 }
 
@@ -302,7 +306,7 @@ function deriveRunnerChartSignalPrices(input: {
   signal: TradeCandidateSignal;
   quote: Quote;
   bars: readonly Bar[];
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
 }): { entryPrice: number; stopPrice: number; targetPrice: number } {
   const latestBar = input.bars.at(-1);
   const entryPrice = input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0;
@@ -454,7 +458,22 @@ export async function runAutonomousChartSignalForSymbol(
   }
 
   try {
-    const profile = options.tradingProfile ?? (await getOrCreateActiveTradingProfile({
+    if (options.runtimeProfile && (
+      options.runtimeProfile.profile.userId !== options.userId
+      || options.runtimeProfile.profile.accountId !== options.accountId
+      || options.runtimeProfile.profile.id !== options.runtimeProfile.snapshot.profileId
+      || options.runtimeProfile.version.id !== options.runtimeProfile.snapshot.profileVersionId
+      || options.runtimeProfile.version.profileId !== options.runtimeProfile.snapshot.profileId
+    )) {
+      return { outcome: "BLOCKED", symbol, reasonCodes: ["RUNTIME_PROFILE_OWNERSHIP_MISMATCH"] };
+    }
+    if (options.runtimeProfile && (
+      options.runtimeProfile.version.schemaVersion !== options.runtimeProfile.snapshot.schemaVersion
+      || !RuntimeTradingProfileSnapshotSchema.safeParse(options.runtimeProfile.snapshot).success
+    )) {
+      return { outcome: "BLOCKED", symbol, reasonCodes: ["RUNTIME_PROFILE_SCHEMA_INVALID"] };
+    }
+    const profile = options.runtimeProfile?.snapshot ?? options.tradingProfile ?? (await getOrCreateActiveTradingProfile({
       userId: options.userId,
       accountId: options.accountId,
       actorId: options.userId,
@@ -500,6 +519,12 @@ export async function runAutonomousChartSignalForSymbol(
       if (lifecycle.outcome === "EXIT_CREATED") return { outcome: "EXIT_CREATED", symbol, signal: exitSignal, lifecycle };
       if (lifecycle.outcome === "BLOCKED") return { outcome: "BLOCKED", symbol, signal: exitSignal, reasonCodes: lifecycle.reasonCodes };
       return { outcome: "ERROR", symbol, error: `Unsupported exit lifecycle outcome: ${lifecycle.outcome}` };
+    }
+
+    // This runner only implements v1 entries; a disabled or bypassed v2
+    // dispatcher must not execute v1 with v2 configuration. Keep exits above.
+    if (profile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION) {
+      return { outcome: "BLOCKED", symbol, reasonCodes: ["V2_PROFILE_REQUIRES_V2_RUNNER"] };
     }
 
     const selection = selectChartEntrySignal(signals, data.bars);

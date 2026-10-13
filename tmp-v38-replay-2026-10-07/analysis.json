@@ -1,0 +1,161 @@
+{
+  "scope": "Six archived replay runs for 2026-10-07; no new provider fetch or strategy edits",
+  "decisionCounts": {
+    "NO_SIGNAL": 391,
+    "REJECTED": 77
+  },
+  "rejectedEvaluations": 77,
+  "uniqueSymbolSetupTriggerKeys": 77,
+  "overlappingReasonCounts": {
+    "REGIME_HISTORY_INSUFFICIENT": 24,
+    "ATR_UNAVAILABLE": 20,
+    "INSUFFICIENT_BARS": 20,
+    "STOP_DISTANCE_BELOW_MINIMUM": 26,
+    "REWARD_RISK_BELOW_MINIMUM": 77,
+    "SCORE_INELIGIBLE": 53,
+    "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 6,
+    "STOP_DISTANCE_ABOVE_MAX_ATR": 6,
+    "SIGNAL_BELOW_THRESHOLD": 6,
+    "ENTRY_OUTSIDE_SESSION_WINDOW": 14,
+    "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL": 2,
+    "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 6
+  },
+  "firstRecordedReasonCounts": {
+    "REGIME_HISTORY_INSUFFICIENT": 24,
+    "SCORE_INELIGIBLE": 53
+  },
+  "rejectedRegimeCounts": {
+    "UNAVAILABLE": 24,
+    "HOSTILE": 41,
+    "NEUTRAL": 12
+  },
+  "passRecordedChecksExceptRewardRisk": 0,
+  "passRecordedChecksExceptRewardRiskAndScore": 18,
+  "twoReasonSubsetRegimes": {
+    "HOSTILE": 16,
+    "NEUTRAL": 2
+  },
+  "twoReasonNeutralCandidates": [
+    {
+      "symbol": "BB.TO",
+      "barTime": "2026-10-07T17:40:00.000Z",
+      "asOf": "2026-10-07T17:45:00.000Z",
+      "signal": "candle_pattern_entry",
+      "score": 45,
+      "reasons": [
+        "SCORE_INELIGIBLE",
+        "REWARD_RISK_BELOW_MINIMUM"
+      ]
+    },
+    {
+      "symbol": "BTO.TO",
+      "barTime": "2026-10-07T17:05:00.000Z",
+      "asOf": "2026-10-07T17:10:00.000Z",
+      "signal": "breakout_candidate",
+      "score": 74,
+      "reasons": [
+        "SCORE_INELIGIBLE",
+        "REWARD_RISK_BELOW_MINIMUM"
+      ]
+    }
+  ],
+  "perSymbol": {
+    "ATH.TO": {
+      "decisions": {
+        "NO_SIGNAL": 62,
+        "REJECTED": 16
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 14
+      },
+      "regimes": {
+        "UNAVAILABLE": 2,
+        "HOSTILE": 11,
+        "NEUTRAL": 3
+      }
+    },
+    "BB.TO": {
+      "decisions": {
+        "NO_SIGNAL": 66,
+        "REJECTED": 12
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 4,
+        "SCORE_INELIGIBLE": 8
+      },
+      "regimes": {
+        "UNAVAILABLE": 4,
+        "HOSTILE": 6,
+        "NEUTRAL": 2
+      }
+    },
+    "BTE.TO": {
+      "decisions": {
+        "NO_SIGNAL": 73,
+        "REJECTED": 5
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 3
+      },
+      "regimes": {
+        "UNAVAILABLE": 2,
+        "HOSTILE": 2,
+        "NEUTRAL": 1
+      }
+    },
+    "BTO.TO": {
+      "decisions": {
+        "NO_SIGNAL": 65,
+        "REJECTED": 13
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 3,
+        "SCORE_INELIGIBLE": 10
+      },
+      "regimes": {
+        "UNAVAILABLE": 3,
+        "HOSTILE": 8,
+        "NEUTRAL": 2
+      }
+    },
+    "MU.TO": {
+      "decisions": {
+        "NO_SIGNAL": 58,
+        "REJECTED": 20
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 7,
+        "SCORE_INELIGIBLE": 13
+      },
+      "regimes": {
+        "UNAVAILABLE": 7,
+        "HOSTILE": 11,
+        "NEUTRAL": 2
+      }
+    },
+    "WCP.TO": {
+      "decisions": {
+        "NO_SIGNAL": 67,
+        "REJECTED": 11
+      },
+      "firstRecordedReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 6,
+        "SCORE_INELIGIBLE": 5
+      },
+      "regimes": {
+        "UNAVAILABLE": 6,
+        "HOSTILE": 3,
+        "NEUTRAL": 2
+      }
+    }
+  },
+  "limitations": [
+    "Reason removal is descriptive, not a counterfactual replay",
+    "Regime gate short-circuits behind scorer ineligibility",
+    "Timeline omits symbol price/ATR/scorer components/quality measurements",
+    "Corrected units and coherent target can change scores and subsequent decisions",
+    "Risk approval and fills were never reached"
+  ]
+}

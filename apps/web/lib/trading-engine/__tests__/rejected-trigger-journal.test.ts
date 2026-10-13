@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
@@ -190,42 +193,118 @@ describe("rejected-trigger-journal: computeRejectedTriggerOutcome (R-28)", () =>
 //  Service: recordRejectedTrigger
 // ─────────────────────────────────────────────────────────────────────────────
 
+const rejectedTriggerModel = Prisma.dmmf.datamodel.models.find((model) => model.name === "RejectedTrigger")!;
+
+function expectedId(key: string): string {
+  return `rejected-trigger:${createHash("sha256").update(key).digest("hex")}`;
+}
+
+function expectSchemaFields(fields: Record<string, unknown>): void {
+  const names = rejectedTriggerModel.fields.map((field) => field.name);
+  for (const name of Object.keys(fields)) expect(names).toContain(name);
+}
+
 describe("rejected-trigger-journal: recordRejectedTrigger (service)", () => {
+  let rows: Map<string, Prisma.RejectedTriggerUncheckedCreateInput>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    rows = new Map();
+    upsertMock.mockImplementation(async (args: Prisma.RejectedTriggerUpsertArgs) => {
+      const uniqueFields = rejectedTriggerModel.fields.filter((field) => field.isId || field.isUnique);
+      expect(Object.keys(args.where)).toEqual(["id"]);
+      expect(uniqueFields.map((field) => field.name)).toContain("id");
+      expectSchemaFields(args.where);
+      expectSchemaFields(args.create);
+      expectSchemaFields(args.update);
+      expectSchemaFields(args.select ?? {});
+      expect(args.create.id).toBe(args.where.id);
+      expect(args.select).toEqual({ id: true });
+      const id = args.where.id!;
+      if (!rows.has(id)) rows.set(id, args.create);
+      return { id: rows.get(id)!.id };
+    });
   });
 
-  it("writes the row with idempotency key", async () => {
-    upsertMock.mockResolvedValue({ id: "rt-1", idempotencyKey: "rejected-trigger:..." });
-    const result = await recordRejectedTrigger(baseInput());
-    expect(result.id).toBe("rt-1");
+  it("uses the actual primary-key contract in both DMMF and checked-in schema", () => {
+    expect(rejectedTriggerModel).toBeDefined();
+    expect(rejectedTriggerModel.fields.filter((field) => field.isId || field.isUnique).map((field) => field.name)).toEqual(["id"]);
+    expect(rejectedTriggerModel.uniqueFields).toEqual([]);
+    expect(rejectedTriggerModel.uniqueIndexes).toEqual([]);
+    expect(rejectedTriggerModel.fields.some((field) => field.name === "idempotencyKey")).toBe(false);
+
+    const schema = readFileSync(new URL("../../../prisma/schema.prisma", import.meta.url), "utf8");
+    const model = schema.match(/model RejectedTrigger \{([\s\S]*?)\n\}/)?.[1];
+    expect(model).toMatch(/\bid\s+String\s+@id\b/);
+    expect(model).not.toMatch(/idempotencyKey|@@unique|@@id|@unique/);
+  });
+
+  it("writes a deterministic id and returns the logical key without selecting an invented field", async () => {
+    const input = baseInput();
+    const key = computeRejectedTriggerIdempotencyKey(input);
+    const result = await recordRejectedTrigger(input);
+    expect(result).toEqual({ id: expectedId(key), idempotencyKey: key, created: true });
     expect(upsertMock).toHaveBeenCalledTimes(1);
-    const call = upsertMock.mock.calls[0][0] as { where: { idempotencyKey: string }; create: { symbol: string } };
-    expect(call.where.idempotencyKey).toMatch(/^rejected-trigger:/);
-    expect(call.create.symbol).toBe("BTE.TO");
+    expect(upsertMock.mock.calls[0][0].where).toEqual({ id: result.id });
   });
 
   it("preserves all input fields in the create payload", async () => {
-    upsertMock.mockResolvedValue({ id: "rt-1", idempotencyKey: "key" });
-    await recordRejectedTrigger(baseInput());
-    const call = upsertMock.mock.calls[0][0] as { create: Record<string, unknown> };
-    expect(call.create.accountId).toBe("acct-1");
-    expect(call.create.strategyVersionId).toBe("TSX_SHORT_DURATION_MOMENTUM.v2");
-    expect(call.create.symbol).toBe("BTE.TO");
-    expect(call.create.setup).toBe("BREAKOUT_RETEST");
-    expect(call.create.candidateScore).toBe(78);
-    expect((call.create.reasonCodes as string[]).length).toBe(2);
+    const input = baseInput();
+    await recordRejectedTrigger(input);
+    expect(upsertMock.mock.calls[0][0].create).toEqual({
+      ...input,
+      id: expectedId(computeRejectedTriggerIdempotencyKey(input)),
+      recordedAt: expect.any(Date),
+    });
   });
 
-  it("upsert is a no-op on the second call (idempotent)", async () => {
-    upsertMock.mockResolvedValue({ id: "rt-1", idempotencyKey: "key" });
-    await recordRejectedTrigger(baseInput());
-    await recordRejectedTrigger(baseInput());
+  it("retries reuse the same row and do not overwrite the original rejection", async () => {
+    const first = await recordRejectedTrigger(baseInput());
+    const second = await recordRejectedTrigger(baseInput({
+      profileVersionId: "other-profile",
+      barTime: new Date("2026-09-21T15:30:00.000Z"),
+      candidateScore: 10,
+      reasonCodes: ["OTHER_REASON"],
+      failedThresholds: { requiredMinScore: 90 },
+    }));
+    expect(second).toEqual(first);
+    expect(rows.size).toBe(1);
+    expect(rows.get(first.id)).toMatchObject({ candidateScore: 78, profileVersionId: baseInput().profileVersionId });
     expect(upsertMock).toHaveBeenCalledTimes(2);
-    // Both calls use the same idempotencyKey
-    const k1 = (upsertMock.mock.calls[0][0] as { where: { idempotencyKey: string } }).where.idempotencyKey;
-    const k2 = (upsertMock.mock.calls[1][0] as { where: { idempotencyKey: string } }).where.idempotencyKey;
-    expect(k1).toBe(k2);
+    for (const [call] of upsertMock.mock.calls) {
+      expect(call.where).toEqual({ id: first.id });
+      expect(call.update).toEqual({});
+    }
+  });
+
+  it.each([
+    { accountId: "acct-2" },
+    { strategyVersionId: "TSX_SHORT_DURATION_MOMENTUM.v3" },
+    { symbol: "XOM.TO" },
+    { setup: "VWAP_RECLAIM" },
+    { triggerTime: new Date("2026-09-21T15:30:00.000Z") },
+  ])("isolates logical trigger identity for %j", async (overrides) => {
+    const first = await recordRejectedTrigger(baseInput());
+    const second = await recordRejectedTrigger(baseInput(overrides));
+    expect(second.id).not.toBe(first.id);
+    expect(second.idempotencyKey).not.toBe(first.idempotencyKey);
+    expect(rows.size).toBe(2);
+  });
+
+  it("populates outcomes using the same primary key as recording", async () => {
+    const recorded = await recordRejectedTrigger(baseInput());
+    updateManyMock.mockResolvedValue({ count: 1 });
+    await populateRejectedTriggerOutcome({
+      idempotencyKey: recorded.idempotencyKey,
+      outcome: computeRejectedTriggerOutcome({
+        plannedEntry: 8.47, highWater: 8.65, lowWater: 8.40,
+        closingPrice: 8.55, barCount: 3, riskPerShare: 0.12,
+      }),
+    });
+    const call = updateManyMock.mock.calls[0][0];
+    expectSchemaFields(call.where);
+    expectSchemaFields(call.data);
+    expect(call.where).toEqual({ id: recorded.id });
   });
 });
 

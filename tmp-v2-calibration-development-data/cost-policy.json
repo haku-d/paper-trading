@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "v2-calibration-cost-assumptions.v1",
+  "classification": "DECLARED_RESEARCH_ASSUMPTIONS_NOT_VERIFIED_BROKER_FEES",
+  "baseline": {
+    "slippageBps": 5,
+    "commissionMinCad": 1,
+    "perShareCad": 0.005
+  },
+  "stress": {
+    "slippageBps": 10,
+    "commissionMinCad": 1,
+    "perShareCad": 0.005
+  },
+  "marketFillSlippage": "COMBINED_SPREAD_IMPACT_PROXY",
+  "targetFill": "EXACT_LIMIT",
+  "bracketPolicy": "TRIGGER_ANCHORED_FILL_RECHECK",
+  "realizedPnl": "NET_COSTS_ALREADY_DEDUCTED_ONCE",
+  "appliesTo": "FUTURE_CALIBRATION_VARIANTS_ONLY",
+  "diagnosticReplay": "Frozen diagnostic comparisons retain their archived profiles and effective fee defaults; no hidden fee override.",
+  "activation": "NONE"
+}

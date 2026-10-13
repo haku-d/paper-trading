@@ -11,7 +11,7 @@ import {
   V2_GAP_BANDS,
 } from "./pipeline-contracts";
 import { RiskDecisionSchema } from "./risk-policy";
-import { TradingProfileSnapshotSchema } from "./trading-profile";
+import { RuntimeTradingProfileSnapshotSchema } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
 import { nextBarBoundaryClose } from "./observation-window";
 
@@ -24,7 +24,7 @@ export const TradePlanningInputSchema = z.object({
   signal: SetupSignalContractSchema.refine((signal) => signal.state === "TRIGGERED", "Trade planning requires a triggered setup signal"),
   qualityDecisionId: z.string().min(1),
   riskDecision: RiskDecisionSchema,
-  profile: TradingProfileSnapshotSchema,
+  profile: RuntimeTradingProfileSnapshotSchema,
   asOf: z.string().datetime(),
   /**
    * v2 strategy-version identifier (e.g., `TSX_SHORT_DURATION_MOMENTUM.v2`).
@@ -230,10 +230,7 @@ export function buildDeterministicTradePlan(input: TradePlanningInput | unknown)
   // Bar state machine config snapshot, frozen into the plan per R-23.
   // Falls back to the v2 defaults if the profile doesn't carry an
   // observation.barStateMachine block (i.e., v1 profile).
-  const barStateMachine = (profile.observation as { barStateMachine?: {
-    baseWindowBars: number; maxExtensions: number;
-    bar1FailureRiskMultiple: number; bar2NoProgressMfeRMultiple: number;
-  } }).barStateMachine ?? {
+  const barStateMachine = profile.observation.barStateMachine ?? {
     baseWindowBars: 3,
     maxExtensions: 2,
     bar1FailureRiskMultiple: 0.5,

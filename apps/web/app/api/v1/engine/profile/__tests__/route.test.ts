@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { z } from "zod";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 
 vi.mock("@/lib/auth/request-auth", () => ({
   authenticateRequest: vi.fn(),
@@ -77,6 +78,28 @@ describe("/api/v1/engine/profile", () => {
     });
   });
 
+  it("rejects a contradictory imported version envelope before saving a draft", async () => {
+    const res = await PUT(makeRequest({
+      profile: DEFAULT_TRADING_PROFILE,
+      version: { id: "different-version" },
+    }));
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).details).toMatch(/profileVersionId.*version.id/);
+    expect(createDraftMock).not.toHaveBeenCalled();
+  });
+
+  it("accepts a coherent exported envelope without treating its status as activation", async () => {
+    const res = await PUT(makeRequest({
+      profile: DEFAULT_TRADING_PROFILE,
+      version: { id: DEFAULT_TRADING_PROFILE.profileVersionId, status: "ACTIVE" },
+    }));
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).version.status).toBe("DRAFT");
+    expect(createDraftMock).toHaveBeenCalled();
+  });
+
   describe("GET", () => {
     it("returns 401 when unauthenticated", async () => {
       authMock.mockResolvedValue(null);
@@ -136,6 +159,53 @@ describe("/api/v1/engine/profile", () => {
   });
 
   describe("PUT", () => {
+    it("saves and returns v2 without stripping its tag or fields", async () => {
+      const editedProfile = {
+        ...DEFAULT_TRADING_PROFILE_V2,
+        risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad: 25 },
+      };
+      const savedProfile = { ...editedProfile, profileId: "profile-1", profileVersionId: "version-2" };
+      createDraftMock.mockResolvedValueOnce({
+        ...profileRecord,
+        version: { ...version, id: "version-2", version: 2, status: "DRAFT", activatedAt: null },
+        snapshot: savedProfile,
+      });
+      const res = await PUT(makeRequest({ profile: editedProfile, version: { id: editedProfile.profileVersionId } }));
+      expect(res.status).toBe(201);
+      expect(createDraftMock).toHaveBeenCalledWith({ userId: "user-1", accountId: "acct-1", actorId: "user-1", snapshot: editedProfile });
+      expect((await res.json()).profile).toEqual(savedProfile);
+    });
+
+    it.each([
+      { ...DEFAULT_TRADING_PROFILE_V2, risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad: undefined } },
+      { ...DEFAULT_TRADING_PROFILE_V2, scanners: { ...DEFAULT_TRADING_PROFILE_V2.scanners, regime: undefined } },
+      { ...DEFAULT_TRADING_PROFILE_V2, quality: { ...DEFAULT_TRADING_PROFILE_V2.quality, minScoreSupportive: 99, minScoreNeutral: 80 } },
+      { ...DEFAULT_TRADING_PROFILE_V2, schemaVersion: "trading-profile.v3" },
+      { ...DEFAULT_TRADING_PROFILE_V2, schemaVersion: undefined },
+    ])("returns 422 for malformed v2 or unsupported schemas without saving: %j", async (profile) => {
+      const res = await PUT(makeRequest({ profile }));
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toBe("Validation failed");
+      expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps the v2 exported-envelope identity check", async () => {
+      const res = await PUT(makeRequest({ profile: DEFAULT_TRADING_PROFILE_V2, version: { id: "wrong-version" } }));
+      expect(res.status).toBe(422);
+      expect(createDraftMock).not.toHaveBeenCalled();
+    });
+
+    it("maps repository schema validation failures to 422", async () => {
+      createDraftMock.mockRejectedValueOnce(new z.ZodError([{ code: z.ZodIssueCode.custom, path: ["schemaVersion"], message: "Schema mismatch" }]));
+      const res = await PUT(makeRequest({ profile: DEFAULT_TRADING_PROFILE_V2 }));
+      expect(res.status).toBe(422);
+      expect((await res.json()).details.fieldErrors.schemaVersion).toEqual(["Schema mismatch"]);
+    });
+
+    it("does not disguise unrelated repository failures as validation errors", async () => {
+      createDraftMock.mockRejectedValueOnce(new Error("Database unavailable"));
+      await expect(PUT(makeRequest({ profile: DEFAULT_TRADING_PROFILE_V2 }))).rejects.toThrow("Database unavailable");
+    });
     it("creates a draft profile version from a valid profile", async () => {
       const editedProfile = {
         ...DEFAULT_TRADING_PROFILE,

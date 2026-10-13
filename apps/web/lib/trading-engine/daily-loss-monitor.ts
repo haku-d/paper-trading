@@ -1,7 +1,7 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
+import { DEFAULT_TRADING_PROFILE, type RuntimeTradingProfileSnapshot } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
 
 export const ENGINE_DAILY_LOSS_LIMIT_EXCEEDED = "ENGINE_DAILY_LOSS_LIMIT_EXCEEDED";
@@ -119,7 +119,7 @@ async function activateDailyLossKillSwitch(input: {
 
 export async function monitorAccountDailyLoss(input: {
   accountId: string;
-  profile?: TradingProfileSnapshot;
+  profile?: RuntimeTradingProfileSnapshot;
   thresholdPercent?: number;
   now?: Date;
 }): Promise<DailyLossMonitorResult> {

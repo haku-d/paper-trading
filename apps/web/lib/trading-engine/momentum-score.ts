@@ -51,7 +51,7 @@ export type MomentumScoreFactor = Readonly<{
  * function of these inputs.
  */
 export type MomentumScoreInput = Readonly<{
-  /** 5-minute ATR% as a fraction of price (e.g. 0.008 = 0.8%). */
+  /** 5-minute ATR in percentage points (e.g. 0.8 = 0.8%); null if unavailable/invalid. */
   atrPct: number | null;
   /** Current relative volume ratio. */
   rvol: number | null;
@@ -158,13 +158,13 @@ type FactorComputation = Readonly<{
 function computeVolatilityFactor(atrPct: number | null): FactorComputation {
   if (atrPct === null || !Number.isFinite(atrPct)) {
     return {
-      ineligible: false,
-      ineligibleReason: null,
+      ineligible: true,
+      ineligibleReason: "ATR% unavailable or invalid (ATR14/reference price required)",
       factor: {
         name: "volatility",
         score: 0,
         max: 20,
-        reasons: ["ATR14 unavailable — volatility score defaulted to 0"],
+        reasons: ["ATR% unavailable or invalid — candidate ineligible"],
         evidence: { atrPct: null },
       },
     };
@@ -443,20 +443,24 @@ export function computeMomentumScore(input: MomentumScoreInput): MomentumScore {
   };
 
   const passesRegimeGate = (regime: V2MarketRegime): boolean => {
-    if (regime === "HOSTILE") return false;
+    if (ineligible || regime === "HOSTILE") return false;
     return total >= minScoreForRegime(regime);
   };
 
   const elevatedGapScorePremium = gateConfig.elevatedGapPremium;
 
   const passesElevatedGapGate = (regime: V2MarketRegime): boolean => {
-    if (regime === "HOSTILE") return false;
+    if (ineligible || regime === "HOSTILE") return false;
     return total >= minScoreForRegime(regime) + elevatedGapScorePremium;
   };
 
   return Object.freeze({
     total,
-    factors: factors.map((f) => f.factor),
+    factors: Object.freeze(factors.map((f) => Object.freeze({
+      ...f.factor,
+      reasons: Object.freeze([...f.factor.reasons]),
+      evidence: Object.freeze({ ...f.factor.evidence }),
+    }))),
     band,
     ineligible,
     ineligibleReason,
@@ -499,7 +503,7 @@ function classifyBand(total: number): MomentumScoreBand {
   return "IGNORE";
 }
 
-/** Format a fraction as a percent string (e.g. 0.008 → "0.80%"). */
-function formatPct(fraction: number): string {
-  return `${(fraction * 100).toFixed(2)}%`;
+/** Format percentage points without another unit conversion (0.8 → "0.80%"). */
+function formatPct(percentagePoints: number): string {
+  return `${percentagePoints.toFixed(2)}%`;
 }

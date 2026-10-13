@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
@@ -16,6 +17,7 @@ import {
   journalTradeCompleted,
   journalTradePlanned,
   journalTradeRejected,
+  recordEngineJournalEntry,
 } from "@/lib/trading-engine/journal";
 
 const prismaMock = prisma as unknown as {
@@ -27,6 +29,7 @@ const now = new Date("2026-09-08T15:00:00.000Z");
 describe("engine journal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.engineJournalEntry.upsert.mockReset();
     prismaMock.engineJournalEntry.upsert.mockImplementation(async ({ where, create }) => ({
       id: "journal-1",
       idempotencyKey: where.idempotencyKey,
@@ -56,6 +59,104 @@ describe("engine journal", () => {
       }),
       update: {},
     }));
+  });
+
+  it("retries a concurrent unique-key winner once with identical args and no update mutation", async () => {
+    const input = {
+      userId: "user-1",
+      accountId: "acct-1",
+      signalId: "signal-1",
+      profileVersionId: "profile-1",
+      strategyVersionId: "strategy-1",
+      symbol: "SHOP.TO",
+      evidence: [{ code: "SETUP", passed: true }],
+      score: { total: 82 },
+      occurredAt: now,
+    };
+    const winner = {
+      id: "journal-winner",
+      idempotencyKey: "journal:signal-triggered:signal-1",
+      eventType: "SIGNAL_TRIGGERED",
+    };
+    prismaMock.engineJournalEntry.upsert
+      .mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("Concurrent insert", {
+        code: "P2002", clientVersion: "6.3.1",
+      }))
+      .mockResolvedValueOnce(winner);
+
+    await expect(journalSignalTriggered(input)).resolves.toBe(winner);
+
+    const calls = prismaMock.engineJournalEntry.upsert.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][0]).toBe(calls[0][0]);
+    const expectedArgs = {
+      where: { idempotencyKey: winner.idempotencyKey },
+      create: {
+        userId: input.userId,
+        accountId: input.accountId,
+        profileVersionId: input.profileVersionId,
+        strategyVersionId: input.strategyVersionId,
+        tradeId: null,
+        signalId: input.signalId,
+        qualityDecisionId: null,
+        riskDecisionId: null,
+        planId: null,
+        idempotencyKey: winner.idempotencyKey,
+        eventType: "SIGNAL_TRIGGERED",
+        symbol: input.symbol,
+        reasonCodes: [],
+        payload: { evidence: input.evidence, score: input.score },
+        occurredAt: now,
+      },
+      update: {},
+      select: { id: true, idempotencyKey: true, eventType: true },
+    };
+    expect(calls[0][0]).toEqual(expectedArgs);
+    expect(calls[1][0]).toEqual(expectedArgs);
+  });
+
+  it.each([
+    ["repeated unique failure", new Prisma.PrismaClientKnownRequestError("Unique failure", {
+      code: "P2002", clientVersion: "6.3.1",
+    }), 2],
+    ["non-unique Prisma failure", new Prisma.PrismaClientKnownRequestError("Foreign key failure", {
+      code: "P2003", clientVersion: "6.3.1",
+    }), 1],
+    ["ordinary error", new Error("Persistence failure"), 1],
+    ["P2002 lookalike", { code: "P2002" }, 1],
+  ] as const)("propagates %s without unbounded retries", async (_label, error, attempts) => {
+    prismaMock.engineJournalEntry.upsert.mockRejectedValue(error);
+
+    await expect(recordEngineJournalEntry({
+      userId: "user-1",
+      accountId: "acct-1",
+      idempotencyKey: "journal:signal-triggered:signal-1",
+      eventType: "SIGNAL_TRIGGERED",
+      occurredAt: now,
+      payload: {},
+    })).rejects.toBe(error);
+
+    expect(prismaMock.engineJournalEntry.upsert).toHaveBeenCalledTimes(attempts);
+  });
+
+  it("propagates a different error from the retry without another attempt", async () => {
+    const retryError = new Error("Retry failed");
+    prismaMock.engineJournalEntry.upsert
+      .mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("Concurrent insert", {
+        code: "P2002", clientVersion: "6.3.1",
+      }))
+      .mockRejectedValueOnce(retryError);
+
+    await expect(recordEngineJournalEntry({
+      userId: "user-1",
+      accountId: "acct-1",
+      idempotencyKey: "journal:signal-triggered:signal-1",
+      eventType: "SIGNAL_TRIGGERED",
+      occurredAt: now,
+      payload: {},
+    })).rejects.toBe(retryError);
+
+    expect(prismaMock.engineJournalEntry.upsert).toHaveBeenCalledTimes(2);
   });
 
   it("records rejected signals with reason codes and shadow outcome", async () => {

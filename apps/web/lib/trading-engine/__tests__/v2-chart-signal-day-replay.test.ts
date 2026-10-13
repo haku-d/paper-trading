@@ -17,6 +17,12 @@ import * as barMachine from "../bar-state-machine";
 import { calculateChartAtr14 } from "../chart-entry-volatility";
 import { computeMomentumScore } from "../momentum-score";
 import type { Quote } from "@/lib/market-data/types";
+import * as riskEvaluation from "../risk-evaluation";
+import * as chartQuality from "../chart-signal-entry";
+import * as dailyLiquidity from "../chart-daily-liquidity";
+import { RiskEvaluationInputSchema } from "../risk-policy";
+import { TradingProfileSnapshotV2Schema } from "../trading-profile";
+import { buildV2ReplayBracket } from "../v2-replay-bracket";
 
 const productionScoreBuilder = scoreFeatures.buildV2ScoreInput;
 
@@ -46,22 +52,57 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("v2 chart replay: inherited production behavior", () => {
-  it("preserves fractional ATR features and reports the inherited scorer mismatch without an adapter", () => {
+describe("v2 chart replay: shared corrected feature contract", () => {
+  it("uses percentage-point ATR and reaches entry gates without a test-only adapter", () => {
     const prefix = bars(25);
     const features = productionScoreBuilder(signal(prefix)[0], prefix, { price: prefix.at(-1)!.close } as Quote);
-    expect(features.atrPct).toBe(calculateChartAtr14(prefix)! / prefix.at(-1)!.close);
-    expect(features.atrPct).toBeLessThan(0.35);
-    expect(computeMomentumScore(features).ineligible).toBe(true);
+    expect(features.atrPct).toBe(calculateChartAtr14(prefix)! / prefix.at(-1)!.close * 100);
+    expect(features.atrPct).toBeGreaterThan(0.35);
+    expect(computeMomentumScore(features).ineligible).toBe(false);
     const result = buildV2ChartSignalDayReplay(input());
-    expect(result.timeline[24].reasons).toContain("SCORE_INELIGIBLE");
-    expect(result.trades).toHaveLength(0);
-    expect(result.summary.pendingEntry).toBe(false);
-    expect(result.assumptions.join(" ")).toContain("inherited mismatch");
+    expect(result.timeline[24].decision).toBe("ENTRY_PENDING");
+    expect(result.timeline[24].evidence?.scoreAtrPctPoints).toBe(features.atrPct);
+    expect(result.trades).toHaveLength(1);
+    expect(result.assumptions.join(" ")).toContain("percentage points");
     expect(forbidden).not.toHaveBeenCalled();
   });
 
-  it("keeps unadapted detection, regime and gap diagnostics invariant to future candles", () => {
+  it("rejects inconsistent target policy before entry evaluation and supports an explicit 2.25R research variant", () => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    profile.quality.minRewardRisk = 2.25;
+    expect(() => buildV2ChartSignalDayReplay(input({ profile }))).toThrow(/REPLAY_EXIT_POLICY_INCONSISTENT/);
+    const result = buildV2ChartSignalDayReplay(input({ profile, targetR: 2.25 }));
+    expect(result.run.targetR).toBe(2.25);
+    expect(result.run.exitPolicyId).toBe("RESEARCH_FIXED_2_25R");
+    expect(result.timeline[24].decision).toBe("ENTRY_PENDING");
+    expect(result.timeline[24].evidence?.rewardRisk).toBeGreaterThanOrEqual(2.25);
+    expect(result.timeline[24].reasons).not.toContain("REWARD_RISK_BELOW_MINIMUM");
+    expect(() => buildV2ChartSignalDayReplay(input({ targetR: 3 as never }))).toThrow(/targetR/);
+  });
+
+  it("does not reject a minimum-compliant research stop because of nearest rounding", () => {
+    const entry = 10.000000007;
+    const data = bars().map(b => ({ ...b, open: entry, close: entry, high: entry + 0.01, low: entry - 0.01 }));
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    profile.quality.minStopBps = 50;
+    const result = buildV2ChartSignalDayReplay(input({ intradayBars: data, profile }));
+    const row = result.timeline[24];
+    expect(row.reasons).not.toContain("STOP_DISTANCE_BELOW_MINIMUM");
+    expect(row.evidence?.stopBps).toBeGreaterThanOrEqual(50);
+    expect(row.evidence?.roundingDelta).toBeGreaterThanOrEqual(0);
+    expect(row.evidence?.["planPrices.stopAtrMultiple"]).toBeLessThan(3);
+  });
+
+  it("retains absent ATR and never fabricates a warmup bracket", () => {
+    const result = buildV2ChartSignalDayReplay(input({ detectSignals: prefix => prefix.length === 5 ? [{ ...signal(bars(25))[0], time: prefix.at(-1)!.time, barIndex: 4 }] : [] }));
+    expect(result.timeline[4].reasons).toContain("PLAN_INPUT_UNAVAILABLE");
+    expect(result.timeline[4].evidence?.atrPrice).toBeNull();
+    expect(result.timeline[4].evidence?.scoreAtrPctPoints).toBeNull();
+    expect(result.timeline[4].evidence?.bracketAvailable).toBe(false);
+    expect(result.timeline[4].decision).toBe("REJECTED");
+  });
+
+  it("keeps detection, regime and gap diagnostics invariant to future candles", () => {
     const original = buildV2ChartSignalDayReplay(input());
     const changed = input();
     changed.intradayBars = changed.intradayBars.map((b, i) => i > 24 ? { ...b, open: 20, high: 21, low: 19, close: 20 } : b);
@@ -76,17 +117,106 @@ describe("v2 chart replay: inherited production behavior", () => {
   });
 });
 
-describe("v2 replay mechanics with explicit test-only ATR fixtures (not production entry parity)", () => {
-  beforeEach(() => {
-    // Realistic candles cannot reach fills with the inherited fraction/points mismatch.
-    // Supply ONLY the ATR score feature in percentage points to exercise real gates,
-    // fills and exits. Production and the default replay do not apply this adapter.
-    vi.spyOn(scoreFeatures, "buildV2ScoreInput").mockImplementation((...args) => {
-      const features = productionScoreBuilder(...args);
-      return { ...features, atrPct: features.atrPct === null ? null : features.atrPct * 100 };
-    });
+describe("v2 replay mechanics with real shared features (not production execution parity)", () => {
+  it.each([
+    { label: "CAD 15 cap", cap: 15, pct: 0.25, budget: "15", qty: "333" },
+    { label: "nondefault CAD cap", cap: 7, pct: 0.25, budget: "7", qty: "155" },
+    { label: "percentage binding", cap: 15, pct: 0.005, budget: "5", qty: "111" },
+    { label: "just below whole-share border", cap: 0.44999999, pct: 0.25, budget: "0.44999999", qty: "9" },
+    { label: "exact whole-share border", cap: 0.45, pct: 0.25, budget: "0.45", qty: "10" },
+  ])("uses actual v2 risk/quality/liquidity snapshots and canonical quantity: $label", ({ cap, pct, budget, qty }) => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    // Derive the border from the rounded research stop, not an idealized ATR.
+    if (cap < 1) {
+      const bracket = buildV2ReplayBracket({ entryPrice: bars(25).at(-1)!.close, atrPrice: calculateChartAtr14(bars(25)), minStopBps: profile.quality.minStopBps, targetR: 2 })!;
+      const border = new Decimal(String(bars()[25].open)).toDecimalPlaces(8).minus(String(bracket.stopPrice)).mul(10);
+      budget = (qty === "9" ? border.minus("0.00000001") : border).toFixed(8);
+      cap = Number(budget);
+    }
+    profile.risk.absoluteRiskPerTradeCad = cap;
+    profile.risk.riskPerTradePct = pct;
+    const original = structuredClone(profile);
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    const qualitySpy = vi.spyOn(chartQuality, "evaluateChartSignalQuality");
+    const liquiditySpy = vi.spyOn(dailyLiquidity, "evaluateChartDailyLiquidity");
+    const result = buildV2ChartSignalDayReplay(input({ profile, initialBalance: "100000" }));
+    expect(riskSpy).toHaveBeenCalledTimes(1);
+    const snapshot = RiskEvaluationInputSchema.parse(riskSpy.mock.calls[0][0]);
+    expect(snapshot.profile).toEqual(TradingProfileSnapshotV2Schema.parse(original));
+    expect(snapshot.profile.schemaVersion).toBe("trading-profile.v2");
+    expect(snapshot.profile.risk.riskPerTradePct).toBe(pct);
+    expect(snapshot.account).toMatchObject({ equity: "100000.0000", cashAvailable: "100000.0000" });
+    expect(snapshot.portfolio).toMatchObject({ openPositionCount: 0, openRiskAmount: "0" });
+    for (const [call] of qualitySpy.mock.calls) expect(call.profile).toEqual(snapshot.profile);
+    for (const [call] of liquiditySpy.mock.calls) expect(call.profile).toEqual(snapshot.profile);
+    expect(qualitySpy).toHaveBeenCalledTimes(2);
+    expect(liquiditySpy.mock.calls.length).toBeGreaterThan(0);
+    const canonical = riskEvaluation.evaluateRiskDecision({ ...snapshot, profile: original });
+    expect(canonical.outcome).toBe("APPROVE");
+    if (canonical.outcome !== "APPROVE") throw new Error("Expected canonical approval");
+    expect(result.trades[0].quantity).toBe(canonical.approvedQty);
+    expect(result.trades[0].quantity).toBe(qty);
+    const riskPerShare = new Decimal(result.trades[0].entryPrice).minus(result.trades[0].stopPrice);
+    expect(riskPerShare.mul(qty).lte(budget)).toBe(true);
+    expect(riskPerShare.mul(new Decimal(qty).plus(1)).gt(budget)).toBe(true);
+    expect(profile).toEqual(original);
   });
-  it("passes actual v2 gates with an explicit ATR fixture, fills next open and reconciles cash without DB/cache access", () => {
+
+  it.each([
+    { outcome: "win", exitReason: "TARGET_REACHED", pnl: "22.2000", cash: "10022.2000", budget: "10.0222", riskPerShare: "0.05005", qty: "200", staleQty: "199" },
+    { outcome: "loss", exitReason: "PROTECTIVE_STOP_EXECUTED", pnl: "-14.4300", cash: "9985.5700", budget: "9.98557", riskPerShare: "0.05", qty: "199", staleQty: "200" },
+  ])("recomputes percentage-bound second-entry risk from flat cash after a fee-paying $outcome", ({ outcome, exitReason, pnl, cash, budget, riskPerShare, qty, staleQty }) => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    Object.assign(profile.risk, { riskPerTradePct: 0.1, commissionMin: 1, commissionPerShare: 0.01 });
+    const data = bars(32);
+    data[25] = outcome === "win" ? { ...data[25], high: 10.5 } : { ...data[25], low: 10 };
+    data[30].volume = 2_000_000;
+    const prefix = data.slice(0, 31);
+    const bracket = buildV2ReplayBracket({ entryPrice: data[30].close, atrPrice: calculateChartAtr14(prefix), minStopBps: profile.quality.minStopBps, targetR: 2 })!;
+    // Put the second fill near a share boundary so stale initial equity produces
+    // a different whole-share quantity in both scenarios, with real ATR/gates.
+    data[31].open = new Decimal(String(bracket.stopPrice)).plus(riskPerShare).toNumber();
+    const detect = (visible: Bar[]) => signal(visible.length === 31 ? visible.slice(6) : visible).map(s => ({ ...s, time: visible.at(-1)!.time, barIndex: visible.length - 1 }));
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    const result = buildV2ChartSignalDayReplay(input({ profile, intradayBars: data, benchmarkBars: bars(32), detectSignals: detect }));
+    expect(result.trades).toHaveLength(2);
+    expect(riskSpy).toHaveBeenCalledTimes(2);
+    const [first, second] = result.trades;
+    expect(first.quantity).toBe("222");
+    expect(first.exitReason).toBe(exitReason);
+    expect(first.entryCommission).toBe("2.2200");
+    expect(first.exitCommission).toBe("2.2200");
+    expect(first.realizedPnl).toBe(pnl);
+    const net = new Decimal(first.exitPrice!).minus(first.entryPrice).mul(first.quantity).minus(first.entryCommission).minus(first.exitCommission!);
+    const flatCash = new Decimal("10000").plus(net).toFixed(4);
+    expect(flatCash).toBe(cash);
+    expect(result.timeline[25].decision).toBe("EXITED");
+    expect(result.timeline[30]).toMatchObject({ decision: "ENTRY_PENDING", cash: flatCash, equity: flatCash, unrealizedPnl: "0.0000" });
+    expect(second.exitAt).toBeNull();
+    const snapshot = RiskEvaluationInputSchema.parse(riskSpy.mock.calls[1][0]);
+    expect(snapshot.profile).toEqual(TradingProfileSnapshotV2Schema.parse(profile));
+    expect(snapshot.account).toMatchObject({ equity: flatCash, cashAvailable: flatCash });
+    expect(snapshot.portfolio).toMatchObject({ openPositionCount: 0, openRiskAmount: "0", grossExposureAmount: "0", dayRealizedPnl: pnl });
+    const secondBudget = new Decimal(snapshot.account.equity).mul(String(profile.risk.riskPerTradePct)).div(100);
+    expect(secondBudget.equals(budget)).toBe(true);
+    expect(secondBudget.lt(String(profile.risk.absoluteRiskPerTradeCad))).toBe(true);
+    expect(secondBudget.equals("10")).toBe(false);
+    const canonical = riskEvaluation.evaluateRiskDecision(snapshot);
+    const stale = riskEvaluation.evaluateRiskDecision({ ...snapshot, account: { ...snapshot.account, equity: "10000.0000", cashAvailable: "10000.0000" } });
+    expect(canonical.outcome).toBe("APPROVE");
+    expect(stale.outcome).toBe("APPROVE");
+    if (canonical.outcome !== "APPROVE" || stale.outcome !== "APPROVE") throw new Error("Expected canonical approvals");
+    expect(second.quantity).toBe(canonical.approvedQty);
+    expect(second.quantity).toBe(qty);
+    expect(stale.approvedQty).toBe(staleQty);
+    expect(second.quantity).not.toBe(stale.approvedQty);
+    const actualRiskPerShare = new Decimal(second.entryPrice).minus(second.stopPrice);
+    expect(actualRiskPerShare.equals(riskPerShare)).toBe(true);
+    expect(actualRiskPerShare.mul(qty).lte(secondBudget)).toBe(true);
+    expect(actualRiskPerShare.mul(new Decimal(qty).plus(1)).gt(secondBudget)).toBe(true);
+  });
+
+  it("passes actual v2 gates, fills next open and reconciles cash without DB/cache access", () => {
     const result = buildV2ChartSignalDayReplay(input());
     expect(result.timeline[24].decision).toBe("ENTRY_PENDING");
     expect(result.timeline[24].regime?.regime).toBe("SUPPORTIVE");
@@ -153,6 +283,29 @@ describe("v2 replay mechanics with explicit test-only ATR fixtures (not producti
     expect(buildV2ChartSignalDayReplay(input({ dailyBars: history })).timeline[24].reasons).toContain("GAP_EXCLUDED");
   });
 
+  it("records an evaluated regime failure when the elevated-gap branch rejects", () => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    const prefix = bars(25);
+    const score = computeMomentumScore(productionScoreBuilder(signal(prefix)[0], prefix, { price: prefix.at(-1)!.close } as Quote)).total;
+    // Clear the base threshold exactly, so only the additional gap premium rejects.
+    profile.quality.minScoreSupportive = score;
+    profile.quality.minScoreNeutral = score + 1;
+    const history = daily().map(b => ({ ...b, open: 9.4, close: 9.4, high: 9.5, low: 9.3 }));
+    const row = buildV2ChartSignalDayReplay(input({ profile, dailyBars: history })).timeline[24];
+    expect(row.score).toBe(score);
+    expect(row.reasons).toContain("ELEVATED_GAP_GATE_FAILED");
+    expect(row.reasons).not.toContain("REGIME_GATE_FAILED");
+    expect(row.evidence?.regimeGate).toBe("FAIL");
+  });
+
+  it("retains next-open evidence when fill lies outside the bracket", () => {
+    const data = bars();
+    data[25] = { ...data[25], open: 10.5, high: 10.6, low: 10.4, close: 10.5 };
+    const row = buildV2ChartSignalDayReplay(input({ intradayBars: data })).timeline[25];
+    expect(row.reasons).toContain("FILL_OUTSIDE_BRACKET");
+    expect(row.evidence).toMatchObject({ phase: "NEXT_OPEN", entryPrice: 10.5, riskGate: "NOT_EVALUATED", qualityGate: "NOT_EVALUATED" });
+  });
+
   it("honors production missing-spread policy and historical spread fixtures", () => {
     const p = structuredClone(DEFAULT_TRADING_PROFILE_V2);
     p.dataQuality.allowMissingSpreadInSandbox = false;
@@ -184,6 +337,97 @@ describe("v2 replay mechanics with explicit test-only ATR fixtures (not producti
     expect(result.trades[0].exitAt).toBe(new Date((start + 26 * 300) * 1000).toISOString());
   });
 
+  it("reports effective default costs without adding fees to the input profile", () => {
+    const replayInput = input();
+    delete replayInput.slippageBps;
+    delete replayInput.profile.risk.commissionMin;
+    delete replayInput.profile.risk.commissionPerShare;
+    const original = structuredClone(replayInput.profile);
+    const result = buildV2ChartSignalDayReplay(replayInput);
+    expect(result.run.costPolicy).toEqual({
+      slippageBps: 5, commissionMinCad: 0, perShareCad: 0,
+      marketFillSlippage: "COMBINED_SPREAD_IMPACT_PROXY",
+      targetFill: "EXACT_LIMIT", bracketPolicy: "TRIGGER_ANCHORED_FILL_RECHECK",
+      realizedPnl: "NET_COSTS_ALREADY_DEDUCTED_ONCE",
+    });
+    expect(result.summary.commissions).toBe("0.0000");
+    expect(result.assumptions.join(" ")).toContain("Single-symbol reset");
+    expect(replayInput.profile).toEqual(original);
+  });
+
+  it.each([
+    { balance: "104", min: 1, perShare: 0.1, qty: "10", fee: "1.0000" },
+    { balance: "104", min: 1, perShare: 0.15, qty: "10", fee: "1.5000" },
+    { balance: "103", min: 1, perShare: 0.1, qty: "9", fee: "1.0000" },
+    { balance: "10.5", min: 1, perShare: 0.1, qty: "0", fee: "0.0000" },
+  ])("reconciles explicit commission affordability and net costs once: $balance/$perShare", ({ balance, min, perShare, qty, fee }) => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    Object.assign(profile.risk, {
+      riskPerTradePct: 10, maxOpenRiskPct: 20, absoluteRiskPerTradeCad: 100,
+      maxGrossExposurePct: 100, maxSymbolExposurePct: 100, maxSectorExposurePct: 100,
+      commissionMin: min, commissionPerShare: perShare,
+    });
+    const original = structuredClone(profile);
+    const data = bars();
+    data[25] = { ...data[25], high: 10.5 };
+    const result = buildV2ChartSignalDayReplay(input({ profile, initialBalance: balance, intradayBars: data }));
+    expect(result.run.costPolicy).toMatchObject({ slippageBps: 0, commissionMinCad: min, perShareCad: perShare });
+    expect(profile).toEqual(original);
+    if (qty === "0") {
+      expect(result.trades).toHaveLength(0);
+      expect(result.timeline[25].reasons).toContain("QUANTITY_ROUNDS_TO_ZERO_AFTER_FEES");
+      expect(result.summary.endingCash).toBe(new Decimal(balance).toFixed(4));
+      expect(result.summary.commissions).toBe(fee);
+      return;
+    }
+    const trade = result.trades[0];
+    expect(trade.quantity).toBe(qty);
+    expect(trade.entryCommission).toBe(fee);
+    expect(trade.exitCommission).toBe(fee);
+    const entryCost = new Decimal(trade.entryPrice).mul(qty).plus(fee);
+    expect(entryCost.lte(balance)).toBe(true);
+    const nextQty = new Decimal(qty).plus(1);
+    expect(new Decimal(trade.entryPrice).mul(nextQty).plus(Decimal.max(min, nextQty.mul(String(perShare)))).gt(balance)).toBe(true);
+    expect(trade.exitReason).toBe("TARGET_REACHED");
+    expect(new Decimal(trade.exitPrice!).equals(trade.targetPrice)).toBe(true);
+    const gross = new Decimal(trade.exitPrice!).minus(trade.entryPrice).mul(qty);
+    const totalFees = new Decimal(fee).mul(2);
+    expect(result.summary.commissions).toBe(totalFees.toFixed(4));
+    expect(trade.realizedPnl).toBe(gross.minus(totalFees).toFixed(4));
+    expect(result.summary.realizedPnl).toBe(trade.realizedPnl);
+    expect(result.summary.endingCash).toBe(new Decimal(balance).plus(gross).minus(totalFees).toFixed(4));
+    expect(result.summary.endingEquity).toBe(new Decimal(balance).plus(result.summary.realizedPnl).toFixed(4));
+  });
+
+  it.each([
+    { balance: "103.3000", qty: "9", commission: "1.0000" },
+    { balance: "103.30002", qty: "10", commission: "1.0001" },
+  ])("checks actual rounded-fee affordability at the cash boundary: $balance", ({ balance, qty, commission }) => {
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    Object.assign(profile.risk, {
+      riskPerTradePct: 10, maxOpenRiskPct: 20, absoluteRiskPerTradeCad: 100,
+      maxGrossExposurePct: 100, maxSymbolExposurePct: 100, maxSectorExposurePct: 100,
+      commissionMin: 1, commissionPerShare: 0.100006,
+    });
+    const data = bars(26);
+    data[25] = { ...data[25], open: 10.229992 };
+    const result = buildV2ChartSignalDayReplay(input({ profile, initialBalance: balance, intradayBars: data, benchmarkBars: bars(26) }));
+    const trade = result.trades[0];
+    expect(trade.entryPrice).toBe("10.22999200");
+    expect(trade.quantity).toBe(qty);
+    expect(trade.entryCommission).toBe(commission);
+    expect(trade.exitAt).toBeNull();
+    const remaining = new Decimal(balance).minus(new Decimal(trade.entryPrice).mul(trade.quantity)).minus(trade.entryCommission);
+    expect(remaining.gte(0)).toBe(true);
+    expect(result.summary.endingCash).toBe(remaining.toFixed(4));
+    expect(result.timeline.every(row => new Decimal(row.cash).gte(0))).toBe(true);
+    if (qty === "10") expect(remaining.isZero()).toBe(true);
+    else {
+      const rejectedCost = new Decimal(trade.entryPrice).mul("10").plus("1.0001");
+      expect(rejectedCost.minus(balance).equals("0.00002")).toBe(true);
+    }
+  });
+
   it("fills targets at the limit and includes commissions in net accounting", () => {
     const data = bars();
     data[25] = { ...data[25], high: 10.5 };
@@ -203,8 +447,11 @@ describe("v2 replay mechanics with explicit test-only ATR fixtures (not producti
   it("rechecks fill risk and rejects an excessive next-open chase", () => {
     const data = bars();
     data[25] = { ...data[25], open: 10.34, high: 10.4, low: 10.3, close: 10.35 };
-    const result = buildV2ChartSignalDayReplay(input({ intradayBars: data }));
+    const profile = structuredClone(DEFAULT_TRADING_PROFILE_V2);
+    profile.risk.maxEntryGapBps = 50;
+    const result = buildV2ChartSignalDayReplay(input({ intradayBars: data, profile }));
     expect(result.timeline[25].reasons).toContain("RISK_GAP_LIMIT_EXCEEDED");
+    expect(result.timeline[25].evidence).toMatchObject({ phase: "NEXT_OPEN", entryPrice: 10.34, triggerClose: 10.24, riskGate: "FAIL", qualityGate: "NOT_EVALUATED" });
     expect(result.trades).toHaveLength(0);
   });
 

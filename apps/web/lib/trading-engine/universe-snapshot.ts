@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { ENGINE_EXCLUSION_REASON_CODES } from "./pipeline-contracts";
-import { resolveTradingProfileSnapshot, type TradingProfileSnapshot } from "./trading-profile";
+import { RuntimeTradingProfileSnapshotSchema, resolveRuntimeTradingProfileSnapshot, type RuntimeTradingProfileSnapshot } from "./trading-profile";
 
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
@@ -33,12 +33,12 @@ export const UniverseEvaluationInputSchema = z.object({
   venue: z.literal("XTSE"),
   snapshotAt: z.string().datetime(),
   dataVersion: z.string().min(1),
-  profile: z.unknown(),
+  profile: RuntimeTradingProfileSnapshotSchema,
   candidates: z.array(UniverseCandidateInputSchema),
 }).strict();
 
 export type UniverseEvaluationInput = Omit<z.infer<typeof UniverseEvaluationInputSchema>, "profile"> & {
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
 };
 
 export type UniverseMembershipDecision = {
@@ -99,7 +99,7 @@ export const EntryRecheckInputSchema = z.object({
     receivedAt: z.string().datetime(),
     qualityStatus: z.enum(["VALID", "QUARANTINED"]),
   }).strict(),
-  profile: z.unknown(),
+  profile: RuntimeTradingProfileSnapshotSchema,
   asOf: z.string().datetime(),
 }).strict();
 
@@ -141,7 +141,7 @@ function normalizeSymbol(symbol: string): string {
   return symbol.trim().toUpperCase();
 }
 
-function thresholdsFromProfile(profile: TradingProfileSnapshot): UniverseThresholdValues {
+function thresholdsFromProfile(profile: RuntimeTradingProfileSnapshot): UniverseThresholdValues {
   return {
     allowedVenue: "XTSE",
     requiredCurrency: "CAD",
@@ -205,7 +205,7 @@ function evaluateCandidate(candidate: UniverseCandidateInput, thresholds: Univer
 }
 
 export function buildPointInTimeUniverseSnapshot(input: UniverseEvaluationInput): PointInTimeUniverseSnapshot {
-  const profile = resolveTradingProfileSnapshot(input.profile);
+  const profile = resolveRuntimeTradingProfileSnapshot(input.profile);
   const parsed = UniverseEvaluationInputSchema.parse({ ...input, profile });
   const thresholds = thresholdsFromProfile(profile);
   const memberships = [...parsed.candidates]
@@ -308,7 +308,7 @@ function spreadBps(bid: number | null | undefined, ask: number | null | undefine
 
 export function revalidateUniverseMembershipForEntry(input: z.infer<typeof EntryRecheckInputSchema>): EntryRecheckDecision {
   const parsed = EntryRecheckInputSchema.parse(input);
-  const profile = resolveTradingProfileSnapshot(parsed.profile as TradingProfileSnapshot);
+  const profile = resolveRuntimeTradingProfileSnapshot(parsed.profile);
   const reasonCodes: string[] = [];
   const quoteAge = Date.parse(parsed.asOf) - Date.parse(parsed.quote.providerTs);
   const measuredSpreadBps = spreadBps(parsed.quote.bid, parsed.quote.ask);

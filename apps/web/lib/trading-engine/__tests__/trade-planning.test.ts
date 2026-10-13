@@ -4,9 +4,9 @@ import {
   STRATEGY_CONTRACT_VERSION,
   STRATEGY_V2_ID,
 } from "@/lib/trading-engine/pipeline-contracts";
-import { buildDeterministicTradePlan, TradePlanningInput } from "@/lib/trading-engine/trade-planning";
+import { buildDeterministicTradePlan, TradePlanningInput, TradePlanningInputSchema } from "@/lib/trading-engine/trade-planning";
 import { RiskDecision } from "@/lib/trading-engine/risk-policy";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 
 const asOf = "2026-09-08T14:00:00.000Z";
 
@@ -135,6 +135,36 @@ describe("buildDeterministicTradePlan", () => {
       limitPrice: "13.2000",
       idempotencyKey: `${result.plan.planId}:target`,
     });
+  });
+
+  it("accepts full v2 and freezes its bar-state configuration without a v1 projection", () => {
+    const profile = {
+      ...DEFAULT_TRADING_PROFILE_V2,
+      observation: {
+        ...DEFAULT_TRADING_PROFILE_V2.observation,
+        barStateMachine: { ...DEFAULT_TRADING_PROFILE_V2.observation.barStateMachine, bar1FailureRiskMultiple: 0.4 },
+      },
+    };
+    const input: TradePlanningInput = {
+      ...baseInput,
+      profile,
+      signal: { ...baseInput.signal, profileVersionId: profile.profileVersionId },
+      riskDecision: { ...riskDecision, profileVersionId: profile.profileVersionId },
+    };
+    expect(TradePlanningInputSchema.parse(input).profile).toEqual(profile);
+    const result = buildDeterministicTradePlan(input);
+    expect(result.outcome).toBe("PLANNED");
+    if (result.outcome !== "PLANNED") return;
+    expect(result.plan.profileVersionId).toBe(profile.profileVersionId);
+    expect(result.plan.barStateMachine).toEqual(profile.observation.barStateMachine);
+  });
+
+  it("rejects malformed v2 instead of planning against v1 defaults", () => {
+    const result = buildDeterministicTradePlan({
+      ...baseInput,
+      profile: { ...DEFAULT_TRADING_PROFILE_V2, risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad: undefined } },
+    });
+    expect(result).toEqual({ outcome: "REJECTED", reasonCodes: [PLANNING_REJECTION_REASON_CODES.invalidEntryStopTarget] });
   });
 
   it("is deterministic for equivalent inputs", () => {

@@ -1,0 +1,55 @@
+{
+  "request": {
+    "id": "request-095",
+    "role": "symbolIntraday",
+    "symbol": "HSTR.TO",
+    "interval": "5m",
+    "period1": 1787578200,
+    "period2": 1791316800
+  },
+  "requestedAt": "2026-10-13T06:46:05.286Z",
+  "retrievedAt": "2026-10-13T06:46:05.592Z",
+  "response": {
+    "bars": [
+      {
+        "time": 1791316500,
+        "open": 2.559999942779541,
+        "high": 2.559999942779541,
+        "low": 2.559999942779541,
+        "close": 2.559999942779541,
+        "volume": 0
+      },
+      {
+        "time": 1791576000,
+        "open": 2.549999952316284,
+        "high": 2.549999952316284,
+        "low": 2.549999952316284,
+        "close": 2.549999952316284,
+        "volume": 0
+      }
+    ],
+    "meta": {
+      "symbol": "HSTR.TO",
+      "currency": "CAD",
+      "exchange": "TOR",
+      "interval": "5m",
+      "range": ""
+    },
+    "transport": {
+      "url": "https://query1.finance.yahoo.com/v8/finance/chart/HSTR.TO?interval=5m&period1=1787578200&period2=1791316800&includePrePost=false",
+      "status": 200,
+      "headers": {
+        "content-type": "application/json;charset=utf-8",
+        "date": "Tue, 13 Oct 2026 06:46:05 GMT"
+      },
+      "body": "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"CAD\",\"symbol\":\"HSTR.TO\",\"exchangeName\":\"TOR\",\"fullExchangeName\":\"Toronto\",\"instrumentType\":\"EQUITY\",\"firstTradeDate\":1790602200,\"regularMarketTime\":1791576000,\"hasPrePostMarketData\":false,\"gmtoffset\":-14400,\"timezone\":\"EDT\",\"exchangeTimezoneName\":\"America/Toronto\",\"regularMarketPrice\":2.55,\"regularMarketChangePercent\":10.39,\"fulldayPrice\":2.55,\"fulldayChange\":0.24,\"fulldayChangePercent\":10.39,\"fiftyTwoWeekHigh\":3.47,\"fiftyTwoWeekLow\":1.54,\"regularMarketDayHigh\":2.6,\"regularMarketDayLow\":2.36,\"regularMarketVolume\":718483,\"longName\":\"Heliostar Metals Ltd.\",\"shortName\":\"HELIOSTAR METALS LTD\",\"chartPreviousClose\":2.22,\"previousClose\":2.31,\"scale\":3,\"priceHint\":4,\"currentTradingPeriod\":{\"pre\":{\"timezone\":\"EDT\",\"start\":1791892800,\"end\":1791898200,\"gmtoffset\":-14400},\"regular\":{\"timezone\":\"EDT\",\"start\":1791898200,\"end\":1791921600,\"gmtoffset\":-14400},\"post\":{\"timezone\":\"EDT\",\"start\":1791921600,\"end\":1791925200,\"gmtoffset\":-14400}},\"tradingPeriods\":[[{\"timezone\":\"EDT\",\"start\":1790602200,\"end\":1790625600,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1790688600,\"end\":1790712000,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1790775000,\"end\":1790798400,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1790861400,\"end\":1790884800,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1790947800,\"end\":1790971200,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1791207000,\"end\":1791230400,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1791293400,\"end\":1791316800,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1791379800,\"end\":1791403200,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1791466200,\"end\":1791489600,\"gmtoffset\":-14400}],[{\"timezone\":\"EDT\",\"start\":1791552600,\"end\":1791576000,\"gmtoffset\":-14400}]],\"dataGranularity\":\"5m\",\"range\":\"\",\"validRanges\":[\"1d\",\"5d\",\"1mo\",\"ytd\",\"max\"]},\"timestamp\":[1791316500,1791576000],\"indicators\":{\"quote\":[{\"close\":[2.559999942779541,2.549999952316284],\"volume\":[0,0],\"open\":[2.559999942779541,2.549999952316284],\"high\":[2.559999942779541,2.549999952316284],\"low\":[2.559999942779541,2.549999952316284]}]}}],\"error\":null}}"
+    },
+    "normalizationIssues": [],
+    "normalizationIssueCount": 0
+  },
+  "error": null,
+  "validationError": null,
+  "responseSha256": "260d79fcbf7f1002ed6800b3a0fd8234119addc7bf26bb6364f22545742362a1",
+  "timestampsSha256": "f0312f7b973e907fd71c5176bb2c35df63986c9e54dfa65b8c3311ed67d3bb81",
+  "retrievalTimesSha256": "16e863c5d7d7e8be346e59d21790b5ea5e7d5a6f48faeedcae8f8966cbd22810"
+}

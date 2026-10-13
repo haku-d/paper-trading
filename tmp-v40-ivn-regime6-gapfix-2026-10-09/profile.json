@@ -1,0 +1,163 @@
+{
+    "profile": {
+        "profileId": "cmtx2b6tj0003f0v8up0qbea4",
+        "profileVersionId": "v40-research-regime-6bars-fixed-2r",
+        "schemaVersion": "trading-profile.v2",
+        "name": "TSX intraday v40 research six-bar regime fixed 2R (unactivated draft)",
+        "mandate": {
+            "minPriceCad": 1,
+            "maxPriceCad": 50,
+            "minAdv20Shares": 300000,
+            "minMedianDollarVolumeCad": 2000000,
+            "requiredDailyBars": 20,
+            "exclusionReasons": {
+                "pendingCorporateAction": true,
+                "recentSplitDays": 5,
+                "haltOrResumeAnomaly": true
+            }
+        },
+        "dataQuality": {
+            "maxQuoteAgeMs": 60000,
+            "barStaleMultiplier": 3,
+            "maxQuoteLatestCloseDivergencePct": 10,
+            "allowMissingSpreadInSandbox": true
+        },
+        "scanners": {
+            "momentum": {
+                "minRvol": 0.8,
+                "minDailyChangePct": 0.3,
+                "minQuoteVolumeShares": 25000,
+                "minSessionChangePct": 0.5,
+                "allowGapDownRecovery": true
+            },
+            "breakoutCandidate": {
+                "resistanceAtrTolerance": 0.5,
+                "minHeadroomPct": 0.8,
+                "minRvol": 0.8,
+                "maxAtrClosePct": 6
+            },
+            "regime": {
+                "proxySymbols": [
+                    "XIU.TO",
+                    "^GSPTSE",
+                    "CL.FUT"
+                ],
+                "minBarsForClassification": 6,
+                "emaShortPeriod": 20,
+                "emaLongPeriod": 50,
+                "negativeSessionChangePct": -0.3
+            }
+        },
+        "setups": {
+            "breakout": {
+                "minCloseLocation": 0.65
+            },
+            "breakoutRetest": {
+                "retestAtrTolerance": 0.25
+            },
+            "pullbackInTrend": {
+                "emaAtrTolerance": 0.6
+            },
+            "rangeBreakCompression": {
+                "maxCompressionPct": 3
+            }
+        },
+        "quality": {
+            "minScore": 68,
+            "maxCurrentSpreadBps": 75,
+            "minRewardRisk": 2,
+            "minRewardBps": 20,
+            "minStopBps": 50,
+            "minStopAtrMultiple": 0.5,
+            "maxStopAtrMultiple": 3,
+            "maxEntryChaseAtr": 0.5,
+            "minResistanceRewardRisk": 2,
+            "minBarVolumeSma": 250000,
+            "maxAtrClosePct": 8,
+            "earlyEntry": {
+                "enabled": true,
+                "maxScoreShortfall": 3,
+                "allowedSetups": [
+                    "vwap_reclaim"
+                ],
+                "requireAnyScannerPassed": false,
+                "riskMultiplier": 0.5
+            },
+            "minScoreSupportive": 75,
+            "minScoreNeutral": 80,
+            "noEntriesHostile": true
+        },
+        "session": {
+            "entryStartMinutes": 580,
+            "entryEndMinutes": 870,
+            "closeCutoffMinutes": 30
+        },
+        "autonomous": {
+            "entryInterval": "5m",
+            "chartExit": {
+                "requireProfit": true,
+                "minProfitBps": 5
+            }
+        },
+        "observation": {
+            "windowBars": 3,
+            "barIntervalMinutes": 5,
+            "maxWindowMinutes": 240,
+            "profitProtection": {
+                "enabled": true,
+                "minMfeBps": 50,
+                "maxRetracementPct": 45,
+                "requireContinuationExtension": true,
+                "minContinuationExtensions": 3
+            },
+            "continuationGate": {
+                "enabled": true,
+                "maxExtensions": 3,
+                "emaPeriod": 20,
+                "priorWindowBars": 3,
+                "clauses": {
+                    "priceAboveVwap": true,
+                    "priceAboveEma20": true,
+                    "noLowerLow": true,
+                    "healthyVolume": true,
+                    "profitThresholdBps": 25
+                }
+            },
+            "barStateMachine": {
+                "baseWindowBars": 3,
+                "maxExtensions": 2,
+                "bar1FailureRiskMultiple": 0.5,
+                "bar2NoProgressMfeRMultiple": 0.25
+            }
+        },
+        "risk": {
+            "riskPerTradePct": 2,
+            "maxOpenRiskPct": 6,
+            "maxDailyLossPct": 2,
+            "maxDrawdownPct": 5,
+            "maxPositions": 3,
+            "maxSymbolExposurePct": 33,
+            "maxGrossExposurePct": 95,
+            "maxLiquidityParticipationPct": 2,
+            "maxSectorExposurePct": 50,
+            "maxEntryGapBps": 100,
+            "maxSlippageBps": 35,
+            "absoluteRiskPerTradeCad": 15,
+            "consecutiveLossLockCount": 3,
+            "maxEntryGapAbsolutePct": 8,
+            "elevatedGapBandMinPct": 3,
+            "elevatedGapBandMaxPct": 8
+        }
+    },
+    "version": {
+        "id": "v40-research-regime-6bars-fixed-2r",
+        "number": 40,
+        "status": "DRAFT",
+        "activatedAt": null,
+        "archivedAt": null
+    },
+    "account": {
+        "id": "cmtx28pmy0002f05s5e3m6phs",
+        "mode": "SANDBOX"
+    }
+}

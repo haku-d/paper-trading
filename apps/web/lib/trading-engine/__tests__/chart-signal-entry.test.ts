@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Bar, type Quote } from "@/lib/market-data/types";
 import { type TradeCandidateSignal } from "@/lib/trading-engine/trade-candidate-markers";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 import {
   buildChartSignalAllocationPreview,
   buildSequentialChartSignalAllocationPreviews,
@@ -146,6 +146,13 @@ describe("evaluateChartSignalQuality", () => {
     targetPrice: 11.0,
     asOf: new Date("2026-01-15T15:05:00.000Z"),
   };
+
+  it("accepts full v2 and applies its configured quality thresholds", () => {
+    const profile = { ...DEFAULT_TRADING_PROFILE_V2, quality: { ...DEFAULT_TRADING_PROFILE_V2.quality, minRewardRisk: 3 } };
+    const decision = evaluateChartSignalQuality({ ...qualityInput, profile });
+    expect(decision.rejectedReasons).toContain("REWARD_RISK_BELOW_MINIMUM");
+    expect(decision.factors.find((item) => item.name === "planPrices")?.evidence).toMatchObject({ minRewardRisk: 3 });
+  });
 
   it("passes a fresh confirmed chart signal with valid prices and liquidity", () => {
     const decision = evaluateChartSignalQuality(qualityInput);

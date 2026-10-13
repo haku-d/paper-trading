@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TradingProfileSnapshotSchema } from "./trading-profile";
+import { RuntimeTradingProfileSnapshotSchema } from "./trading-profile";
 
 const decimalString = z.string().regex(/^-?\d+(?:\.\d+)?$/, "Expected a decimal string");
 const nonNegativeDecimalString = decimalString.refine((value) => !value.startsWith("-"), "Expected a non-negative decimal string");
@@ -80,7 +80,7 @@ export const RiskEvaluationInputSchema = z.object({
     killSwitchActive: z.boolean(),
     inputsStale: z.boolean(),
   }).strict(),
-  profile: TradingProfileSnapshotSchema,
+  profile: RuntimeTradingProfileSnapshotSchema,
   asOf: z.string().datetime(),
 }).strict();
 

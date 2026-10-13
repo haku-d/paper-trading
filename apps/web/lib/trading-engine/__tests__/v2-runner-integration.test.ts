@@ -6,19 +6,19 @@ vi.hoisted(() => {
   process.env.STRATEGY_V2_ENABLED = "true";
 });
 
-vi.mock("@/lib/db", () => ({
-  prisma: {
-    tradingProfile: { findFirst: vi.fn() },
-    tradingProfileVersion: { findFirst: vi.fn() },
-    strategyVersion: { upsert: vi.fn() },
-    scoreCardRecord: { upsert: vi.fn() },
-    qualityDecisionRecord: { upsert: vi.fn() },
-    engineJournalEntry: { upsert: vi.fn() },
-    rejectedTrigger: { upsert: vi.fn() },
-    dailyRiskState: { findUnique: vi.fn() },
-    marketSession: { findFirst: vi.fn() },
-  },
+const prismaMock = vi.hoisted(() => ({
+  account: { findFirst: vi.fn() },
+  tradingProfile: { findFirst: vi.fn() },
+  tradingProfileVersion: { findFirst: vi.fn() },
+  strategyVersion: { upsert: vi.fn() },
+  scoreCardRecord: { upsert: vi.fn() },
+  qualityDecisionRecord: { upsert: vi.fn() },
+  engineJournalEntry: { upsert: vi.fn() },
+  rejectedTrigger: { upsert: vi.fn() },
+  dailyRiskState: { findUnique: vi.fn() },
+  marketSession: { findFirst: vi.fn() },
 }));
+vi.mock("@/lib/db", () => ({ prisma: prismaMock }));
 
 vi.mock("@/lib/market-data/market-data-service", () => ({
   marketDataService: {
@@ -31,7 +31,7 @@ vi.mock("@/lib/trading-engine/xtse-calendar", () => ({
   getXtseSession: vi.fn(),
 }));
 
-import { prisma } from "@/lib/db";
+
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { getXtseSession } from "@/lib/trading-engine/xtse-calendar";
 import {
@@ -41,7 +41,7 @@ import {
 } from "@/lib/trading-engine/v2-runner-integration";
 import { DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 
-const prismaMock = vi.mocked(prisma);
+
 const getQuoteMock = marketDataService.getQuote as ReturnType<typeof vi.fn>;
 const getBarsMock = marketDataService.getBars as ReturnType<typeof vi.fn>;
 const getXtseSessionMock = vi.mocked(getXtseSession);
@@ -55,12 +55,18 @@ const SYMBOL = "BTE.TO";
 const ACCOUNT_ID = "acct-1";
 const USER_ID = "user-1";
 
+beforeEach(() => {
+  vi.resetAllMocks();
+  prismaMock.account.findFirst.mockResolvedValue({ id: ACCOUNT_ID });
+});
+
 function mockOpenSession() {
   getXtseSessionMock.mockReturnValue({
     venue: "XTSE",
     timezone: "America/Toronto",
     sessionDate: "2026-09-21",
     status: "OPEN",
+    reason: null,
     isMarketDay: true,
     isOpen: true,
     isEarlyClose: false,
@@ -211,7 +217,7 @@ describe("v2-runner-integration: resolveV2ProfileForAccount", () => {
     mockV2Profile();
     const result = await resolveV2ProfileForAccount({ userId: USER_ID, accountId: ACCOUNT_ID });
     expect(result).not.toBeNull();
-    expect(result?.profileVersionId).toBe("DEFAULT_TSX_INTRADAY.v2");
+    expect(result?.profileVersionId).toBe("version-1");
     expect(result?.schemaVersion).toBe("trading-profile.v2");
   });
 
@@ -245,10 +251,16 @@ describe("v2-runner-integration: runV2AutonomousChartSignalForSymbol early retur
 
   it("BLOCKED when active profile is not v2", async () => {
     mockV1Profile();
+    mockOpenSession();
+    getQuoteMock.mockResolvedValue(mockQuote());
+    getBarsMock.mockImplementation(async (_symbol, interval) => ({
+      bars: interval === "5m" ? mockBars() : mockDailyBars(),
+    }));
     const result = await runV2AutonomousChartSignalForSymbol({
       userId: USER_ID,
       accountId: ACCOUNT_ID,
       symbol: SYMBOL,
+      asOf: ASOF,
     });
     expect(result.outcome).toBe("BLOCKED");
     if (result.outcome === "BLOCKED") {
@@ -263,6 +275,7 @@ describe("v2-runner-integration: runV2AutonomousChartSignalForSymbol early retur
       timezone: "America/Toronto",
       sessionDate: "2026-09-21",
       status: "CLOSED",
+      reason: null,
       isMarketDay: true,
       isOpen: false,
       isEarlyClose: false,
@@ -316,10 +329,7 @@ describe("v2-runner-integration: runV2AutonomousChartSignalForSymbol data path",
       bars: mockBars(SYMBOL, 5),  // less than CHART_ATR_MIN_BARS
       meta: { symbol: SYMBOL, currency: "CAD", exchange: "XTSE", interval: "5m", range: "1d" },
     });
-    getBarsMock.mockResolvedValueOnce({  // proxy bars
-      bars: mockBars(SYMBOL, 30),
-      meta: { symbol: SYMBOL, currency: "CAD", exchange: "XTSE", interval: "5m", range: "1d" },
-    });
+
     const result = await runV2AutonomousChartSignalForSymbol({
       userId: USER_ID,
       accountId: ACCOUNT_ID,

@@ -14,6 +14,7 @@ import {
   type ReplayBacktestInput,
 } from "./backtesting";
 import type { ForwardPerformanceTable } from "./forward-performance";
+import { unwrapTradingProfileImport } from "./trading-profile-identity";
 import {
   expandSessionRange,
   loadHistoricalReplay,
@@ -128,10 +129,7 @@ export function resolveProfile(profileRef: string, cwd: string = process.cwd()):
   } catch (error) {
     throw new Error(`Profile file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  // Allow either a bare TradingProfileSnapshot or `{ profile: TradingProfileSnapshot }`.
-  const candidate = (typeof parsed === "object" && parsed !== null && "profile" in parsed)
-    ? (parsed as { profile: unknown }).profile
-    : parsed;
+  const candidate = unwrapTradingProfileImport(parsed);
   return resolveTradingProfileSnapshot(candidate);
 }
 

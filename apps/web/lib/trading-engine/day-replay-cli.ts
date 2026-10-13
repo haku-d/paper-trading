@@ -11,6 +11,7 @@ import {
   type DayReplayTrade,
 } from "./day-replay";
 import { getXtseSession } from "./xtse-calendar";
+import { unwrapTradingProfileImport } from "./trading-profile-identity";
 import {
   DEFAULT_TRADING_PROFILE,
   resolveTradingProfileSnapshot,
@@ -204,9 +205,7 @@ export function resolveReplayProfile(profileRef: string, cwd: string = process.c
   } catch (error) {
     throw new Error(`Profile file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const candidate = typeof parsed === "object" && parsed !== null && "profile" in parsed
-    ? (parsed as { profile: unknown }).profile
-    : parsed;
+  const candidate = unwrapTradingProfileImport(parsed);
   return resolveTradingProfileSnapshot(candidate);
 }
 

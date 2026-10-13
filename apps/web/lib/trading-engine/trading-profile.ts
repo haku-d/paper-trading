@@ -646,6 +646,17 @@ export const TradingProfileSnapshotV2Schema = z.object({
 
 export type TradingProfileSnapshotV2 = z.infer<typeof TradingProfileSnapshotV2Schema>;
 
+export const RuntimeTradingProfileSnapshotSchema = z.union([
+  TradingProfileSnapshotSchema,
+  TradingProfileSnapshotV2Schema,
+]);
+export type RuntimeTradingProfileSnapshot = z.infer<typeof RuntimeTradingProfileSnapshotSchema>;
+
+export const TradingProfileSchemaVersionSchema = z.enum([
+  TRADING_PROFILE_SCHEMA_VERSION,
+  TRADING_PROFILE_V2_SCHEMA_VERSION,
+]);
+
 /**
  * Default v2 profile — values from the v2 strategy doc §28.
  * Strict (must satisfy TradingProfileSnapshotV2Schema).
@@ -822,6 +833,18 @@ export function resolveTradingProfileSnapshot(profile?: unknown): TradingProfile
   }
 
   return DEFAULT_TRADING_PROFILE;
+}
+
+/** Preserve legacy v1 migrations, but validate tagged v2 input without default merging. */
+export function resolveRuntimeTradingProfileSnapshot(profile?: unknown): RuntimeTradingProfileSnapshot {
+  if (profile === undefined) return resolveTradingProfileSnapshot(profile);
+  const { schemaVersion } = z.object({
+    schemaVersion: TradingProfileSchemaVersionSchema.optional(),
+  }).parse(profile);
+  if (schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION) {
+    return TradingProfileSnapshotV2Schema.parse(profile);
+  }
+  return resolveTradingProfileSnapshot(profile);
 }
 
 /**

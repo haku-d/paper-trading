@@ -41,7 +41,7 @@ import { classifyGap, evaluateElevatedScoreGate, type GapDecision } from "./gap-
 import { evaluateCorpActionGate, type CorpActionEvent } from "./corp-action-gate";
 import { monitorAccountConsecutiveLosses } from "./consecutive-loss-monitor";
 import {
-  resolveTradingProfileSnapshotV2,
+  TradingProfileSnapshotV2Schema,
   STRATEGY_V2_ENABLED,
   type TradingProfileSnapshotV2,
 } from "./trading-profile";
@@ -49,16 +49,18 @@ import { decideV2Entry, runV2AutonomousChartSignal, V2_RUNNER_REJECTION_REASONS,
 import { buildV2ScoreInput } from "./v2-chart-features";
 import { detectTradeCandidateSignals, type TradeCandidateSignal } from "./trade-candidate-markers";
 import {
+  deriveChartSignalPrices,
   executeAutonomousPaperEntryFromChartSignal,
   executeAutonomousPaperExitFromChartSignal,
   type AutonomousPaperLifecycleResult,
 } from "./autonomous-paper-engine";
-import { classifyChartEntrySequence, selectChartEntrySignal } from "./chart-signal-entry";
+import { classifyChartEntrySequence, selectChartEntrySignal, type ChartEntrySequenceState } from "./chart-signal-entry";
+import { getCompletedAutonomousEntryBars, loadAutonomousChartSignalSequenceState } from "./autonomous-chart-signal-runner";
 import { evaluateChartSignalQuality } from "./chart-signal-entry";
 import { recordRejectedTrigger } from "./rejected-trigger-journal";
 import { recordEngineJournalEntry, type EngineJournalEventType } from "./journal";
 import { getXtseSession, type XtseSession } from "./xtse-calendar";
-import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
+import { getOrCreateActiveTradingProfile, type TradingProfileRecord } from "./trading-profile-repository";
 import { CHART_QUOTE_FUTURE_TOLERANCE_MS, areChartBarsValid } from "./chart-market-snapshot";
 import { CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
 
@@ -73,8 +75,9 @@ export type RunV2AutonomousChartSignalForSymbolOptions = {
   symbol: string;
   asOf?: Date;
   sessionId?: string;
-  sequenceState?: unknown;  // imported from v1 types
+  sequenceState?: ChartEntrySequenceState;
   enforceMarketOpen?: boolean;
+  runtimeProfile?: TradingProfileRecord;
 };
 
 /** Result of the v2 runner. Mirrors the v1 result discriminated union. */
@@ -84,7 +87,7 @@ export type V2RunnerSymbolResult =
   | { outcome: "NO_SIGNAL"; symbol: string; reason: string; signals?: TradeCandidateSignal[] }
   | { outcome: "SEQUENCE_IGNORED"; symbol: string; signal: TradeCandidateSignal; sequenceOutcome: string; reason: string }
   | { outcome: "QUALITY_REJECTED"; symbol: string; signal: TradeCandidateSignal; reasons: ReadonlyArray<string> }
-  | { outcome: "BLOCKED"; symbol: string; reasonCodes: ReadonlyArray<string>; signal?: TradeCandidateSignal }
+  | { outcome: "BLOCKED"; symbol: string; reasonCodes: ReadonlyArray<string>; signal?: TradeCandidateSignal; lifecycle?: AutonomousPaperLifecycleResult }
   | { outcome: "ERROR"; symbol: string; error: string };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,8 +116,8 @@ export async function shouldUseV2Strategy(input: {
 }
 
 /**
- * Resolve the v2 profile for an account. Returns null if the active profile
- * is not v2-compatible.
+ * Resolve the v2 profile for an account. Returns null for a non-v2 profile;
+ * malformed v2 snapshots throw rather than filling required settings from defaults.
  */
 export async function resolveV2ProfileForAccount(input: {
   userId: string;
@@ -127,10 +130,7 @@ export async function resolveV2ProfileForAccount(input: {
   if (profile.snapshot.schemaVersion !== TRADING_PROFILE_V2_SCHEMA_VERSION) {
     return null;
   }
-  // v1 and v2 schemas are structurally compatible (v2 is a superset of v1).
-  // resolveTradingProfileSnapshotV2 is strict about v2 fields, so passing
-  // the v2 schemaVersion snapshot through it validates all v2-required fields.
-  return resolveTradingProfileSnapshotV2(profile.snapshot);
+  return TradingProfileSnapshotV2Schema.parse(profile.snapshot);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -155,15 +155,20 @@ export async function runV2AutonomousChartSignalForSymbol(
 
   try {
     // 1. Resolve the v2 profile.
-    const profile = await resolveV2ProfileForAccount({
-      userId: options.userId,
-      accountId: options.accountId,
+    const runtimeProfile = options.runtimeProfile?.snapshot;
+    if (options.runtimeProfile && (
+      options.runtimeProfile.profile.userId !== options.userId ||
+      options.runtimeProfile.profile.accountId !== options.accountId ||
+      options.runtimeProfile.profile.id !== runtimeProfile?.profileId ||
+      options.runtimeProfile.version.id !== runtimeProfile.profileVersionId ||
+      options.runtimeProfile.version.profileId !== runtimeProfile.profileId
+    )) return { outcome: "BLOCKED", symbol, reasonCodes: ["RUNTIME_PROFILE_OWNERSHIP_MISMATCH"] };
+    const account = await prisma.account.findFirst({
+      where: { id: options.accountId, userId: options.userId, mode: "SANDBOX" }, select: { id: true },
     });
-    if (!profile) {
-      return { outcome: "BLOCKED", symbol, reasonCodes: ["V2_PROFILE_NOT_FOUND"] };
-    }
+    if (!account) return { outcome: "BLOCKED", symbol, reasonCodes: ["ACCOUNT_UNSUPPORTED_OR_MISSING"] };
 
-    // 2. Load market data.
+    // Exit detection does not depend on an entry-compatible profile or flag.
     if ((options.enforceMarketOpen ?? true) && !session.isOpen) {
       return { outcome: "NO_SIGNAL", symbol, reason: "MARKET_CLOSED" };
     }
@@ -175,6 +180,37 @@ export async function runV2AutonomousChartSignalForSymbol(
 
     // 3. Detect trade-candidate signals and select.
     const signals = detectTradeCandidateSignals(dataResult.bars, { activeLastBar: false });
+    const latestBar = dataResult.bars.at(-1);
+    const exitSignal = [...signals].filter((candidate) =>
+      candidate.direction === "out" && candidate.strength !== "watch" && latestBar &&
+      (candidate.time === latestBar.time || candidate.barIndex === dataResult.bars.length - 1)
+    ).sort((left, right) => right.time - left.time || right.confidence - left.confidence)[0];
+    if (exitSignal) {
+      const sequence = options.sequenceState ?? await loadAutonomousChartSignalSequenceState({ accountId: options.accountId, symbol });
+      if (sequence.hasOpenTrade || sequence.hasOpenPosition) {
+        const lifecycle = await executeAutonomousPaperExitFromChartSignal({
+          userId: options.userId, accountId: options.accountId, symbol, signal: exitSignal, asOf,
+        });
+        if (lifecycle.outcome === "EXIT_CREATED") return { outcome: "EXIT_CREATED", symbol, signal: exitSignal, lifecycle };
+        if (lifecycle.outcome === "BLOCKED") return { outcome: "BLOCKED", symbol, signal: exitSignal, reasonCodes: lifecycle.reasonCodes };
+        return { outcome: "ERROR", symbol, error: `Unsupported exit lifecycle outcome: ${lifecycle.outcome}` };
+      }
+    }
+
+    if (!STRATEGY_V2_ENABLED) return { outcome: "BLOCKED", symbol, reasonCodes: ["V2_ENTRIES_DISABLED"] };
+    if (runtimeProfile) {
+      const [version, owner] = await Promise.all([
+        prisma.tradingProfileVersion.findFirst({ where: { id: runtimeProfile.profileVersionId, profileId: runtimeProfile.profileId }, select: { id: true } }),
+        prisma.tradingProfile.findFirst({ where: { id: runtimeProfile.profileId, userId: options.userId, accountId: options.accountId }, select: { id: true } }),
+      ]);
+      if (!version || !owner) return { outcome: "BLOCKED", symbol, reasonCodes: ["PROFILE_ACCOUNT_MISMATCH_OR_STALE"] };
+    }
+    const profile = runtimeProfile
+      ? runtimeProfile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION ? TradingProfileSnapshotV2Schema.parse(runtimeProfile) : null
+      : await resolveV2ProfileForAccount({ userId: options.userId, accountId: options.accountId });
+    if (!profile) return { outcome: "BLOCKED", symbol, reasonCodes: ["V2_PROFILE_NOT_FOUND"] };
+    if (dataResult.bars.length < CHART_ATR_MIN_BARS) return { outcome: "NO_SIGNAL", symbol, reason: "INSUFFICIENT_BARS" };
+
     const selection = selectChartEntrySignal(signals, dataResult.bars);
     if (selection.action === "SKIPPED") {
       return { outcome: "NO_SIGNAL", symbol, reason: selection.reason, signals };
@@ -227,6 +263,7 @@ export async function runV2AutonomousChartSignalForSymbol(
         setup: mapSetupId(signal.id),
         triggerTime: new Date(signal.time * 1000),
         barTime: new Date(signal.time * 1000),
+        profileVersionId: profile.profileVersionId,
         reasonCode: V2_RUNNER_REJECTION_REASONS.CONSECUTIVE_LOSS_HALTED,
         reason: `Consecutive-loss lock active (${consecLoss.consecutiveLosses} losses)`,
       });
@@ -263,9 +300,11 @@ export async function runV2AutonomousChartSignalForSymbol(
         setup: mapSetupId(signal.id),
         triggerTime: new Date(signal.time * 1000),
         barTime: new Date(signal.time * 1000),
+        profileVersionId: profile.profileVersionId,
         reasonCode: decision.reasonCode,
         reason: decision.reasons[0] ?? decision.reasonCode,
         score: computeMomentumScore(scoreInput).total,
+        evidence: buildScoreRejectionEvidence(scoreInput, profile, regime),
       });
       return {
         outcome: "BLOCKED",
@@ -275,31 +314,56 @@ export async function runV2AutonomousChartSignalForSymbol(
       };
     }
 
-    // 8. Score computed and gates passed. Use the existing paper-engine
-    //    entry path with the v2 plan fields. The plan is built by the
-    //    paper engine from the signal/quote/bars; the v2 fields (regime,
-    //    gapBand, strategyVersionId, barStateMachine) are attached by the
-    //    existing pipeline. To keep this integration minimal, we let the
-    //    existing paper engine build the plan and then patch the v2 fields.
+    // Quantize one structural bracket before quality and sizing. Execution must
+    // consume these prices unchanged rather than derive a second bracket.
+    const prices = deriveChartSignalPrices({ signal, quote: dataResult.quote, bars: dataResult.bars, profile });
+    if (!prices) {
+      await recordRejectionWithV2({
+        accountId: options.accountId, symbol, profileVersionId: profile.profileVersionId,
+        setup: mapSetupId(signal.id), triggerTime: new Date(signal.time * 1000), barTime: new Date(signal.time * 1000),
+        reasonCode: "PLAN_INPUT_UNAVAILABLE", reason: "Required structural bracket inputs unavailable",
+      });
+      return { outcome: "BLOCKED", symbol, signal, reasonCodes: ["PLAN_INPUT_UNAVAILABLE"] };
+    }
     const quality = evaluateChartSignalQuality({
       executionContext: "PAPER",
       signal,
       quote: dataResult.quote,
       bars: dataResult.bars,
       dailyBars: dataResult.dailyBars,
-      entryPrice: dataResult.quote.price,
-      stopPrice: signal.invalidationPrice
-        ? Number(signal.invalidationPrice)
-        : dataResult.quote.price * 0.97,
-      targetPrice: signal.targetPrice
-        ? Number(signal.targetPrice)
-        : dataResult.quote.price * 1.04,
+      ...prices,
       asOf,
-      profile: profile as never,  // v1 schema structurally compatible
+      profile,
       minBars: CHART_ATR_MIN_BARS,
       entryInterval: "5m",
     });
     if (!quality.passed) {
+      const evidence: Record<string, number | string | boolean | null> = {
+        ...prices,
+        barCount: dataResult.bars.length,
+        ...buildScoreRejectionEvidence(scoreInput, profile, regime),
+      };
+      for (const factor of quality.factors) {
+        if (!factor.evidence) continue;
+        for (const [key, value] of Object.entries(factor.evidence)) {
+          if (value === null || ["number", "string", "boolean"].includes(typeof value)) {
+            evidence[`${factor.name}.${key}`] = value as number | string | boolean | null;
+          }
+        }
+      }
+      await recordRejectionWithV2({
+        accountId: options.accountId,
+        profileVersionId: profile.profileVersionId,
+        symbol,
+        setup: mapSetupId(signal.id),
+        triggerTime: new Date(signal.time * 1000),
+        barTime: new Date(signal.time * 1000),
+        reasonCode: quality.rejectedReasons[0] ?? "QUALITY_REJECTED",
+        reasonCodes: quality.rejectedReasons,
+        reason: "Chart signal quality gates failed",
+        score: decision.score.total,
+        evidence,
+      });
       return {
         outcome: "QUALITY_REJECTED",
         symbol,
@@ -308,10 +372,7 @@ export async function runV2AutonomousChartSignalForSymbol(
       };
     }
 
-    // 9. Execute via the existing paper engine. The engine will route
-    //    through the v1 plan schema; the v2 fields (regime, gapBand,
-    //    strategyVersionId, barStateMachine) are set on the resulting
-    //    TradePlanRecord by the planner (Phase 7).
+    // Persist the actual classified context with the same bracket.
     const lifecycle = await executeAutonomousPaperEntryFromChartSignal({
       userId: options.userId,
       accountId: options.accountId,
@@ -322,35 +383,49 @@ export async function runV2AutonomousChartSignalForSymbol(
       quote: dataResult.quote,
       bars: dataResult.bars,
       dailyBars: dataResult.dailyBars,
-      tradingProfile: profile as never,
+      tradingProfile: profile,
+      prices,
+      planMetadata: {
+        regime: { contractVersion: STRATEGY_CONTRACT_VERSION, proxySymbol: "XIU.TO", asOf: asOf.toISOString(), regime: regime.regime, score: regime.score },
+        gapBand: gap.band,
+        exitModel: "FIXED_2R",
+      },
       asOf,
       sessionId: options.sessionId,
       enabled: true,
     });
 
+    if (!lifecycle) return { outcome: "BLOCKED", symbol, signal, reasonCodes: ["ENTRY_PRECONDITIONS_REJECTED"] };
     if (lifecycle.outcome === "ENTRY_CREATED") {
       // Journal the v2 plan event with regime, gap, score, regime decision.
-      await recordEngineJournalEntry({
-        userId: options.userId,
-        accountId: options.accountId,
-        idempotencyKey: `v2-trend-planned:${symbol}:${signal.time}:${profile.profileVersionId}`,
-        eventType: "TRADE_PLANNED" as EngineJournalEventType,
-        occurredAt: asOf,
-        profileVersionId: profile.profileVersionId,
-        strategyVersionId: STRATEGY_V2_ID,
-        symbol,
-        reasonCodes: [decision.regime.regime, gap.band],
-        payload: {
-          strategyVersion: STRATEGY_V2_ID,
-          score: decision.score.total,
-          scoreBand: decision.score.band,
-          regime: decision.regime.regime,
-          regimeScore: decision.regime.score,
-          gapBand: gap.band,
-          gapPct: gap.gapPct,
-          setup: mapSetupId(signal.id),
-        },
-      });
+      try {
+        await recordEngineJournalEntry({
+          userId: options.userId,
+          accountId: options.accountId,
+          idempotencyKey: `v2-trend-planned:${symbol}:${signal.time}:${profile.profileVersionId}`,
+          eventType: "TRADE_PLANNED" as EngineJournalEventType,
+          occurredAt: asOf,
+          profileVersionId: profile.profileVersionId,
+          strategyVersionId: STRATEGY_V2_ID,
+          symbol,
+          reasonCodes: [decision.regime.regime, gap.band],
+          payload: {
+            strategyVersion: STRATEGY_V2_ID,
+            score: decision.score.total,
+            scoreBand: decision.score.band,
+            regime: decision.regime.regime,
+            regimeScore: decision.regime.score,
+            gapBand: gap.band,
+            gapPct: gap.gapPct,
+            setup: mapSetupId(signal.id),
+          },
+        });
+      } catch (error) {
+        console.error("V2 entry audit persistence failed after order creation", {
+          accountId: options.accountId, symbol, profileVersionId: profile.profileVersionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       return { outcome: "ENTRY_CREATED", symbol, signal, lifecycle };
     }
 
@@ -359,7 +434,8 @@ export async function runV2AutonomousChartSignalForSymbol(
         outcome: "BLOCKED",
         symbol,
         signal,
-        reasonCodes: [lifecycle.outcome, ...(lifecycle.reasonCodes ?? [])],
+        reasonCodes: [lifecycle.outcome, ...(lifecycle.outcome === "RISK_REJECTED" ? lifecycle.decision.reasonCodes : lifecycle.reasonCodes)],
+        lifecycle,
       };
     }
 
@@ -389,7 +465,7 @@ async function loadV2ChartSignalData(
     const [quote, barsResult, dailyBarsResult] = await Promise.all([
       marketDataService.getQuote(symbol),
       marketDataService.getBars(symbol, "5m", "1d"),
-      marketDataService.getBars(symbol, "1d", "3mo"),
+      marketDataService.getBars(symbol, "1d", "3mo").catch(() => ({ bars: [] })),
     ]);
     if (
       !areChartBarsValid(barsResult.bars) ||
@@ -397,14 +473,11 @@ async function loadV2ChartSignalData(
     ) {
       return { outcome: "SKIPPED", reason: "BARS_INVALID" };
     }
-    const minBars = CHART_ATR_MIN_BARS;
-    if (barsResult.bars.length < minBars) {
-      return { outcome: "SKIPPED", reason: "INSUFFICIENT_BARS" };
-    }
+
     return {
       outcome: "LOADED",
       quote,
-      bars: barsResult.bars,
+      bars: getCompletedAutonomousEntryBars(barsResult.bars, asOf, session, "5m"),
       dailyBars: dailyBarsResult.bars,
     };
   } catch (error) {
@@ -435,7 +508,6 @@ async function loadV2RegimeInput(asOf: Date): Promise<ReturnType<typeof buildMar
     }
     return buildMarketRegimeInputFromBars({
       bars: proxyBars.bars,
-      asOf,
     });
   } catch {
     return {
@@ -500,8 +572,37 @@ function mapSetupId(signalId: string): string {
   return "BREAKOUT";
 }
 
+function buildScoreRejectionEvidence(
+  scoreInput: MomentumScoreInput,
+  profile: TradingProfileSnapshotV2,
+  regime: MarketRegimeDecision,
+): Record<string, number | string | boolean | null> {
+  const score = computeMomentumScore(scoreInput);
+  const evidence: Record<string, number | string | boolean | null> = {
+    scorerAtrInput: scoreInput.atrPct,
+    rvol: scoreInput.rvol,
+    score: score.total,
+    scoreBand: score.band,
+    scoreIneligible: score.ineligible,
+    scoreIneligibleReason: score.ineligibleReason,
+    regime: regime.regime,
+    regimeScore: regime.score,
+    minScoreSupportive: profile.quality.minScoreSupportive,
+    minScoreNeutral: profile.quality.minScoreNeutral,
+  };
+  // Retain the scorer's actual input without relabeling its currently conflicting ATR units.
+  for (const factor of score.factors) {
+    evidence[`score.${factor.name}`] = factor.score;
+    for (const [key, value] of Object.entries(factor.evidence)) {
+      evidence[`score.${factor.name}.${key}`] = value;
+    }
+  }
+  return evidence;
+}
+
 async function recordRejectionWithV2(input: {
   accountId: string;
+  profileVersionId: string;
   symbol: string;
   setup: string;
   triggerTime: Date;
@@ -509,21 +610,27 @@ async function recordRejectionWithV2(input: {
   reasonCode: string;
   reason: string;
   score?: number;
+  reasonCodes?: ReadonlyArray<string>;
+  evidence?: Readonly<Record<string, number | string | boolean | null>>;
 }): Promise<void> {
   try {
     await recordRejectedTrigger({
       accountId: input.accountId,
       strategyVersionId: STRATEGY_V2_ID,
-      profileVersionId: "DEFAULT_TSX_INTRADAY.v2",
+      profileVersionId: input.profileVersionId,
       symbol: input.symbol,
       setup: input.setup,
       triggerTime: input.triggerTime,
       barTime: input.barTime,
       candidateScore: input.score ?? null,
-      reasonCodes: [input.reasonCode, input.reason],
-      failedThresholds: { reasonCode: input.reasonCode },
+      reasonCodes: input.reasonCodes ?? [input.reasonCode],
+      failedThresholds: { ...input.evidence, reasonCode: input.reasonCode, explanation: input.reason },
     });
-  } catch {
-    // Rejection recording failures should not block the runner.
+  } catch (error) {
+    console.error("V2 rejection audit persistence failed", {
+      accountId: input.accountId, symbol: input.symbol, profileVersionId: input.profileVersionId,
+      reasonCode: input.reasonCode,
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 }

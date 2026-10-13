@@ -17,12 +17,22 @@ pnpm --filter web exec tsx scripts/replay-v2-chart-signal-day.ts --profile=DEFAU
 Or supply your new JSON profile (path relative to `apps/web`, or an absolute path):
 
 ```sh
-pnpm --filter web exec tsx scripts/replay-v2-chart-signal-day.ts --profile=trading-profile/v2.json --symbol=SHOP.TO --date=2026-10-06 --balance=100000 --json
+pnpm --filter web exec tsx scripts/replay-v2-chart-signal-day.ts --profile=trading-profile/v39-research-fixed-2r.json --symbol=BTO.TO --date=2026-10-07 --balance=100000 --target-r=2 --json
 ```
 
 The file must contain a complete snapshot accepted by `TradingProfileSnapshotV2Schema`, either directly or wrapped in `{ "profile": ... }`. V1 snapshots, incomplete profiles and unknown profile fields are rejected; no automatic upgrade/default merging occurs. `DEFAULT` means `DEFAULT_TRADING_PROFILE_V2`, not the v1 default. No `STRATEGY_V2_ENABLED` flag or persisted account profile is needed because this command explicitly runs v2 research logic.
 
 Supported initially: one symbol, one session, 5-minute profiles, three-bar observation base window, at most two extensions. Exit codes: 0 success, 1 CLI argument errors, 2 profile/data/runtime errors.
+
+The strategy specification (§18) establishes Fixed 2R as baseline. `--target-r=2` is the default; `--target-r=2.25` is an explicitly tagged research alternative, not an active strategy change. A profile requiring more R than its selected target is rejected before fetching data (`REPLAY_EXIT_POLICY_INCONSISTENT`). Historical v37/v38 remain untouched. Both v39 files are unactivated research drafts; the only policy setting changed from v38 is the named variant's minimum R:R.
+
+To compare both research drafts on identical inputs and archive the data before execution:
+
+```sh
+pnpm --filter web exec tsx scripts/compare-v2-replay-correctness.ts --symbols=BTO.TO,BB.TO,ATH.TO,MU.TO,WCP.TO,BTE.TO --date=2026-10-07 --balance=100000 --output=../../tmp-v39-comparison-new
+```
+
+The comparison output directory must not exist. It retains all four bounded bar responses per symbol, metadata, request timestamps/periods, dataset/profile/source hashes, run statuses and full results. It requires complete symbol and benchmark sessions. This is a fresh archived dataset, **not** exact original-incident reproduction. It also records the BTO.TO 13:10 Toronto diagnostic candidate.
 
 ## Data and safety
 
@@ -34,12 +44,12 @@ The programmatic `buildV2ChartSignalDayReplay` API accepts historical bar fixtur
 
 ## Output
 
-Pretty output includes entry/rejection/exit decisions, scores, regime/gap, reason counts, trades, net P&L, cash/equity and assumptions. `--json` additionally returns every candle's timeline row. A successful command can legitimately produce zero trades; inspect rejection reasons rather than treating zero trades as a runtime failure.
+Pretty output includes entry/rejection/exit decisions, exit-policy identity, scores, regime/gap, reason counts, trades, net P&L, cash/equity and assumptions. `--json` additionally returns every candle's timeline row and entry evidence: ATR amount/percentage points/reference, scorer components, gate status, raw/rounded stop distance, achieved/required R:R and actual quality measurements. Unavailable brackets remain unavailable; no minimum-bps bracket is fabricated without ATR. Next-open evidence is retained even if risk or bracket validity rejects the entry. A successful command can legitimately produce zero trades; inspect rejection reasons rather than treating zero trades as a runtime failure.
 
 ## Important limitations
 
-- ATR scoring uses percentage points consistently: an ATR/price ratio of `0.008` is supplied to the scorer as `0.8` (0.8%). This corrects the former fractional-input mismatch. A passing score still does not imply an entry; setup, regime, quality, risk, session and fill checks remain in force.
-- Simulation is not production execution parity: stops use one ATR/minimum stop bps and targets use fixed 2R with a small rounding buffer. A profile requiring more than 2R will reject the simulated target; keep the configured minimum reward/risk consistent with the selected exit model. There are no structural plan persistence, partial runners, chart-out exits or profit-protection overlays.
+- ATR scoring now uses percentage points consistently: an ATR/price ratio of `0.008` is supplied as `0.8` (0.8%), anchored to the matching completed trigger close (quote fallback only when no matching trigger bar exists). Missing/invalid ATR or reference remains null and ineligible. The 0.35% floor and trigger-inclusive RVOL denominator are unchanged. A passing score does not imply entry; regime, quality, risk, session and fill checks remain effective.
+- Simulation is not production execution parity: stops use one ATR/minimum stop bps and targets use the explicitly selected fixed R policy. Decimal stop rounding is downward at eight research decimals; targets derive from actual rounded risk and round upward. This is research numeric precision, **not exchange/broker tick rounding**. Upper ATR limits and next-open quality/risk checks still reject infeasible or drifted brackets. There is no structural plan persistence, partial runner, chart-out exit or profit-protection overlay.
 - Next-open fills apply adverse slippage (default 5 bps) and profile commissions. Stop gaps fill at the worse open; stops win ambiguous stop/target candles. Exact intrabar execution times are unknown and tagged in trade output.
 - Historical spreads and corporate actions are not fetched by the CLI. Quality policy handles missing spreads; production score currently assumes 8 bps. No supplied corporate-action events means none are known, not proof that none occurred.
 - Production score retains placeholder structure/participation features. Production gap gates do not honor every profile knob. Regime uses only the first benchmark with session intraday EMAs; no proxy fallback is simulated.

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { z } from "zod";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2, TradingProfileSnapshotV2Schema } from "@/lib/trading-engine/trading-profile";
 
 vi.mock("@/lib/auth/request-auth", () => ({
   authenticateRequest: vi.fn(),
@@ -27,6 +28,7 @@ import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { activateTradingProfileVersion } from "@/lib/trading-engine/trading-profile-repository";
 import { POST } from "../route";
+import { TradingProfileIdentityError } from "@/lib/trading-engine/trading-profile-identity";
 
 const authMock = authenticateRequest as ReturnType<typeof vi.fn>;
 const resolveAccountMock = resolveAccount as ReturnType<typeof vi.fn>;
@@ -70,6 +72,34 @@ describe("POST /api/v1/engine/profile/activate", () => {
     expect(body.profile.profileVersionId).toBe("version-2");
   });
 
+  it("returns all v2 fields and the stored identity after activation", async () => {
+    const snapshot = { ...DEFAULT_TRADING_PROFILE_V2, profileId: "profile-1", profileVersionId: "version-2" };
+    activateMock.mockResolvedValueOnce({
+      snapshot,
+      version: { id: "version-2", version: 2, status: "ACTIVE", createdAt: new Date("2026-09-04T12:00:00.000Z"), activatedAt: new Date("2026-09-04T12:05:00.000Z") },
+    });
+    const res = await POST(makeRequest({ versionId: "version-2" }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).profile).toEqual(snapshot);
+  });
+
+  it("returns 422 for malformed stored v2", async () => {
+    const parsed = TradingProfileSnapshotV2Schema.safeParse({ ...DEFAULT_TRADING_PROFILE_V2, risk: {} });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) throw new Error("Expected invalid fixture");
+    activateMock.mockRejectedValueOnce(parsed.error);
+    const res = await POST(makeRequest({ versionId: "version-2" }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toBe("Validation failed");
+  });
+
+  it("returns 422 for a stored row/config schema mismatch", async () => {
+    activateMock.mockRejectedValueOnce(new z.ZodError([{ code: z.ZodIssueCode.custom, path: ["schemaVersion"], message: "Profile snapshot schemaVersion does not match version.schemaVersion." }]));
+    const res = await POST(makeRequest({ versionId: "version-2" }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).details.fieldErrors.schemaVersion).toEqual(["Profile snapshot schemaVersion does not match version.schemaVersion."]);
+  });
+
   it("returns 403 when an ordinary API key attempts engine administration", async () => {
     authMock.mockResolvedValue({ userId: "user-1", accountId: "acct-1", scopes: ["sandbox:write"], mode: "api_key" });
     canAccessEngineAdminMock.mockReturnValue(false);
@@ -86,6 +116,20 @@ describe("POST /api/v1/engine/profile/activate", () => {
 
     expect(res.status).toBe(422);
     expect(activateMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 422 for a contradictory stored profile identity", async () => {
+    activateMock.mockRejectedValueOnce(new TradingProfileIdentityError("Profile snapshot profileVersionId does not match version.id."));
+
+    const res = await POST(makeRequest({ versionId: "version-2" }));
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "Validation failed", details: "Profile snapshot profileVersionId does not match version.id." });
+  });
+
+  it("does not disguise unrelated repository errors as identity validation failures", async () => {
+    activateMock.mockRejectedValueOnce(new Error("Database unavailable"));
+    await expect(POST(makeRequest({ versionId: "version-2" }))).rejects.toThrow("Database unavailable");
   });
 
   it("returns 404 when the version does not belong to the resolved account", async () => {

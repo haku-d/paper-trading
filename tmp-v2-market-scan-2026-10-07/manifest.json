@@ -1,0 +1,2683 @@
+{
+  "classification": "HISTORICAL_REPLAY_ON_CURRENT_DISCOVERY_SAMPLE_NOT_POINT_IN_TIME_UNIVERSE",
+  "status": "COMPLETED_WITH_FAILURES",
+  "startedAt": "2026-10-13T01:39:03.270Z",
+  "completedAt": "2026-10-13T01:39:17.443Z",
+  "date": "2026-10-07",
+  "symbols": [
+    "ABX.TO",
+    "AC.TO",
+    "AG.TO",
+    "AP-UN.TO",
+    "AQN.TO",
+    "ARG.TO",
+    "ATD.TO",
+    "ATH.TO",
+    "ATZ.TO",
+    "BAM.TO",
+    "BB.TO",
+    "BCE.TO",
+    "BMO.TO",
+    "BN.TO",
+    "BNS.TO",
+    "BTE.TO",
+    "BTO.TO",
+    "CJ.TO",
+    "CM.TO",
+    "CNQ.TO",
+    "CS.TO",
+    "CU.TO",
+    "CVE.TO",
+    "CVO.TO",
+    "CVVY.TO",
+    "DIAM.TO",
+    "DML.TO",
+    "DND.TO",
+    "DPM.TO",
+    "DSV.TO",
+    "EDR.TO",
+    "EFN.TO",
+    "EMA.TO",
+    "ENB.TO",
+    "EQX.TO",
+    "FF.TO",
+    "FM.TO",
+    "FTG.TO",
+    "FTS.TO",
+    "GENM.TO",
+    "GLO.TO",
+    "GRGD.TO",
+    "HBM.TO",
+    "HIVE.TO",
+    "HMMC.TO",
+    "HR-UN.TO",
+    "HSLV.TO",
+    "HSTR.TO",
+    "HUT.TO",
+    "IMG.TO",
+    "IVN.TO",
+    "K.TO",
+    "KEEL.TO",
+    "KEY.TO",
+    "KNT.TO",
+    "L.TO",
+    "LAC.TO",
+    "LGD.TO",
+    "LUG.TO",
+    "LUN.TO",
+    "MFC.TO",
+    "NG.TO",
+    "NPI.TO",
+    "NTR.TO",
+    "NXE.TO",
+    "OGC.TO",
+    "OM.TO",
+    "ORE.TO",
+    "OTEX.TO",
+    "PAAS.TO",
+    "POW.TO",
+    "PPL.TO",
+    "QBR-B.TO",
+    "QSR.TO",
+    "RBA.TO",
+    "RCI-B.TO",
+    "RY.TO",
+    "S.TO",
+    "SCZ.TO",
+    "SHOP.TO",
+    "SLVR.TO",
+    "SSRM.TO",
+    "SU.TO",
+    "T.TO",
+    "TA.TO",
+    "TD.TO",
+    "TECK-B.TO",
+    "TKO.TO",
+    "TLG.TO",
+    "TLRY.TO",
+    "TOU.TO",
+    "TRP.TO",
+    "TSK.TO",
+    "TVE.TO",
+    "VET.TO",
+    "WCP.TO"
+  ],
+  "balance": "100000",
+  "targetR": 2,
+  "profile": {
+    "file": "profile.json",
+    "sha256": "a4c410786f1d1624f90fbf65ee8c4986cfacef0b0f258dcc27334e3ffc8cfabd"
+  },
+  "benchmark": "XIU.TO",
+  "expectedBars": 78,
+  "runs": [
+    {
+      "symbol": "ABX.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ABX.TO.dataset.json",
+        "sha256": "3ddf7fc114ff47c5c7cc5f5f7ad5fdb59079dc8c10d7737b675307e11779e972"
+      },
+      "result": {
+        "file": "ABX.TO.result.json",
+        "sha256": "a84e566dd0a7b3fac90b180793465bde6c26a82ca8d649d5e47bb136b6da94c3"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "AC.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "AC.TO.dataset.json",
+        "sha256": "248d59deacbaf73d8f659f763e3047b3b4be8585ab3afd5ef10733e8debb3712"
+      },
+      "result": {
+        "file": "AC.TO.result.json",
+        "sha256": "042b78b70400848561394186448c5c5a6ed8996cc2734880edb9756e31468520"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 10
+      }
+    },
+    {
+      "symbol": "AG.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "AG.TO.dataset.json",
+        "sha256": "2ecbbb7a9ad7177348fb877176d58c19c64022acb798130c578b1ce235aafef8"
+      },
+      "result": {
+        "file": "AG.TO.result.json",
+        "sha256": "7db25cc8b6ffbdceb8c8c6834f9f4796b2936fd3521f81e49296c928e179edf4"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 14,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "AP-UN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "AP-UN.TO.dataset.json",
+        "sha256": "aa35a7098088b21f8f1afce783ce51cd63de25c2c157852fb782b78c7a019897"
+      },
+      "result": {
+        "file": "AP-UN.TO.result.json",
+        "sha256": "6c86156d2044a8ea610de8f139ce933f9c84c1c5a4f05274afa4c2ccee4df18c"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HOSTILE_NO_ENTRY": 3,
+        "REGIME_GATE_FAILED": 2,
+        "SCORE_INELIGIBLE": 4
+      }
+    },
+    {
+      "symbol": "AQN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "AQN.TO.dataset.json",
+        "sha256": "4446a2e56977e60b3cb79a8287e597b58366811905edd538fa3fccb2c777eaf8"
+      },
+      "result": {
+        "file": "AQN.TO.result.json",
+        "sha256": "2c876dc4529fe19a386308c010efcfef6be25881013b3cbcf4a5d7a25aa5b4a7"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "ARG.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ARG.TO.dataset.json",
+        "sha256": "9cf8ee0e0a7f2a137981cf464bbf85170e582943d4a089837cceefff6526caf8"
+      },
+      "result": {
+        "file": "ARG.TO.result.json",
+        "sha256": "20b0dc597a72155a892a46c42ee2659a3eb1665edd4bba236fa541a06c83e5c1"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 8
+      }
+    },
+    {
+      "symbol": "ATD.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ATD.TO.dataset.json",
+        "sha256": "add02efacd58afc49617ec0a70bbb89ac0430fe7344adabeb3ba17f1e287cb93"
+      },
+      "result": {
+        "file": "ATD.TO.result.json",
+        "sha256": "c35240a244a8ca05f3f5e937db7d622a21c20cdf328d1490745163bd1b20af32"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 15,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "ATH.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ATH.TO.dataset.json",
+        "sha256": "e7130b3bdd36c259e9ef6b9d8340d61b89a65c10b28cf74b7cd0c0df768c7413"
+      },
+      "result": {
+        "file": "ATH.TO.result.json",
+        "sha256": "2148ac8b763ae08c21ff1a24628f02aefcb70090e01cd118e6437a25dc1876e2"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 16,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 12,
+        "REGIME_HOSTILE_NO_ENTRY": 2
+      }
+    },
+    {
+      "symbol": "ATZ.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ATZ.TO.dataset.json",
+        "sha256": "fde68c85e873d08f1c996bcf4dcdbe63e778b7413a9560109d6a0f9f0b4ec66a"
+      },
+      "result": {
+        "file": "ATZ.TO.result.json",
+        "sha256": "e7d2025c8eb667febc3d048eac916c3abfc519c5a59164799b3dd36d02c7f92a"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_GATE_FAILED": 1,
+        "SCORE_INELIGIBLE": 11,
+        "REGIME_HOSTILE_NO_ENTRY": 3
+      }
+    },
+    {
+      "symbol": "BAM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BAM.TO.dataset.json",
+        "sha256": "67311c3041d9692605348c9c7bdecf71e05296498f60c6da814d3e7ba0dd8e99"
+      },
+      "result": {
+        "file": "BAM.TO.result.json",
+        "sha256": "46b338f3b875d8fc2751b693470ff7527580e49ace65b9678b428e6e9ca9c2cc"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 19,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 14
+      }
+    },
+    {
+      "symbol": "BB.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BB.TO.dataset.json",
+        "sha256": "73b14688ce95d28767b0eb8cf88b8f08c7ad3ec3b68b18683616735348ff28e7"
+      },
+      "result": {
+        "file": "BB.TO.result.json",
+        "sha256": "6d0f7de47f4813e1bcd18aa7dcca0738b3ac2dd02a0dfd83f69c33eff8485569"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 8
+      }
+    },
+    {
+      "symbol": "BCE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BCE.TO.dataset.json",
+        "sha256": "b876813e3a5454300f19ccb29aca650156d796ea7e08d7798b97d1809dcfc177"
+      },
+      "result": {
+        "file": "BCE.TO.result.json",
+        "sha256": "afd096cc387e34de8b29a5ee49bb06dcccb9ae31d2542ab93b7690e5d1217992"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 19,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 15
+      }
+    },
+    {
+      "symbol": "BMO.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BMO.TO.dataset.json",
+        "sha256": "c256564876b607f1a2f2a6e1934a12867898178e653f41ac9130cec22cc2bcfa"
+      },
+      "result": {
+        "file": "BMO.TO.result.json",
+        "sha256": "bfda9925cb3076d07623ddce84e84817a33090c36cfbabe9c4e6c48656cceb2e"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 15,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "BN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BN.TO.dataset.json",
+        "sha256": "c49bb7da9a9bf7ae471cb9957f151ddb23feaac86ca42c65a2d14be34a193b88"
+      },
+      "result": {
+        "file": "BN.TO.result.json",
+        "sha256": "b45ce4771ac36ee1462bb765d8435687ab26e0a549b499c8c9d441dc0c83ed8f"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 5,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "BNS.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BNS.TO.dataset.json",
+        "sha256": "66d0206390bc17df8669e3fc27b44dbbb3c6fe782f7eabdedd928e5f756596c7"
+      },
+      "result": {
+        "file": "BNS.TO.result.json",
+        "sha256": "def8cf62122ee37090fedc4317bdd1ea7e9b2893aa23de8ec381f1af82b2e4cb"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 8,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 6
+      }
+    },
+    {
+      "symbol": "BTE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTE.TO.dataset.json",
+        "sha256": "782c3dbb1eb5b3641452eb1e1cdcc46275423a5f9c5c26c5222cd8e341d8b901"
+      },
+      "result": {
+        "file": "BTE.TO.result.json",
+        "sha256": "19a4bde955cf0c6679cb9f095041479c20831be3edea3d329940a7ea5ca1b8f8"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 3
+      }
+    },
+    {
+      "symbol": "BTO.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTO.TO.dataset.json",
+        "sha256": "c0e9cd1b5f91b16689e21a40ae157ffb0f08706cd5672a0118bc37ff5ae7b30f"
+      },
+      "result": {
+        "file": "BTO.TO.result.json",
+        "sha256": "a78555bf53f874e7f4915f45ce18d5a7404c87a164e2c6bbc7452cef52679dd6"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 10
+      }
+    },
+    {
+      "symbol": "CJ.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CJ.TO.dataset.json",
+        "sha256": "9c4dce0558f111195182f1c99b100096c55ee6e67b9cfcaca771824f7acc50ae"
+      },
+      "result": {
+        "file": "CJ.TO.result.json",
+        "sha256": "911b0eb00780a0956fcf462b8eb811adab53565f3a4265b6160b62d3ad8efba0"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 8,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 5
+      }
+    },
+    {
+      "symbol": "CM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CM.TO.dataset.json",
+        "sha256": "683a9b2528f62be46e3205152c9998e676ae99430628730402b04fd08e7e2804"
+      },
+      "result": {
+        "file": "CM.TO.result.json",
+        "sha256": "2dec73dfaad38082e13723d98b0c82e76e3bdf0df8b47f49583bac9f6be71bd6"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "SCORE_INELIGIBLE": 4
+      }
+    },
+    {
+      "symbol": "CNQ.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CNQ.TO.dataset.json",
+        "sha256": "af48c06818924f9c0cb802f331876cdbb4e58282e1c37785b529f9321fb608e9"
+      },
+      "result": {
+        "file": "CNQ.TO.result.json",
+        "sha256": "0a95b01accf7a863532b8a1538d266267c4f9d0930af3afbe8e43aff7a329b3e"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "CS.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CS.TO.dataset.json",
+        "sha256": "5d26757ae36d79d4863e0e1302a8196d80dd4e1482d0bfb83759c6855d446175"
+      },
+      "result": {
+        "file": "CS.TO.result.json",
+        "sha256": "c3f96670e279f7153958dcee4d19ab355fb6bb3bc5c4081a8a61f81e1fbb7421"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 14
+      }
+    },
+    {
+      "symbol": "CU.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CU.TO.dataset.json",
+        "sha256": "09620f1dee5601b222d9982a761613a3001b5297cb14f166a2224af2ac0337d0"
+      },
+      "result": {
+        "file": "CU.TO.result.json",
+        "sha256": "47f5b73b20a5f206017cc91248ef156c33815f9fa344f9f74d596c98365bead3"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 3,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "CVE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "CVE.TO.dataset.json",
+        "sha256": "135a49484b9b68d4c83788440502f83582f9907c010b8767bf0c2400e7d954e0"
+      },
+      "result": {
+        "file": "CVE.TO.result.json",
+        "sha256": "ebc6b250d94460f22328e9247972d26ea5f385c5cb8833e3be2db7be15a7ce8c"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 10,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "CVO.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete CVO.TO session: 72/78"
+    },
+    {
+      "symbol": "CVVY.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete CVVY.TO session: 53/78"
+    },
+    {
+      "symbol": "DIAM.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete DIAM.TO session: 6/78"
+    },
+    {
+      "symbol": "DML.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "DML.TO.dataset.json",
+        "sha256": "c90d2c09fd8a8cc9f24ed9a19ffb481c4f62259b699df4da91e506af946b0999"
+      },
+      "result": {
+        "file": "DML.TO.result.json",
+        "sha256": "93e171f3f6fda799a8f47682659af59ccb078a09ebb05b02b4021544f5b5742c"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 6,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 3
+      }
+    },
+    {
+      "symbol": "DND.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete DND.TO session: 68/78"
+    },
+    {
+      "symbol": "DPM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "DPM.TO.dataset.json",
+        "sha256": "6dbc4b5997d3df30040854cc0cd2dde04a50d024c7f2686b13b9d706d79aba8b"
+      },
+      "result": {
+        "file": "DPM.TO.result.json",
+        "sha256": "dcaaae7f58335b6b10a65003a61beb6175b2a5c9883e630ea7567e36c805016f"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 6,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "DSV.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "DSV.TO.dataset.json",
+        "sha256": "dbfa772e09505d1ae6e6672eb28df9d6384b6a6980ec7e49cae823dd01a69157"
+      },
+      "result": {
+        "file": "DSV.TO.result.json",
+        "sha256": "8367e38f29c4bc31ff1daf2a9db2cefaaa2f2daf834a1fb63f41819b20d31ece"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 4,
+        "SCORE_INELIGIBLE": 7,
+        "ELEVATED_GAP_GATE_FAILED": 2
+      }
+    },
+    {
+      "symbol": "EDR.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "EDR.TO.dataset.json",
+        "sha256": "6cc87079d4289e55bb4d82be0fb7e26121462e0b0521d23fde09ba76f1fed87b"
+      },
+      "result": {
+        "file": "EDR.TO.result.json",
+        "sha256": "c0b6a637f47a6743af026849694a8fa7e38f76130fc6e124e36a368c2e301626"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "EFN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "EFN.TO.dataset.json",
+        "sha256": "bd41ab130261e48cb7ee0e4c9f21f0f350d4659d7290fa1dbb233457deb99cbd"
+      },
+      "result": {
+        "file": "EFN.TO.result.json",
+        "sha256": "2de225c7cb38b3d6f352b022fe4eb8bb5eb0c3c407202cceeb36f09b96e909f4"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 10
+      }
+    },
+    {
+      "symbol": "EMA.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "EMA.TO.dataset.json",
+        "sha256": "28cc331e948bbe8f6d50b954741b50a455ecf892d62098231d564b9f91069529"
+      },
+      "result": {
+        "file": "EMA.TO.result.json",
+        "sha256": "f79edaeae6865a7df882f4a6e6ea47398017c36c00294bf8d5cf2131d1d06b19"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 10,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 3,
+        "SCORE_INELIGIBLE": 6
+      }
+    },
+    {
+      "symbol": "ENB.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ENB.TO.dataset.json",
+        "sha256": "2236ffc3e101d16ca5f34cd50d917520afc14024336751140bf75c136961b77a"
+      },
+      "result": {
+        "file": "ENB.TO.result.json",
+        "sha256": "a601b72b251c138bd563e56577c6a1ab73847e472de3a39368f132a8fe4057e9"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 14,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "EQX.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "EQX.TO.dataset.json",
+        "sha256": "424b05012a35403d4ee2b2031040e072b10460ac6f2613df02f2f926beafe367"
+      },
+      "result": {
+        "file": "EQX.TO.result.json",
+        "sha256": "fb05f0cfb42793bce06ed9c58751c6ebabbc7f23126939b9d9ffa0cdcafbc81b"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 19,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 6,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "FF.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "FF.TO.dataset.json",
+        "sha256": "c064626abc6992bfa87b5816292f2df0b79e2c439713a317398659838703c95a"
+      },
+      "result": {
+        "file": "FF.TO.result.json",
+        "sha256": "992f8a2ece62e78ceaf4e4f487e890ec30a89070a844a00a6c86a455f3216f7a"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 10,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HOSTILE_NO_ENTRY": 6,
+        "PRICE_OUTSIDE_MANDATE": 1
+      }
+    },
+    {
+      "symbol": "FM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "FM.TO.dataset.json",
+        "sha256": "35fca7c1143b5078bf0a8059330daabc97375e2d8e50082f931aeb596dec1e75"
+      },
+      "result": {
+        "file": "FM.TO.result.json",
+        "sha256": "be6e95631119f37557505f6a4bcc25759e7c08d6533becded6e1bb27313bc5a6"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "FTG.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete FTG.TO session: 61/78"
+    },
+    {
+      "symbol": "FTS.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "FTS.TO.dataset.json",
+        "sha256": "f61bcbd5d4f8ebffc15ab48c44dd8f385bdeea35a8e93b486abc5a8c0460dc10"
+      },
+      "result": {
+        "file": "FTS.TO.result.json",
+        "sha256": "6e1488a51c822dbe76c526515f90c7a45efc91526ddf3647ce9715f5a2bd81b2"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 19,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 16
+      }
+    },
+    {
+      "symbol": "GENM.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete GENM.TO session: 39/78"
+    },
+    {
+      "symbol": "GLO.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete GLO.TO session: 77/78"
+    },
+    {
+      "symbol": "GRGD.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete GRGD.TO session: 75/78"
+    },
+    {
+      "symbol": "HBM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "HBM.TO.dataset.json",
+        "sha256": "966405abf31454a62ab54175e1d946960f98cb219acfdb8a82b2665ea5ab1b01"
+      },
+      "result": {
+        "file": "HBM.TO.result.json",
+        "sha256": "350bec3a5597388df8b87beb02913497db246ff9ef7f0bd2889ffaa3140006d6"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 5,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "HIVE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "HIVE.TO.dataset.json",
+        "sha256": "971ccce69299aedf2fab1042bac7b0d65c0946869385174c7e6f77bcea09c5b2"
+      },
+      "result": {
+        "file": "HIVE.TO.result.json",
+        "sha256": "4cd1c2ff4b1eab861b814d0358705aeedad3c8673f4566682fda9905acffae2c"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 1,
+        "SCORE_INELIGIBLE": 2
+      }
+    },
+    {
+      "symbol": "HMMC.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "HMMC.TO.dataset.json",
+        "sha256": "ac6ead3c8fba5744ce7e9a9ba03b6b2fe887acd6da2a56e2caf98a4bd433c96e"
+      },
+      "result": {
+        "file": "HMMC.TO.result.json",
+        "sha256": "148610712c009ec525ec0cc2d810bb77cdb4fe73c700667a156875339c4d85fc"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 15,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 8,
+        "ELEVATED_GAP_GATE_FAILED": 4,
+        "SCORE_INELIGIBLE": 1
+      }
+    },
+    {
+      "symbol": "HR-UN.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete HR-UN.TO session: 77/78"
+    },
+    {
+      "symbol": "HSLV.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "HSLV.TO.dataset.json",
+        "sha256": "de451ee47e758a9ee4773e879e7351be032bbf27adea251bff64eed431f17186"
+      },
+      "result": {
+        "file": "HSLV.TO.result.json",
+        "sha256": "021210a3bf1b273a30714d71d4a817244631a11b89d46950452757a9dce55b09"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 10,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "HSTR.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete HSTR.TO session: 77/78"
+    },
+    {
+      "symbol": "HUT.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "HUT.TO.dataset.json",
+        "sha256": "d14a196ba13467e47213d9d2d93cb1100f3df42d097512f11661356c90bf9004"
+      },
+      "result": {
+        "file": "HUT.TO.result.json",
+        "sha256": "0dafcea115915f3574b48ec17daa69b7a2af324d826683d0e6c1702ec906a39f"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 14,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 9,
+        "REGIME_GATE_FAILED": 2,
+        "SCORE_INELIGIBLE": 1
+      }
+    },
+    {
+      "symbol": "IMG.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "IMG.TO.dataset.json",
+        "sha256": "297fb847b47ce7d3049c1fc04538a1e181638a57baf0bfb5d511a52108bb2c39"
+      },
+      "result": {
+        "file": "IMG.TO.result.json",
+        "sha256": "05d5c5b0d9f685ffc5bc40e3260f4f02097b202a2703ce8ac449859c4b9166c1"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "IVN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "IVN.TO.dataset.json",
+        "sha256": "7f69cda2f11fe87ff1dd8bd75540858b368cdec5524d6151272f2faca3a112e6"
+      },
+      "result": {
+        "file": "IVN.TO.result.json",
+        "sha256": "32f56f980e7f0bfd0e97c99ede234800ab4ea9b448b3bf11c6f3951330c6d0bd"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 1,
+        "SCORE_INELIGIBLE": 14
+      }
+    },
+    {
+      "symbol": "K.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "K.TO.dataset.json",
+        "sha256": "d15aef3d649011969f55dc58828d48c23cf8646f54fbc46af7ab18517b55fc11"
+      },
+      "result": {
+        "file": "K.TO.result.json",
+        "sha256": "c82a0586c266d792d7d144faddff71d5d6b381869ef431f6cae6c8118952ae88"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 15
+      }
+    },
+    {
+      "symbol": "KEEL.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "KEEL.TO.dataset.json",
+        "sha256": "b95b3199ab271a753e8413178f82a9411445c426b3fb7e0a6b3f6f89f0fb0056"
+      },
+      "result": {
+        "file": "KEEL.TO.result.json",
+        "sha256": "3d7adf916a1018f6856174cd54581b1ae1dd1a1eeaaf0312e99632339232225f"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 3
+      }
+    },
+    {
+      "symbol": "KEY.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "KEY.TO.dataset.json",
+        "sha256": "8fce1746ba84513705a448f5821dae1f6c286ddf019c7053ea9d0c6740df7469"
+      },
+      "result": {
+        "file": "KEY.TO.result.json",
+        "sha256": "aae7735f74e812c06cd7d0d2abf14d32b158b3fbc3647be8bc3653ac9f8957cc"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "KNT.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete KNT.TO session: 76/78"
+    },
+    {
+      "symbol": "L.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "L.TO.dataset.json",
+        "sha256": "56a94619bf42e7db4e821f5c22904180ac651d7d1bf49dcac5a6582fc5f07bc2"
+      },
+      "result": {
+        "file": "L.TO.result.json",
+        "sha256": "3b4cf9bc169f68b121925ad58b4bd0f9b72f1e32d18981515af5288de7cdf194"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 18,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 6,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "LAC.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "LAC.TO.dataset.json",
+        "sha256": "f317e703cf3fb69dfc7112099b7a8c086e9dd8c4fff95fb6c89a139b14cadf96"
+      },
+      "result": {
+        "file": "LAC.TO.result.json",
+        "sha256": "0b850dad7f63f5741df01155a51f42c75d7b7e0ef49fa9296fded1390d146b63"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 4,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 1
+      }
+    },
+    {
+      "symbol": "LGD.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "LGD.TO.dataset.json",
+        "sha256": "162a7a9de3aeecb944778f9ad19f17b6e42fb655451ff0a028c85ae4940863db"
+      },
+      "result": {
+        "file": "LGD.TO.result.json",
+        "sha256": "ed1d114e44fbb239980ee19de2c5a35668bcf5e83758546bc0c8391888f4f3c2"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 8,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HOSTILE_NO_ENTRY": 4,
+        "SCORE_INELIGIBLE": 1
+      }
+    },
+    {
+      "symbol": "LUG.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "LUG.TO.dataset.json",
+        "sha256": "29647cfd874e4bebdcf34526f10559ee309097e004d4b708b50254820c0a6719"
+      },
+      "result": {
+        "file": "LUG.TO.result.json",
+        "sha256": "540adebf1399c4276cd9054883fa5fa08154a3d47510ad8d354d7bbb04edca63"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 16,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "LUN.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "LUN.TO.dataset.json",
+        "sha256": "523f773feec17420a4a158a822295431cbe3a9fb7ea5c178e590131e8d782088"
+      },
+      "result": {
+        "file": "LUN.TO.result.json",
+        "sha256": "710e9de952ddebab7bab49b7cb9d596ec0ebd14a477a1728cb60df82f7a5f5ed"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "MFC.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "MFC.TO.dataset.json",
+        "sha256": "56f2d4c466452d2e83356684aa25fa597ac6c5d69a66761156b00346bbfa97a5"
+      },
+      "result": {
+        "file": "MFC.TO.result.json",
+        "sha256": "658a0f6b512ca3929d5c5cc1f1b97bcdff4a4f31a3509c39a8d2f8945e876f34"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "NG.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete NG.TO session: 77/78"
+    },
+    {
+      "symbol": "NPI.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "NPI.TO.dataset.json",
+        "sha256": "f9e8f33f770b97268b76334eaf75e648df714d48afc7f4d8dd649709d543af86"
+      },
+      "result": {
+        "file": "NPI.TO.result.json",
+        "sha256": "9ee2bbd3a59d82d16b751c6c81423bda2e6e7eaea2818ac83e577cc86e5a7c7d"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 5,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "NTR.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "NTR.TO.dataset.json",
+        "sha256": "40761446a7f675ccbfade9bbb80d4ada6dcc6576f0c68d14cd2ded5f066b5212"
+      },
+      "result": {
+        "file": "NTR.TO.result.json",
+        "sha256": "cbb471394e9d6b60ddd625aaa9b855bae4d9817a64c7a80e0e555de22435b2f9"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 8,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 6
+      }
+    },
+    {
+      "symbol": "NXE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "NXE.TO.dataset.json",
+        "sha256": "89a7b83487fdbd7ae9b68230088fe0783993014c91c44441f42281193ae5ff43"
+      },
+      "result": {
+        "file": "NXE.TO.result.json",
+        "sha256": "72510e143577e9bde86b592af9c1ed48a450cab52e0d92ca540a6d192e70c644"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 10
+      }
+    },
+    {
+      "symbol": "OGC.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "OGC.TO.dataset.json",
+        "sha256": "26b2556fab2d02520e773c7ef7c5b5f5eb37b573ca0091f01515cb20e5fed359"
+      },
+      "result": {
+        "file": "OGC.TO.result.json",
+        "sha256": "2960d7cee6151c2472969b7d1424a3ed901d5ad0fc7e2ee5d9da17e2bd8f8dd0"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "OM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "OM.TO.dataset.json",
+        "sha256": "b3d3242b6b361d7f6089ee385524ece5224620083c58094deef5028b482875b6"
+      },
+      "result": {
+        "file": "OM.TO.result.json",
+        "sha256": "77e8d763321fc4f946f816f136c5ffe6c6e434d0ebc6a041fd0fd2a0cfcaf371"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 6,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_GATE_FAILED": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 3
+      }
+    },
+    {
+      "symbol": "ORE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ORE.TO.dataset.json",
+        "sha256": "03ab915f925efbc92d68c25cebff8faffb3ce1d4ed3fcc4823a2231a52a37498"
+      },
+      "result": {
+        "file": "ORE.TO.result.json",
+        "sha256": "b95b563bdfe273449c2762e6460b732bdf8ad913a258deb0720e49bea0b3f14c"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 9,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 1,
+        "SCORE_INELIGIBLE": 6
+      }
+    },
+    {
+      "symbol": "OTEX.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "OTEX.TO.dataset.json",
+        "sha256": "b2044c38d4d5b7297c5bb7d91266e8e1637d18d576265c504b933aac9455dcaa"
+      },
+      "result": {
+        "file": "OTEX.TO.result.json",
+        "sha256": "b9a10c5ba968bae792abb516104331f4e64b90a754cb3b34cd20fff056adb0f3"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 15,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "PAAS.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "PAAS.TO.dataset.json",
+        "sha256": "7079c0e5aae441512e4992a6856ea4fe54e5675029e76a0979c5b6bdcc8f20a3"
+      },
+      "result": {
+        "file": "PAAS.TO.result.json",
+        "sha256": "9afc66f03b3c153996e80c45b09b94d9410baa50d5c3e437a0a3cac5db1c74cc"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "SCORE_INELIGIBLE": 12
+      }
+    },
+    {
+      "symbol": "POW.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "POW.TO.dataset.json",
+        "sha256": "a33635fa80754d3940f80d0e6f0f8ddd287bf156b894f731cb72f0a1aab714e0"
+      },
+      "result": {
+        "file": "POW.TO.result.json",
+        "sha256": "9c15b25ffdc8e456a450aa5b5c769a1db0811755e5918bef7dd28cfc66cf5a32"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "PPL.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "PPL.TO.dataset.json",
+        "sha256": "4379a003ab6bbc6b19abd7558eab7df8918273a73dd1e448731725deca41013d"
+      },
+      "result": {
+        "file": "PPL.TO.result.json",
+        "sha256": "bd5b240c4ea1263013e399582ee14a6394a46dd04059906e91d77023d30db8de"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "QBR-B.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "QBR-B.TO.dataset.json",
+        "sha256": "a7723cd555cbad87def8b8717202b31d9843e3edb0b2a35c3f70b9dd08388d32"
+      },
+      "result": {
+        "file": "QBR-B.TO.result.json",
+        "sha256": "802fd15fc03769694e8592286af645e2633f3c1c769ce39ef8d9defd0cd52511"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "QSR.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "QSR.TO.dataset.json",
+        "sha256": "95402d70557db44a3f9450ec6682e34029407483626c2175b02238b300cc9ed4"
+      },
+      "result": {
+        "file": "QSR.TO.result.json",
+        "sha256": "6539c11ec5b94985dafed8d87ab75cc6b526f72a368a12d549a91ada829c40c3"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 8,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "RBA.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete RBA.TO session: 75/78"
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "RCI-B.TO.dataset.json",
+        "sha256": "890ee2681aa5176159d80a9d9713e8d2488974c4f2915c82b9f134e854cbf3be"
+      },
+      "result": {
+        "file": "RCI-B.TO.result.json",
+        "sha256": "d2b23247fad67c01d6dc7f610aa68dfcb8d61b6545408ff72b8cfd44c87e225f"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 15,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "RY.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "RY.TO.dataset.json",
+        "sha256": "f3ba0c1b57e8773b3d685b237cf54a60d7c1bf7bf20d82dc1928edbf733f1efc"
+      },
+      "result": {
+        "file": "RY.TO.result.json",
+        "sha256": "3282ca27e33358d03f68dc7db0da63e6bab854745956790d3320dd0eefffc66d"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 10,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "S.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete S.TO session: 18/78"
+    },
+    {
+      "symbol": "SCZ.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "SCZ.TO.dataset.json",
+        "sha256": "8d46f7b5f7cce3b1e51ecdda2ab056d669218814f560ddbf226d7833dbe4cdfc"
+      },
+      "result": {
+        "file": "SCZ.TO.result.json",
+        "sha256": "b5cc0d49b63ca1a6e45093c6970e2c92149356963061911ff861c55353ffca1e"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "ELEVATED_GAP_GATE_FAILED": 1,
+        "SCORE_INELIGIBLE": 4,
+        "LIQUIDITY_BELOW_ADV": 1
+      }
+    },
+    {
+      "symbol": "SHOP.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "SHOP.TO.dataset.json",
+        "sha256": "d206953306161886a0b394ebf01b4f99d2f12bdd20d823ac1e4fc1b0a361fd56"
+      },
+      "result": {
+        "file": "SHOP.TO.result.json",
+        "sha256": "4eda01c17c9786977bdc14d2212e51714da674e5013b6a7f1d0e92f49ddce5ca"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "SLVR.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete SLVR.TO session: 58/78"
+    },
+    {
+      "symbol": "SSRM.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "SSRM.TO.dataset.json",
+        "sha256": "1741fb7aff0db76e4217d70e34062fcfda4f480b474475fe29d366384c67c45f"
+      },
+      "result": {
+        "file": "SSRM.TO.result.json",
+        "sha256": "b7ca2d7e54246e946aa0dd8c6af3479b2ae7cdbef648d22db9f9dabb726af818"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "SU.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "SU.TO.dataset.json",
+        "sha256": "d7521615cc0835954ebe9c21b030d964b418d1107933087fad52577ded730299"
+      },
+      "result": {
+        "file": "SU.TO.result.json",
+        "sha256": "0472b0bec686f9dd0803d60fde266086b1486346f73b779a143d67678aa98016"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 9,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 7
+      }
+    },
+    {
+      "symbol": "T.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "T.TO.dataset.json",
+        "sha256": "f1ec0fb687a517261a144f47c063607d7c43bb4c7f0da00297954e719f8ecd47"
+      },
+      "result": {
+        "file": "T.TO.result.json",
+        "sha256": "7e3f05d302ea77aaf6e58ff64452a918030f43501d134e95df569d2f8167a3fd"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 21,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 17
+      }
+    },
+    {
+      "symbol": "TA.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TA.TO.dataset.json",
+        "sha256": "f249a41a26b578a925400a14f1fd4c6579ba344a32f494ca53ef8fddb56dd2bb"
+      },
+      "result": {
+        "file": "TA.TO.result.json",
+        "sha256": "6f1290a90f0532772399dea9532873cbfa70c1a7a423f51292b3ebe450316ead"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "TD.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TD.TO.dataset.json",
+        "sha256": "6bbecf8771659a65e4b21ee4a44b68ca26f93d2ee6608f45b9bbcc67c9419148"
+      },
+      "result": {
+        "file": "TD.TO.result.json",
+        "sha256": "cf30e24b047775f1b69af48b14dfa75bed6c322e4351c358e80e731c3106f8c2"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 7,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 6
+      }
+    },
+    {
+      "symbol": "TECK-B.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TECK-B.TO.dataset.json",
+        "sha256": "648d0ba934f0d3af2b1c73368ef8451749ffb41f0199f65a70f1d8cd476cfd21"
+      },
+      "result": {
+        "file": "TECK-B.TO.result.json",
+        "sha256": "41333c45c686903b1c6cc1d3022717f6b7304ca633fcf7a614744c6e91661032"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 17,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "SCORE_INELIGIBLE": 13
+      }
+    },
+    {
+      "symbol": "TKO.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TKO.TO.dataset.json",
+        "sha256": "28635bb02ead92eb2b412d3234e0368a0c7b6a37efd0db83cafda6a0ce83dce7"
+      },
+      "result": {
+        "file": "TKO.TO.result.json",
+        "sha256": "2ce64e08271f7ea4fc1144786e5a8566af9c6afe5deaa1da6932c332503252fb"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 6,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 1,
+        "SCORE_INELIGIBLE": 3
+      }
+    },
+    {
+      "symbol": "TLG.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete TLG.TO session: 77/78"
+    },
+    {
+      "symbol": "TLRY.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete TLRY.TO session: 76/78"
+    },
+    {
+      "symbol": "TOU.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TOU.TO.dataset.json",
+        "sha256": "c91919216f68306dd7bd13118deab01c3770d1bf963d4ef071dde8bdf2fff99d"
+      },
+      "result": {
+        "file": "TOU.TO.result.json",
+        "sha256": "7c9dd9e0d1d57b83b3f72c84ef01521d63cc8b7c1a4bbe3aeca6d46f5e76402b"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 14,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "TRP.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TRP.TO.dataset.json",
+        "sha256": "623473ca1d5e1a277bc3f4570350173a225c1d6cdb6a8f9bea97277c24eb712e"
+      },
+      "result": {
+        "file": "TRP.TO.result.json",
+        "sha256": "ba204dc3370dc7dcee6aec89db443408f96592191ffbb2075f1b0f11232586d9"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 11
+      }
+    },
+    {
+      "symbol": "TSK.TO",
+      "status": "FAILED",
+      "error": "Error: Incomplete TSK.TO session: 75/78"
+    },
+    {
+      "symbol": "TVE.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "TVE.TO.dataset.json",
+        "sha256": "276aaadf2b1bb0c001635d73b9cfb882a251537f443bbb4c6c6d5963ab8b917a"
+      },
+      "result": {
+        "file": "TVE.TO.result.json",
+        "sha256": "36bb11b1a7e9885c7d6f94d2f67c6e720cba9462cfb499aaedcc30d045ab0f0a"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 19,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 16
+      }
+    },
+    {
+      "symbol": "VET.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "VET.TO.dataset.json",
+        "sha256": "e9d8fc46f40906484270ac45151c331ec3b0f20ec5d04b211c623367fe4ca7c8"
+      },
+      "result": {
+        "file": "VET.TO.result.json",
+        "sha256": "9f506f52d2d329c65eb3a63f1361441201505e8bf62da5e13e9df59a35a9ad49"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 1,
+        "SCORE_INELIGIBLE": 9
+      }
+    },
+    {
+      "symbol": "WCP.TO",
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "WCP.TO.dataset.json",
+        "sha256": "f56898fc2da5311097642d8c247d3a6bfff8eb5c26f8a153b4047c726f796ba2"
+      },
+      "result": {
+        "file": "WCP.TO.result.json",
+        "sha256": "a4341bb95a2da6dc5a8e49ef4b3f221deaf8bcf441f18654f535cf800668cee7"
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      },
+      "accepted": [],
+      "firstReasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "SCORE_INELIGIBLE": 5
+      }
+    }
+  ],
+  "scope": "Research replay, not account-backed runner or exhaustive historical universe. Independent CAD100000 per symbol. No DB/cache/activation/orders. No discovery price filters. Missing historical spreads/corporate actions remain assumptions."
+}

@@ -1,0 +1,128 @@
+{
+  "classification": "SINGLE_POLICY_CHANGE_IDENTICAL_ARCHIVED_INPUTS_NO_NETWORK",
+  "completedAt": "2026-10-13T04:14:27.644Z",
+  "changedSetting": {
+    "path": "scanners.regime.minBarsForClassification",
+    "from": 20,
+    "to": 6
+  },
+  "dataset": {
+    "file": "tmp-v2-ivn-replay-2026-10-09/IVN.TO.dataset.json",
+    "sha256": "b3784d7bc9ce8b5a3bccf9a050033068330fb00b6b287e1fd227205b6ca98ea4"
+  },
+  "baseline": {
+    "barsProcessed": 78,
+    "trades": 0,
+    "closedTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "rejectedEntries": 12,
+    "endingCash": "100000.0000",
+    "endingEquity": "100000.0000",
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000",
+    "commissions": "0.0000",
+    "pendingEntry": false
+  },
+  "variant": {
+    "barsProcessed": 78,
+    "trades": 0,
+    "closedTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "rejectedEntries": 12,
+    "endingCash": "100000.0000",
+    "endingEquity": "100000.0000",
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000",
+    "commissions": "0.0000",
+    "pendingEntry": false
+  },
+  "firstRegime": {
+    "barTime": "2026-10-09T13:55:00.000Z",
+    "asOf": "2026-10-09T14:00:00.000Z",
+    "visibleBars": 6,
+    "benchmarkVisibleBars": 6,
+    "regime": {
+      "regime": "SUPPORTIVE",
+      "score": 0.85,
+      "reasonCodes": [
+        "SUPPORTIVE_ALL_CLAUSES"
+      ],
+      "reasons": [
+        "Price > VWAP (52.78), Price > EMA20 (52.74), EMA20 ≥ EMA50 (52.71)"
+      ],
+      "inputs": {
+        "vwap": 52.778980039866376,
+        "emaShort": 52.739466616706764,
+        "emaLong": 52.71195276262394,
+        "openingRangeLow": 52.619998931884766,
+        "openingRangeHigh": 52.88999938964844,
+        "sessionOpenPrice": 52.619998931884766,
+        "currentPrice": 52.86000061035156,
+        "sessionChangePct": 0.004561035411222126,
+        "barCount": 6
+      }
+    },
+    "gapBand": "ELEVATED",
+    "gapPct": 3.04659639100921,
+    "signal": null,
+    "score": null,
+    "decision": "NO_SIGNAL",
+    "reasons": [],
+    "evidence": null,
+    "cash": "100000.0000",
+    "equity": "100000.0000",
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000"
+  },
+  "trades": [],
+  "changedDecisions": [
+    {
+      "asOf": "2026-10-09T14:45:00.000Z",
+      "decision": "REJECTED",
+      "signal": "candle_pattern_entry",
+      "score": 63,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "ELEVATED_GAP_GATE_FAILED"
+      ]
+    },
+    {
+      "asOf": "2026-10-09T14:50:00.000Z",
+      "decision": "ENTRY_PENDING",
+      "signal": "range_expansion",
+      "score": 76,
+      "regime": "SUPPORTIVE",
+      "reasons": []
+    },
+    {
+      "asOf": "2026-10-09T14:55:00.000Z",
+      "decision": "REJECTED",
+      "signal": "range_expansion",
+      "score": 76,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "REWARD_RISK_BELOW_MINIMUM"
+      ]
+    },
+    {
+      "asOf": "2026-10-09T15:05:00.000Z",
+      "decision": "ENTRY_PENDING",
+      "signal": "breakout_candidate",
+      "score": 88,
+      "regime": "SUPPORTIVE",
+      "reasons": []
+    },
+    {
+      "asOf": "2026-10-09T15:10:00.000Z",
+      "decision": "REJECTED",
+      "signal": "breakout_candidate",
+      "score": 88,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "STOP_DISTANCE_BELOW_MINIMUM"
+      ]
+    }
+  ]
+}

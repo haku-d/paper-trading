@@ -5,6 +5,7 @@ import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
 import { activateTradingProfileVersion } from "@/lib/trading-engine/trading-profile-repository";
+import { TradingProfileIdentityError } from "@/lib/trading-engine/trading-profile-identity";
 
 const ActivateTradingProfileVersionSchema = z.object({
   versionId: z.string().min(1),
@@ -48,11 +49,22 @@ export async function POST(request: Request) {
     );
   }
 
-  const record = await activateTradingProfileVersion({
-    userId: requestAuth.userId,
-    accountId: account.id,
-    versionId: parsed.data.versionId,
-  });
+  let record;
+  try {
+    record = await activateTradingProfileVersion({
+      userId: requestAuth.userId,
+      accountId: account.id,
+      versionId: parsed.data.versionId,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: "Validation failed", details: error.flatten() }, { status: 422 });
+    }
+    if (error instanceof TradingProfileIdentityError) {
+      return NextResponse.json({ error: "Validation failed", details: error.message }, { status: 422 });
+    }
+    throw error;
+  }
 
   if (!record) {
     return NextResponse.json({ error: "Trading profile version not found" }, { status: 404 });

@@ -164,7 +164,7 @@ export function decideV2Entry(input: V2RunnerInput): V2RunnerDecision {
     ]);
   }
 
-  // 4. Regime gate (with elevated-gap premium).
+  // 4. Regime gate, followed by the independent elevated-gap premium.
   const regimeGate = evaluateRegimeGate({
     regime: input.regime.regime,
     candidateScore: score.total,
@@ -177,40 +177,21 @@ export function decideV2Entry(input: V2RunnerInput): V2RunnerDecision {
         `HOSTILE regime blocks new entries (${input.regime.reasons[0] ?? "no reason"})`,
       ]);
     }
-    if (regimeGate.reasonCode === "REGIME_NEUTRAL_SCORE_BELOW_THRESHOLD") {
-      // For NEUTRAL, also check the elevated-gap premium if applicable.
-      if (gap.band === "ELEVATED") {
-        const elevatedGate = evaluateElevatedScoreGate({
-          band: "ELEVATED",
-          candidateScore: score.total,
-          minScoreSupportive: input.profile.quality.minScoreSupportive,
-        });
-        if (!elevatedGate.passes) {
-          return rejectDecision(V2_RUNNER_REJECTION_REASONS.ELEVATED_GAP_GATE_FAILED, [
-            `Score ${score.total} < elevated required ${elevatedGate.requiredScore} (5% ≤ |gap| ≤ 8%)`,
-          ]);
-        }
-      }
-      return rejectDecision(V2_RUNNER_REJECTION_REASONS.REGIME_GATE_FAILED, [
-        `Score ${score.total} below NEUTRAL minimum ${regimeGate.minRequiredScore}`,
+    return rejectDecision(V2_RUNNER_REJECTION_REASONS.REGIME_GATE_FAILED, [
+      `Score ${score.total} below ${input.regime.regime} minimum ${regimeGate.minRequiredScore}`,
+    ]);
+  }
+  if (gap.band === "ELEVATED") {
+    const elevatedGate = evaluateElevatedScoreGate({
+      band: gap.band,
+      candidateScore: score.total,
+      minScoreSupportive: input.profile.quality.minScoreSupportive,
+    });
+    if (!elevatedGate.passes) {
+      return rejectDecision(V2_RUNNER_REJECTION_REASONS.ELEVATED_GAP_GATE_FAILED, [
+        `Score ${score.total} < elevated required ${elevatedGate.requiredScore} (SUPPORTIVE minimum + gap premium)`,
       ]);
     }
-    // SUPPORTIVE: still check elevated-gap premium.
-    if (gap.band === "ELEVATED") {
-      const elevatedGate = evaluateElevatedScoreGate({
-        band: "ELEVATED",
-        candidateScore: score.total,
-        minScoreSupportive: input.profile.quality.minScoreSupportive,
-      });
-      if (!elevatedGate.passes) {
-        return rejectDecision(V2_RUNNER_REJECTION_REASONS.ELEVATED_GAP_GATE_FAILED, [
-          `Score ${score.total} < elevated required ${elevatedGate.requiredScore}`,
-        ]);
-      }
-    }
-    return rejectDecision(V2_RUNNER_REJECTION_REASONS.REGIME_GATE_FAILED, [
-      `Score ${score.total} below SUPPORTIVE minimum ${regimeGate.minRequiredScore}`,
-    ]);
   }
 
   // 5. Plan is allowed. Caller will build it.

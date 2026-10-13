@@ -1,7 +1,8 @@
 import { getProfileActivityScannerItems } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
 import { runAutonomousChartSignalForSymbol } from "@/lib/trading-engine/autonomous-chart-signal-runner";
-import { runAutonomousChartSignalDispatcher } from "@/lib/trading-engine/v2-dispatcher";
+import { runAutonomousChartSignalDispatcher, type DispatcherOptions, type DispatcherSymbolResult } from "@/lib/trading-engine/v2-dispatcher";
+import { getOrCreateActiveTradingProfile } from "@/lib/trading-engine/trading-profile-repository";
 import { journalUniverseScanned } from "@/lib/trading-engine/journal";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
 import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
@@ -24,10 +25,9 @@ export type WatchlistScannerOptions = {
   symbolLimit?: number;
   autonomousPaperEngine?: boolean;
   /**
-   * When true, route through the v2 dispatcher (v2-runner-integration).
-   * The dispatcher auto-detects v1 vs v2 profiles and routes accordingly,
-   * but this flag forces the v2 path even on v1 profiles (used for testing).
-   * Default: false (uses v1 path).
+   * Omitted or true routes through the dispatcher; the global feature flag
+   * and active profile schema select v1 or v2. This never forces v2.
+   * Explicit false preserves the direct v1 runner compatibility override.
    */
   useV2Strategy?: boolean;
   clock?: Clock;
@@ -100,19 +100,24 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
   return watchlistSymbols;
 }
 
-function autonomousResultLogFields(result: Awaited<ReturnType<typeof runAutonomousChartSignalForSymbol>>) {
+function autonomousResultLogFields(result: DispatcherSymbolResult) {
   return {
     result: result.outcome,
     ...("reasonCodes" in result ? { reasonCodes: result.reasonCodes } : {}),
     ...("reason" in result ? { reason: result.reason } : {}),
     ...("sequenceOutcome" in result ? { sequenceOutcome: result.sequenceOutcome } : {}),
     ...("quality" in result ? { rejectedReasons: result.quality.rejectedReasons, score: result.quality.score } : {}),
-    ...("lifecycle" in result ? { lifecycleOutcome: result.lifecycle.outcome } : {}),
+    ...("lifecycle" in result && result.lifecycle ? { lifecycleOutcome: result.lifecycle.outcome } : {}),
     ...("error" in result ? { error: result.error } : {}),
   };
 }
 
-export async function runWatchlistScannerTick(options: WatchlistScannerOptions): Promise<string[]> {
+export type AutonomousScannerExecutor = (options: DispatcherOptions) => Promise<DispatcherSymbolResult>;
+
+export async function runWatchlistScannerTick(
+  options: WatchlistScannerOptions,
+  autonomousExecutor: AutonomousScannerExecutor = runAutonomousChartSignalDispatcher,
+): Promise<string[]> {
   if (options.enforceMarketHours) {
     const session = getXtseSession(options.clock ?? systemClock);
     if (!session.isOpen) {
@@ -126,9 +131,14 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
   }
 
   const symbols = await getScannerSymbols(options);
+  // Pin only the default dispatcher sweep; custom executors own their profile context.
+  const runtimeProfile = options.autonomousPaperEngine && options.accountId && symbols.length
+    && options.useV2Strategy !== false && autonomousExecutor === runAutonomousChartSignalDispatcher
+    ? await getOrCreateActiveTradingProfile({ userId: options.userId, accountId: options.accountId })
+    : undefined;
 
   for (const symbol of symbols) {
-    const scannedAt = new Date();
+    const scannedAt = (options.clock ?? systemClock).now();
     const startedAtMs = Date.now();
 
     try {
@@ -137,12 +147,13 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
         // schemaVersion and the STRATEGY_V2_ENABLED flag. When the flag is off
         // (the default) or the profile is v1, the dispatcher delegates to the
         // existing v1 runner — behavior is identical to the prior implementation.
-        const result = options.useV2Strategy
-          ? await runAutonomousChartSignalDispatcher({
+        const result = options.useV2Strategy !== false
+          ? await autonomousExecutor({
               userId: options.userId,
               accountId: options.accountId,
               symbol,
               asOf: scannedAt,
+              ...(runtimeProfile ? { runtimeProfile } : {}),
             })
           : await runAutonomousChartSignalForSymbol({
               userId: options.userId,
@@ -236,7 +247,9 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
     accountId: options.accountId,
     symbolLimit,
     autonomousPaperEngine: options.autonomousPaperEngine,
+    useV2Strategy: options.useV2Strategy,
     clock: options.clock,
+    enforceMarketHours: options.enforceMarketHours,
   };
   scheduleScannerTick(tickOptions);
 

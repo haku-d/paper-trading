@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { Prisma, type TradingProfile, type TradingProfileVersion } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { assertTradingProfileIdentity } from "./trading-profile-identity";
 import {
   DEFAULT_TRADING_PROFILE,
-  resolveTradingProfileSnapshot,
+  resolveRuntimeTradingProfileSnapshot,
+  TradingProfileSchemaVersionSchema,
   TRADING_PROFILE_SCHEMA_VERSION,
-  type TradingProfileSnapshot,
+  TRADING_PROFILE_V2_SCHEMA_VERSION,
+  type RuntimeTradingProfileSnapshot,
 } from "./trading-profile";
 
 type ProfileWithActiveVersion = TradingProfile & {
@@ -15,7 +19,7 @@ type ProfileWithActiveVersion = TradingProfile & {
 export type TradingProfileRecord = {
   profile: TradingProfile;
   version: TradingProfileVersion;
-  snapshot: TradingProfileSnapshot;
+  snapshot: RuntimeTradingProfileSnapshot;
 };
 
 export type TradingProfileVersionSummary = {
@@ -39,23 +43,36 @@ function pickMostRecent(...dates: Array<Date | null | undefined>): Date {
   return latest ?? new Date(0);
 }
 
-function snapshotFromVersion(profile: TradingProfile, version: TradingProfileVersion): TradingProfileSnapshot {
-  return resolveTradingProfileSnapshot({
-    ...(version.config as unknown as TradingProfileSnapshot),
+function snapshotFromVersion(profile: TradingProfile, version: TradingProfileVersion): RuntimeTradingProfileSnapshot {
+  const schemaVersion = TradingProfileSchemaVersionSchema.parse(version.schemaVersion);
+  const config = z.object({
+    schemaVersion: TradingProfileSchemaVersionSchema.optional(),
+  }).passthrough().parse(version.config);
+  // Only legacy v1 configs may omit their tag during migration.
+  if (config.schemaVersion !== schemaVersion && !(config.schemaVersion === undefined && schemaVersion === TRADING_PROFILE_SCHEMA_VERSION)) {
+    throw new z.ZodError([{
+      code: z.ZodIssueCode.custom,
+      path: ["schemaVersion"],
+      message: "Profile snapshot schemaVersion does not match version.schemaVersion.",
+    }]);
+  }
+  const snapshot = schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION
+    ? resolveRuntimeTradingProfileSnapshot(config)
+    : config;
+  return resolveRuntimeTradingProfileSnapshot({
+    ...snapshot,
     profileId: profile.id,
     profileVersionId: version.id,
     name: profile.name,
-    schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
   });
 }
 
-function buildVersionConfig(input: TradingProfileSnapshot, profileId: string, versionId: string, name: string): Prisma.InputJsonObject {
-  return resolveTradingProfileSnapshot({
+function buildVersionConfig(input: RuntimeTradingProfileSnapshot, profileId: string, versionId: string, name: string): Prisma.InputJsonObject {
+  return resolveRuntimeTradingProfileSnapshot({
     ...input,
     profileId,
     profileVersionId: versionId,
     name,
-    schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
   }) as unknown as Prisma.InputJsonObject;
 }
 
@@ -207,21 +224,15 @@ export async function getTradingProfileVersion(params: {
 export async function createDraftTradingProfileVersion(params: {
   userId: string;
   accountId: string;
-  snapshot: TradingProfileSnapshot;
+  snapshot: RuntimeTradingProfileSnapshot;
   actorId?: string;
 }): Promise<TradingProfileRecord> {
+  const validatedSnapshot = resolveRuntimeTradingProfileSnapshot(params.snapshot);
+  const name = validatedSnapshot.name.trim();
   const activeRecord = await getOrCreateActiveTradingProfile({
     userId: params.userId,
     accountId: params.accountId,
     actorId: params.actorId,
-  });
-
-  const name = params.snapshot.name.trim();
-  const validatedSnapshot = resolveTradingProfileSnapshot({
-    ...params.snapshot,
-    profileId: activeRecord.profile.id,
-    profileVersionId: activeRecord.version.id,
-    name,
   });
 
   return prisma.$transaction(async (tx) => {
@@ -249,7 +260,7 @@ export async function createDraftTradingProfileVersion(params: {
         profileId: profile.id,
         version: nextVersion,
         status: "DRAFT",
-        schemaVersion: TRADING_PROFILE_SCHEMA_VERSION,
+        schemaVersion: validatedSnapshot.schemaVersion,
         config: buildVersionConfig(validatedSnapshot, profile.id, versionId, name),
         createdBy: params.actorId ?? params.userId,
       },
@@ -277,6 +288,9 @@ export async function activateTradingProfileVersion(params: {
     where: { id: params.versionId, profileId: profile.id },
   });
   if (!target) return null;
+
+  assertTradingProfileIdentity(target.config, { profileId: profile.id, profileVersionId: target.id });
+  snapshotFromVersion(profile, target);
 
   return prisma.$transaction(async (tx) => {
     await tx.tradingProfileVersion.updateMany({

@@ -11,6 +11,7 @@ const USAGE = `Usage: pnpm --filter web exec tsx scripts/replay-v2-chart-signal-
   --symbol=<ticker>        Exactly one CAD symbol, e.g. SHOP.TO.
   --date=YYYY-MM-DD        Completed XTSE session date.
   --balance=<cad>         Positive initial CAD cash balance.
+  --target-r=2|2.25       Explicit research fixed target. Default: 2 (baseline policy).
   --json                  Emit full timeline/trades/assumptions as JSON.
   --help, -h              Show this help.
 
@@ -21,6 +22,7 @@ Does not test dispatcher routing or production order persistence.
 
 const ArgsSchema = z.object({
   profile: z.string().min(1),
+  targetR: z.enum(["2", "2.25"]).transform(value => value === "2" ? 2 as const : 2.25 as const),
   symbol: z.string().trim().min(1).regex(/^[^,\s]+$/, "Exactly one symbol is required"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   balance: z.string().regex(/^\d+(?:\.\d+)?$/, "Balance must be a positive decimal string").refine(value => Number(value) > 0 && Number.isFinite(Number(value))),
@@ -31,7 +33,7 @@ function pretty(result: V2ChartSignalDayReplayResult): string {
   for (const row of result.timeline) for (const reason of row.reasons) counts.set(reason, (counts.get(reason) ?? 0) + 1);
   return [
     `V2 historical chart replay: ${result.run.symbol} | ${result.run.date} | 5m`,
-    `Profile: ${result.run.profileVersionId} | Benchmark: ${result.run.benchmarkSymbol}`,
+    `Profile: ${result.run.profileVersionId} | Benchmark: ${result.run.benchmarkSymbol} | Exit: ${result.run.exitPolicyId}`,
     `Initial CAD ${result.run.initialBalance} | Ending equity CAD ${result.summary.endingEquity}`,
     `Bars: ${result.summary.barsProcessed} | Trades: ${result.summary.trades} (${result.summary.closedTrades} closed) | Wins/losses: ${result.summary.wins}/${result.summary.losses}`,
     `Realized P&L: ${result.summary.realizedPnl} | Unrealized: ${result.summary.unrealizedPnl} | Commissions: ${result.summary.commissions}`,
@@ -50,7 +52,7 @@ async function main(): Promise<number> {
   try {
     ({ values } = parseArgs({ options: {
       profile: { type: "string", default: "DEFAULT" }, symbol: { type: "string" },
-      date: { type: "string" }, balance: { type: "string" }, json: { type: "boolean", default: false },
+      date: { type: "string" }, balance: { type: "string" }, "target-r": { type: "string", default: "2" }, json: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     }, strict: true, allowPositionals: false }));
   } catch (error) {
@@ -58,7 +60,7 @@ async function main(): Promise<number> {
     return 1;
   }
   if (values.help) { process.stdout.write(USAGE); return 0; }
-  const parsed = ArgsSchema.safeParse(values);
+  const parsed = ArgsSchema.safeParse({ ...values, targetR: values["target-r"] });
   if (!parsed.success) { process.stderr.write(`Invalid arguments: ${parsed.error.message}\n\n${USAGE}`); return 1; }
   try {
     const result = await runV2ChartSignalReplayFromCli(parsed.data, { getBarsForPeriod });

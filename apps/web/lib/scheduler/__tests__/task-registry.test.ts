@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/trading/equity-snapshotter", () => ({ recordSnapshots: vi.fn() }));
 vi.mock("@/lib/trading/live-account-syncer", () => ({ syncLiveAccount: vi.fn() }));
@@ -51,6 +51,39 @@ describe("scheduled autonomous scanner", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-30T20:01:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([undefined, true, false])("forwards scheduled routing option %s without requiring an opt-in", async (useV2Strategy) => {
+    sessionMock.mockReturnValue({ isOpen: true } as never);
+    const scheduledTask = task();
+    scheduledTask.payload = useV2Strategy === undefined ? {} : { useV2Strategy };
+
+    await runScheduledTaskHandler(scheduledTask);
+
+    expect(scannerMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      accountId: "acct-1",
+      autonomousPaperEngine: true,
+      ...(useV2Strategy === undefined ? {} : { useV2Strategy }),
+    });
+    expect(reportMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves non-autonomous scheduled shadow scans", async () => {
+    sessionMock.mockReturnValue({ isOpen: true } as never);
+    const scheduledTask = task();
+    scheduledTask.payload = { autonomousPaperEngine: false };
+
+    await runScheduledTaskHandler(scheduledTask);
+
+    expect(scannerMock).toHaveBeenCalledWith({
+      userId: "user-1", accountId: "acct-1", autonomousPaperEngine: false,
+    });
+    expect(reportMock).not.toHaveBeenCalled();
   });
 
   it("generates the daily report on the first autonomous tick after market close", async () => {

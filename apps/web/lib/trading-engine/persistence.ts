@@ -11,7 +11,7 @@ import {
   type HardGateContext,
   type RulesBasedDecisionEvidence,
 } from "@/lib/trading-engine/rules-analysis";
-import { type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import { type RuntimeTradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 import {
   publishTradeActivityEvent,
   serializeTradeActivityEvent,
@@ -226,7 +226,7 @@ function buildInputSummary(input: {
   news?: unknown[];
   decisionEvidence?: RulesBasedDecisionEvidence;
   qualityReasons: string[];
-  tradingProfile?: TradingProfileSnapshot;
+  tradingProfile?: RuntimeTradingProfileSnapshot;
 }) {
   const latestBarTime = getLatestBarTime(input.bars);
 
@@ -266,7 +266,7 @@ export async function persistTradingEngineAnalysis(input: {
   news?: unknown[];
   decisionEvidence?: RulesBasedDecisionEvidence;
   analysis: AnalyzeStockResponse;
-  tradingProfile?: TradingProfileSnapshot;
+  tradingProfile?: RuntimeTradingProfileSnapshot;
 }): Promise<TradingEngineAnalysisRecord | null> {
   const latestBarTime = getLatestBarTime(input.bars);
   if (!latestBarTime) return null;

@@ -113,17 +113,38 @@ describe("momentum-score: §10.1 volatility (max 20)", () => {
       expect(f?.score).toBe(c.expectedScore);
       expect(f?.max).toBe(20);
       expect((f?.evidence as Record<string, unknown>).atrPct).toBe(c.atrPct);
+      expect(f?.evidence.band).toBe(c.expectedBand);
+      expect(score.ineligible).toBe(c.expectedIneligible);
       if (c.expectedIneligible) {
-        expect(score.ineligible).toBe(true);
         expect(score.ineligibleReason).toMatch(/0\.35%/);
+        expect(score.passesRegimeGate("SUPPORTIVE")).toBe(false);
       }
     });
   }
 
-  it("atrPct=null → score=0, not ineligible (just unavailable)", () => {
-    const score = computeMomentumScore({ ...base, atrPct: null });
+  it.each([null, NaN, Infinity, -Infinity])("atrPct=%s → explicitly unavailable and ineligible", (atrPct) => {
+    const score = computeMomentumScore({ ...base, atrPct });
+    expect(score.total).toBe(80); // A high total must not mask missing volatility.
     expect(findFactor(score, "volatility")?.score).toBe(0);
-    expect(score.ineligible).toBe(false);
+    expect(findFactor(score, "volatility")?.evidence.atrPct).toBeNull();
+    expect(score.ineligible).toBe(true);
+    expect(score.ineligibleReason).toBe("ATR% unavailable or invalid (ATR14/reference price required)");
+    for (const regime of ["SUPPORTIVE", "NEUTRAL", "HOSTILE"] as const) {
+      expect(score.passesRegimeGate(regime)).toBe(false);
+      expect(score.passesElevatedGapGate(regime)).toBe(false);
+    }
+  });
+
+  it.each([0, -0.1, 0.35 - 1e-8, 0.35, 0.35 + 1e-8])("preserves the 0.35 floor at %s", (atrPct) => {
+    const score = computeMomentumScore({ ...base, atrPct });
+    expect(score.ineligible).toBe(atrPct < 0.35);
+    expect(findFactor(score, "volatility")?.score).toBe(atrPct < 0.35 ? 0 : 8);
+    expect(score.passesRegimeGate("SUPPORTIVE")).toBe(atrPct >= 0.35);
+  });
+
+  it("formats percentage-point evidence without converting it twice", () => {
+    const score = computeMomentumScore({ ...base, atrPct: 0.5 });
+    expect(findFactor(score, "volatility")?.reasons).toEqual(["ATR% 0.50% in 0.50–0.74% band"]);
   });
 });
 
@@ -493,7 +514,7 @@ describe("momentum-score: total + band classification (§10.7)", () => {
       structure: { clearReferenceLevel: true, levelRespectedByPriorBars: true, structuralStopFitsAtrLimits: true, sufficientHeadroom: true }, // 20
       triggerCandle: { closeLocationValue: 0.80, isBullish: true, closesBeyondRequiredLevel: true, volumeGreaterThanPrior: false }, // 10
       execution: { spreadBps: 18, orderNotionalPctOfFiveMinBarVolume: 0.40 }, // 1 + 5 = 6
-    });
+    };
     // 14+14+5+20+10+6 = 69
     const score = computeMomentumScore(exact65);
     expect(score.total).toBe(69);
@@ -640,14 +661,33 @@ describe("momentum-score: ineligible summary", () => {
 describe("momentum-score: pure / deterministic", () => {
   it("same input → same output (frozen, no Date.now, no Math.random)", () => {
     const input = perfectInput();
+    const original = structuredClone(input);
+    Object.values(input).forEach((value) => {
+      if (value !== null && typeof value === "object") Object.freeze(value);
+    });
+    Object.freeze(input);
     const a = computeMomentumScore(input);
     const b = computeMomentumScore(input);
-    expect(a).toEqual(b);
+    // Each call creates closures: compare their behavior, not function identity.
+    const { minScoreForRegime: minA, passesRegimeGate: gateA, passesElevatedGapGate: gapA, ...dataA } = a;
+    const { minScoreForRegime: minB, passesRegimeGate: gateB, passesElevatedGapGate: gapB, ...dataB } = b;
+    expect(dataA).toEqual(dataB);
+    for (const regime of ["SUPPORTIVE", "NEUTRAL", "HOSTILE"] as const) {
+      expect(minA(regime)).toBe(minB(regime));
+      expect(gateA(regime)).toBe(gateB(regime));
+      expect(gapA(regime)).toBe(gapB(regime));
+    }
+    expect(input).toEqual(original);
   });
 
   it("factors array is immutable (frozen)", () => {
     const score = computeMomentumScore(perfectInput());
     expect(Object.isFrozen(score.factors)).toBe(true);
+    for (const factor of score.factors) {
+      expect(Object.isFrozen(factor)).toBe(true);
+      expect(Object.isFrozen(factor.reasons)).toBe(true);
+      expect(Object.isFrozen(factor.evidence)).toBe(true);
+    }
   });
 
   it("score object is immutable (frozen)", () => {
@@ -662,7 +702,8 @@ describe("momentum-score: edge cases", () => {
     // 0 + 0 + 15 + 20 + 15 + 10 = 60
     expect(score.total).toBe(60);
     expect(score.band).toBe("IGNORE");
-    expect(score.ineligible).toBe(false);
+    expect(score.ineligible).toBe(true);
+    expect(score.ineligibleReason).toContain("ATR% unavailable or invalid");
   });
 
   it("minimum required fields (empty trend, structure, triggerCandle) → score reflects zeros", () => {

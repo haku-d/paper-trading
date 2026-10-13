@@ -10,6 +10,7 @@
  * See tasks/tsx-short-duration-momentum-strategy-v2.md §27.2 and
  * R-28 for the schema fields.
  */
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { calculateTradeJournalMetrics } from "./journal";
 
@@ -124,7 +125,7 @@ export function computeRejectedTriggerOutcome(input: RejectedTriggerOutcomeInput
 /**
  * Build a stable idempotency key for a rejected-trigger record.
  *
- * Same account + setup + symbol + trigger time → same key.
+ * Same account + strategy + symbol + setup + trigger time → same key.
  * The key is content-addressable; the runner can safely retry the write.
  */
 export function computeRejectedTriggerIdempotencyKey(input: RejectedTriggerInput): string {
@@ -147,27 +148,10 @@ function stablePart(value: string): string {
 //  Service function (Prisma-backed)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Prisma shape used by the service function. */
-type RejectedTriggerPrisma = Omit<typeof prisma, "rejectedTrigger"> & {
-  rejectedTrigger: {
-    upsert(args: unknown): Promise<{ id: string; idempotencyKey: string }>;
-    findUnique(args: unknown): Promise<{
-      id: string;
-      idempotencyKey: string;
-    } | null>;
-    findMany(args: unknown): Promise<Array<{
-      id: string;
-      symbol: string;
-      setup: string;
-      reasonCodes: string[];
-      recordedAt: Date;
-    }>>;
-    updateMany(args: unknown): Promise<{ count: number }>;
-  };
-};
-
-function db(): RejectedTriggerPrisma {
-  return prisma as unknown as RejectedTriggerPrisma;
+// RejectedTrigger has only an @id selector, not a persisted idempotencyKey.
+// Use the same derivation for recording and post-hoc outcome updates.
+function rejectedTriggerId(idempotencyKey: string): string {
+  return `rejected-trigger:${createHash("sha256").update(idempotencyKey).digest("hex")}`;
 }
 
 /**
@@ -176,9 +160,11 @@ function db(): RejectedTriggerPrisma {
  */
 export async function recordRejectedTrigger(input: RejectedTriggerInput): Promise<RejectedTriggerResult> {
   const idempotencyKey = computeRejectedTriggerIdempotencyKey(input);
-  const row = await db().rejectedTrigger.upsert({
-    where: { idempotencyKey },
+  const id = rejectedTriggerId(idempotencyKey);
+  const row = await prisma.rejectedTrigger.upsert({
+    where: { id },
     create: {
+      id,
       accountId: input.accountId,
       strategyVersionId: input.strategyVersionId,
       profileVersionId: input.profileVersionId,
@@ -188,14 +174,14 @@ export async function recordRejectedTrigger(input: RejectedTriggerInput): Promis
       barTime: input.barTime,
       candidateScore: input.candidateScore,
       reasonCodes: [...input.reasonCodes],
-      failedThresholds: input.failedThresholds as never,
+      failedThresholds: input.failedThresholds,
       recordedAt: new Date(),
     },
     update: {},  // no-op: rejected-trigger rows are immutable after creation
-    select: { id: true, idempotencyKey: true },
-  } as never);
+    select: { id: true },
+  });
 
-  return { id: row.id, idempotencyKey: row.idempotencyKey, created: true };
+  return { id: row.id, idempotencyKey, created: true };
 }
 
 /**
@@ -207,8 +193,8 @@ export async function populateRejectedTriggerOutcome(input: {
   idempotencyKey: string;
   outcome: RejectedTriggerOutcome;
 }): Promise<{ updated: number }> {
-  const result = await db().rejectedTrigger.updateMany({
-    where: { idempotencyKey: input.idempotencyKey },
+  const result = await prisma.rejectedTrigger.updateMany({
+    where: { id: rejectedTriggerId(input.idempotencyKey) },
     data: {
       outcome1RReached: input.outcome.outcome1RReached,
       outcome2RReached: input.outcome.outcome2RReached,
@@ -221,7 +207,7 @@ export async function populateRejectedTriggerOutcome(input: {
       outcomeFinalCloseR: input.outcome.outcomeFinalCloseR,
       outcomeProfitFactor: input.outcome.outcomeProfitFactor,
     },
-  } as never);
+  });
   return { updated: result.count };
 }
 
@@ -236,7 +222,7 @@ export async function listRejectedTriggers(input: {
   until: Date;
   reasonCode?: string;
 }): Promise<Array<{ id: string; symbol: string; setup: string; reasonCodes: string[]; recordedAt: Date }>> {
-  return db().rejectedTrigger.findMany({
+  return prisma.rejectedTrigger.findMany({
     where: {
       accountId: input.accountId,
       recordedAt: { gte: input.since, lte: input.until },
@@ -250,5 +236,5 @@ export async function listRejectedTriggers(input: {
       recordedAt: true,
     },
     orderBy: { recordedAt: "desc" },
-  } as never);
+  });
 }

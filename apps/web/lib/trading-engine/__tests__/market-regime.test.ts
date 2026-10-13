@@ -223,6 +223,83 @@ describe("market-regime: §22.2 HOSTILE (clause 1: opening-range break)", () => 
   });
 });
 
+describe("market-regime: R-08 percentage-point calibration", () => {
+  const trendBreakInput: MarketRegimeInput = {
+    bars: [],
+    vwap: 101,
+    emaShort: 98,
+    emaLong: 100,
+    openingRangeLow: 99,
+    openingRangeHigh: 102,
+    sessionOpenPrice: 100,
+    currentPrice: 99.7,
+  };
+
+  it.each([
+    [99.7000000001, "NEUTRAL"], // Just above -0.30%.
+    [99.7, "NEUTRAL"], // Exactly -0.30%.
+    [99.6999999999, "HOSTILE"], // Just below -0.30% (no tolerance band).
+  ] as const)("default threshold: price %s produces %s with OR clause inactive", (currentPrice, regime) => {
+    const decision = classifyMarketRegime({ ...trendBreakInput, currentPrice });
+    expect(decision.regime).toBe(regime);
+    expect(decision.reasonCodes).toEqual([
+      regime === "HOSTILE" ? "HOSTILE_TREND_BREAK_NEGATIVE_MOMENTUM" : "NEUTRAL_FALLTHROUGH",
+    ]);
+    expect(decision.inputs.sessionChangePct).toBeCloseTo(-0.003, 10);
+  });
+
+  it.each([
+    [99.5000000001, "NEUTRAL"],
+    [99.5, "NEUTRAL"],
+    [99.4999999999, "HOSTILE"],
+  ] as const)("custom -0.50%% threshold: price %s produces %s", (currentPrice, regime) => {
+    const decision = classifyMarketRegime({
+      ...trendBreakInput,
+      currentPrice,
+      negativeSessionChangePct: -0.5,
+    });
+    expect(decision.regime).toBe(regime);
+    expect(decision.reasonCodes).not.toContain("HOSTILE_OPENING_RANGE_BREAK");
+    if (regime === "HOSTILE") {
+      expect(decision.reasons).toContain(
+        "Price < VWAP, EMA20 (98.00) < EMA50 (100.00), session change -0.50% < -0.50%"
+      );
+    }
+  });
+
+  it("keeps diagnostics fractional and formats the default threshold as -0.30%, not -30%", () => {
+    const decision = classifyMarketRegime({ ...trendBreakInput, currentPrice: 99.55 });
+    expect(decision.regime).toBe("HOSTILE");
+    expect(decision.inputs.sessionChangePct).toBeCloseTo(-0.0045, 12);
+    expect(decision.reasons).toEqual([
+      "Price < VWAP, EMA20 (98.00) < EMA50 (100.00), session change -0.45% < -0.30%",
+    ]);
+  });
+
+  it.each([
+    { vwap: 99.5 }, // Price equals VWAP.
+    { vwap: 99 }, // Price above VWAP.
+    { vwap: null },
+    { emaShort: 100 }, // EMA20 equals EMA50.
+    { emaShort: 101 }, // EMA20 above EMA50.
+  ])("requires both price < VWAP and EMA20 < EMA50: %j", (overrides) => {
+    const decision = classifyMarketRegime({ ...trendBreakInput, currentPrice: 99.5, ...overrides });
+    expect(decision.regime).toBe("NEUTRAL");
+    expect(decision.reasonCodes).toEqual(["NEUTRAL_FALLTHROUGH"]);
+  });
+
+  it.each([99.7, 100, 100.5])("opening-range break remains HOSTILE without negative momentum at price %s", (currentPrice) => {
+    const decision = classifyMarketRegime({
+      ...trendBreakInput,
+      currentPrice,
+      openingRangeLow: 100.75,
+      emaShort: 100,
+    });
+    expect(decision.regime).toBe("HOSTILE");
+    expect(decision.reasonCodes).toEqual(["HOSTILE_OPENING_RANGE_BREAK"]);
+  });
+});
+
 describe("market-regime: §22.2 HOSTILE (clause 2: trend break + negative momentum)", () => {
   it("HOSTILE when price < VWAP AND EMA20 < EMA50 AND negative session momentum", () => {
     const input: MarketRegimeInput = {

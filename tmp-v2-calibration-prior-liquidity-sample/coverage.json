@@ -1,0 +1,4385 @@
+{
+  "classification": "EXPLORATORY_SELECTED_SAMPLE_DEVELOPMENT_NOT_VALIDATION",
+  "status": "INSUFFICIENT_COVERAGE",
+  "eligibleDates": [],
+  "fullWindowComplete": false,
+  "sweepAllowed": false,
+  "sourceDriftDetected": false,
+  "selectedSymbols": [
+    "CVE.TO",
+    "BCE.TO",
+    "K.TO",
+    "T.TO",
+    "FM.TO",
+    "RCI-B.TO",
+    "HBM.TO",
+    "LUN.TO",
+    "WCP.TO",
+    "EQX.TO",
+    "AC.TO",
+    "IVN.TO",
+    "CS.TO",
+    "AG.TO",
+    "OTEX.TO",
+    "IMG.TO",
+    "OGC.TO",
+    "TA.TO",
+    "BB.TO",
+    "BTO.TO"
+  ],
+  "failedSymbols": [
+    "FM.TO",
+    "RCI-B.TO",
+    "LUN.TO",
+    "OTEX.TO",
+    "OGC.TO",
+    "TA.TO",
+    "BTO.TO"
+  ],
+  "symbolCoverage": [
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-26",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-27",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-08-31",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-03",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-04",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-08",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-09",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-10",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-11",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-14",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-15",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-16",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-17",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-18",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-21",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-22",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-23",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-24",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-25",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-28",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-29",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-09-30",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-10-01",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-10-02",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-10-05",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AC.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "AG.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BB.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BCE.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "BTO.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "CS.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "CVE.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "EQX.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "FM.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "HBM.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IMG.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "IVN.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "K.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "LUN.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OGC.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "OTEX.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "RCI-B.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "T.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "TA.TO",
+      "date": "2026-10-06",
+      "complete": false,
+      "failures": [
+        "Malformed response: bars must be an array of finite candle objects"
+      ]
+    },
+    {
+      "symbol": "WCP.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    }
+  ],
+  "benchmarkCoverage": [
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-26",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-27",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-08-31",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-03",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-04",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-08",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-09",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-10",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-11",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-14",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-15",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-16",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-17",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-18",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-21",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-22",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-23",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-24",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-25",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-28",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-29",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-09-30",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-10-01",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-10-02",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-10-05",
+      "complete": true,
+      "failures": []
+    },
+    {
+      "symbol": "XIU.TO",
+      "date": "2026-10-06",
+      "complete": true,
+      "failures": []
+    }
+  ],
+  "ranking": null,
+  "interpretation": "Reuses original conservative stream-level coverage; one invalid row can invalidate all dates for that symbol; does not assert each rejected date has a local gap"
+}

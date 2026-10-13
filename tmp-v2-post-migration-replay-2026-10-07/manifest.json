@@ -1,0 +1,3310 @@
+{
+  "schemaVersion": "v2-replay-correctness-comparison.v1",
+  "classification": "FRESH_ARCHIVED_HISTORICAL_DATASET_NOT_ORIGINAL_INCIDENT",
+  "status": "SUCCESS",
+  "startedAt": "2026-10-13T01:32:31.021Z",
+  "completedAt": "2026-10-13T01:32:33.142Z",
+  "arguments": {
+    "symbols": [
+      "BTO.TO",
+      "BB.TO",
+      "ATH.TO",
+      "MU.TO",
+      "WCP.TO",
+      "BTE.TO"
+    ],
+    "date": "2026-10-07",
+    "balance": "100000"
+  },
+  "session": {
+    "venue": "XTSE",
+    "timezone": "America/Toronto",
+    "sessionDate": "2026-10-07",
+    "status": "OPEN",
+    "isMarketDay": true,
+    "isOpen": true,
+    "isEarlyClose": false,
+    "openAt": "2026-10-07T13:30:00.000Z",
+    "closeAt": "2026-10-07T20:00:00.000Z",
+    "entryOpenAt": "2026-10-07T13:40:00.000Z",
+    "entryCloseAt": "2026-10-07T19:30:00.000Z",
+    "forcedExitAt": "2026-10-07T19:30:00.000Z",
+    "reason": null,
+    "expectedBars": 78,
+    "frozenNow": "2026-10-13T01:32:31.021Z"
+  },
+  "semantics": "Provider 5m timestamps are bar opens; observations use completed bar closes. Require every 5m bar from XTSE open through close for both symbol and benchmark. Prior daily periods end at session open. No hindsight spreads/corporate-action fixtures.",
+  "priorAnalysis": {
+    "file": "tmp-v38-replay-2026-10-07/ANALYSIS.md",
+    "sha256": "889133a0292edb89fa8d1b31eb4cb8c9ee15caff4043472dc184de0300cbb2f1"
+  },
+  "source": {
+    "commit": "43df0c793a9dafa92017b2903250af7efb93217b",
+    "scope": "apps/web lib/scripts TypeScript, trading-profile JSON, explicit dependency/TS configs; excludes secrets, env and datasets",
+    "dirtySourceHashes": [
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-registry.test.ts",
+        "sha256": "255bbe260f265933516a58e52d9dbbe5e2f3ee34fae94f8d34388c33a5a19ed9"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-registry.ts",
+        "sha256": "6b2065a5500d29fae9546f4370104c1c8d726d996c223272130ef13913377a77"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-chart-signal-runner.test.ts",
+        "sha256": "d93d435ea4d8f306ffcb71e38b4ddaea68e266990ff0c9d642d91cbd0d76ef12"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-paper-engine.test.ts",
+        "sha256": "b9408d9be3ca7ef3aac7f1e980828f59362820821c55afad9e0e37027e3474a1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-entry.test.ts",
+        "sha256": "4b4abaf7ad6b80b9b05fea51a9dfbe29ad0497f933ec32b411456eebfaffc06b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/consecutive-loss-monitor.test.ts",
+        "sha256": "8ad95c444e64a7771707a8d66930d930bf94396f3feaa933bb15f66c389485c4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/journal.test.ts",
+        "sha256": "b1da910931252547c7d673688fc9ae606c983d04d706c5266a747cde1c127205"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/momentum-score.test.ts",
+        "sha256": "7ddd8bc0c76c62bc7387649bd6642ddd58c36aa883956c768374a2b11d17e94c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rejected-trigger-journal.test.ts",
+        "sha256": "d95f33a1409fb2e895a1e29dd034e9e137ee0321e1188d23cef3a1c26b21d8a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-evaluation.test.ts",
+        "sha256": "d57de8ecd619909d1f84bd1599a80ecc9e96c4fef92e54ce5858e5d63a270ba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-policy.test.ts",
+        "sha256": "808eacf81c2e9a6dff10d2d1531df60d92956430089123f6fb9120afd60c332b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.postgres.test.ts",
+        "sha256": "ef340e95e7e817a6b1f3d2f69f8c3198269b268d95712cb1a672e399b30e39b0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.test.ts",
+        "sha256": "dc0412de892591ac53c97e72f6f82e3f8af522a1324181e266782dec1cd4bb19"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rules-analysis.test.ts",
+        "sha256": "b5f0d0e91c17b1d1b9ef43a76fee35b2ecd8b54b333be6eb672ca56eea28895e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning.test.ts",
+        "sha256": "4ab34343d804df1f3d525b97f7a41d31e1b88f543891cff8e39548819caf625c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-repository.test.ts",
+        "sha256": "e82d139b5977f68b7ee85067acdaa29bbabbdee45bcf8476b4e8615e001ea5e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/universe-snapshot.test.ts",
+        "sha256": "27af6b7996c767456667d3739060bd331c125b06d859715f2921e3cf9e17ebd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-signal-day-replay.test.ts",
+        "sha256": "284d75fbd65115729ef82a4d5ab1f7ea9e8887e95c841d733933763574187860"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-integration.test.ts",
+        "sha256": "b64f464cea6ef9df66e77a640ba87fd3d15fa9a704a328061528bea5b4d18f55"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-chart-signal-runner.ts",
+        "sha256": "a093f3f1eed1d384c9c6bf1eaa308acff4ba003da64067ca15abdbfab34b1f36"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-paper-engine.ts",
+        "sha256": "12033336601c5c8577cfd057ad52b3285192cd9a3711637cd3e6f10360abd4bb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtest-cli.ts",
+        "sha256": "a55d249b9a2c36068ec22b43181919f95c0ffe562c1fb778b3b3610dead4f40d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+        "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+        "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-entry.ts",
+        "sha256": "c0052036f01e7551976733b14e136c98f39a761146f2fe0a51ca7521cce8e462"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/consecutive-loss-monitor.ts",
+        "sha256": "303dede05f852aca0e01a4cae18e0ed3583bb222b5327000b664ff9ea51c6578"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-loss-monitor.ts",
+        "sha256": "106668802798be83a6412ab83767c29028addc16bd266541e8707f4895d2218a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay-cli.ts",
+        "sha256": "49dfc006ec027a9e3494ef0c3ecb35d86a93c002e0f157a1944c69deb980a2b3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/journal.ts",
+        "sha256": "971e05aeacb8667f84ebac3c823d3e3e0ff4fac6cfbf8feab6ecefd8d7a63e86"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/momentum-score.ts",
+        "sha256": "28c732d92b8b9765b3d76f16c75c252037bec08d0157e22270f6f5f9f3a3550c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/persistence.ts",
+        "sha256": "4c71fd894b4c5fe96ad9b2fc483591a3241fae2a86f3ff69793b659d37785c46"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rejected-trigger-journal.ts",
+        "sha256": "310257094c91ac2ea947673c4314ffa9f2b2009e379794b0bb7ed50cdf4ecf2b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-evaluation.ts",
+        "sha256": "0323cdbe7f92df48a58642c15afae500355b053af5ca7de51462f1a781cee8b9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-policy.ts",
+        "sha256": "6691f684cffdd1b8cf838097fb500ee47e62dc205dcaaa6530adc27f3b8b4522"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-reservations.ts",
+        "sha256": "72b24f527b24d84ca58bcc7177003034c3be5909209079d3cc60cb8545a94ef4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rules-analysis.ts",
+        "sha256": "bb7259d710e755a05b212dc2773a8b62b8e9c1433a8ca055df7cf14554fa8999"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-planning.ts",
+        "sha256": "72b99955bda0d421fa3b88f4f037a348692241eeb2241d538ede3dbade9bff3a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-repository.ts",
+        "sha256": "322e73d903f7d9bf9340193e9c16a597c32a0b9341d46181d9b0275dda612b6e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile.ts",
+        "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/universe-snapshot.ts",
+        "sha256": "aca33d6d4e2a03afb4c207dec1ab91122bb858a632d83d5457e2915aa9f6b094"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-features.ts",
+        "sha256": "95ce0d0b042f9d2c0f3dc92218e276a3605035ba52b402c424e636f028b72dd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-signal-day-replay.ts",
+        "sha256": "0f7263d11cd42ac8e2ec1117b458111d19f5f8bdea9aaa412b3ca18675cc99ce"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-dispatcher.ts",
+        "sha256": "6e42f627734a9ad77cd04432046a667b47f5118960450fd991a341527552d124"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner-integration.ts",
+        "sha256": "1eef826dff3c7c1441e3f2e3d8d66627d5e6e1514a221215b3dc088d7b62cd31"
+      },
+      {
+        "file": "apps/web/scripts/replay-v2-chart-signal-day.ts",
+        "sha256": "ab54778b91c9283578910504dcf1177cc86a0fda41d2c4a10ea8220e01736fb1"
+      }
+    ],
+    "untrackedSourceHashes": [
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-postgres-fixture.ts",
+        "sha256": "15100be5fe716f6ee9580571aa9e30d4ba5db7d1d747445ea91bc59603622da1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-sandbox-store.ts",
+        "sha256": "f82c6309764358e7b38e7470c1e7f62f081b6af2f253cdceec25851bc6050509"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-identity.test.ts",
+        "sha256": "a3945b82702857813e50e7661d404aa84a2553d90cdad719113b1b385100df06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-resolver.test.ts",
+        "sha256": "85127f1c82a83ca2552689edb5d1f9417f24c41c36b0d7033ae7c50e67b3162d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-bto-frozen-prefix.test.ts",
+        "sha256": "46a2b493a8bbdf683a5f4c4f5d787c11a14b6581407f277ce953239e3ec13185"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-features.test.ts",
+        "sha256": "eb96ab32d6bc85fbe67945515945ab8d8af4de86e5f5d3e599d4b3216901b8f5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher-routing.test.ts",
+        "sha256": "a74666aa531c736a3a2fc5f05982ffe198c68133c833aff3d373bd94176fa0ed"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-replay-bracket.test.ts",
+        "sha256": "91cabbc6568a54ced103a8b9405cd0396835aae6dcd4db66ab6747f90e01e176"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-diagnostics.test.ts",
+        "sha256": "5b710914c56cffcc3a07e79defc751834a5774c55437fab11d39d5d10c4ad4e9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.postgres.test.ts",
+        "sha256": "b6d8022ece0369c85d23452ba72675d2dd029451f12699616b68f781e5747d8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.test.ts",
+        "sha256": "185552094a38a08a4ca06e15461a99e5571ce75a9e2c58aaef5b35c383f3774b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+        "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-replay-bracket.ts",
+        "sha256": "406b007d132e5a97a8264104f165d740073dad45296a1b9430424ddb7a914f2c"
+      },
+      {
+        "file": "apps/web/scripts/compare-v2-replay-correctness.ts",
+        "sha256": "1dbc24c11b5100f22063333ad7bfb676b48ea0126c9281c5b31177d3acd6f8bd"
+      },
+      {
+        "file": "apps/web/scripts/test-v2-postgres.ts",
+        "sha256": "711540970ec6b01758233d48b12af7817c14b70b829e6de756ea79a3a6419d80"
+      },
+      {
+        "file": "apps/web/trading-profile/v38-identity-draft.json",
+        "sha256": "e18df6e6f34185d681e7b1944305fdc7c3c9c894f53054eb6a9deed6f02c4d75"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2_25r.json",
+        "sha256": "cb7aaab74adee61af1d7ea32caf2f89e7b479aa681b5718bc019489fc936a17b"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2r.json",
+        "sha256": "4edc0e195c2180746940b08284d3632d530b052bc86c71490445475e2a52e3c0"
+      }
+    ],
+    "sourceTreeSha256": "0d84f47547d884d2945a135191f364f170d9e4f6d4ea977106856d40d32ab39f",
+    "sourceHashes": [
+      {
+        "file": "apps/web/lib/analysis/__tests__/risk-reward.test.ts",
+        "sha256": "bee161470a576e366ce5d0a0cdd0808c58fb83f7b0c2d13c0050dd0898769a16"
+      },
+      {
+        "file": "apps/web/lib/analysis/risk-reward.ts",
+        "sha256": "0a7bf29de509862dc6fa07ae13d09673f7cc7fa8330f3b8af04ac98fae92efc5"
+      },
+      {
+        "file": "apps/web/lib/analysis/types.ts",
+        "sha256": "302368ea20560c892039b86f4f2585fd707453e65568ea4c408789ad5779599d"
+      },
+      {
+        "file": "apps/web/lib/auth/__tests__/account-access.test.ts",
+        "sha256": "32a3c07b22dede56380f870286098882bc4fdf687e00d4f84e63e10d7dc2f09c"
+      },
+      {
+        "file": "apps/web/lib/auth/account-access.ts",
+        "sha256": "eb3f4070d5eec1dbc997bd4267f390f2bdb271ed8bbbbf29f852a804061e9009"
+      },
+      {
+        "file": "apps/web/lib/auth/admin.ts",
+        "sha256": "a923765880a58a5e86eb10dc2a2ef085956db282951663c1f4d458b5bb6f2eab"
+      },
+      {
+        "file": "apps/web/lib/auth/request-auth.ts",
+        "sha256": "53f56244342f7ac5e920b0a701b293b84c0a9528db9a952d95c490f01353ad72"
+      },
+      {
+        "file": "apps/web/lib/auth/resolve-account.ts",
+        "sha256": "7b2d82a1e647d8bbec6a1b21b85fd8a7ed51fd5ca0dfb644689daf75fa1144d0"
+      },
+      {
+        "file": "apps/web/lib/crypto.ts",
+        "sha256": "64a1dff150e5e390e10b99e69335c6d223b3071815417a6ac30322e441ff7884"
+      },
+      {
+        "file": "apps/web/lib/db/index.ts",
+        "sha256": "3066e0b7ea5df085d7e166b4df23702cc32a0d80a5b13db80646de34d1c40402"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/bar-aggregator.test.ts",
+        "sha256": "e5a9b5cfa0fde1025a54c6435cf0ef2756085fdfc5d7336630cd0fc0e3cffa3c"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/market-data-service.test.ts",
+        "sha256": "0c5663c9f9c22b818bbaa915127cd90566d6c4591b97b4fb4e4bf1f35c2771dd"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/yahoo-finance.test.ts",
+        "sha256": "9f079fff96d0c503d3163bacb3a993e7ea5fa2f74169e5fdfe2fd72422b8142a"
+      },
+      {
+        "file": "apps/web/lib/market-data/bar-aggregator.ts",
+        "sha256": "f8399e3563d21e682f62fc7060c0e8ee2673ef80ad94bf270618bafca9212927"
+      },
+      {
+        "file": "apps/web/lib/market-data/market-data-service.ts",
+        "sha256": "718bfad1e0fabf86cd0c83bcdd282a02080a92e40952454f290a2d78491f9d4f"
+      },
+      {
+        "file": "apps/web/lib/market-data/types.ts",
+        "sha256": "2693abc7eb5c39328ea4bca5aec600f79c320f2a37988dd28031681f0cc2e0af"
+      },
+      {
+        "file": "apps/web/lib/market-data/yahoo-finance.ts",
+        "sha256": "bae0f495a890ab419396e5db745a0b8c2d50ff35cd2e64873f6569729b100528"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/crawler.test.ts",
+        "sha256": "47785c62cdfdd8707b0c13bd76d06261f9c036e26d809161386cd0b6209675cf"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/dedupe.test.ts",
+        "sha256": "5b0a1ca9c68716a3bf99dce1de28d1988f66487abf7681e09d1cd05a1a3a2031"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/instruments.test.ts",
+        "sha256": "5248a21c3e49f8886c471358e76c27d8c884c08ded6d041de67fee2b4819415a"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/normalize.test.ts",
+        "sha256": "6e350763148ee2d63df6bd35bd34c3f4f786581129e97a736750c3609f653365"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/persistence.test.ts",
+        "sha256": "079282aa158dfaa03197e812aa4fbe53e87b9201933c97b4a9b4a47dc22fffc6"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/queries.test.ts",
+        "sha256": "17cc6850fe2ad655023a009d97d78560302609a4ba52be90a20cc4e478576200"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/registry.test.ts",
+        "sha256": "25bf076d7835ba97c0be88997cc6f8b3c41effb6032d2ae078622fea935b3fe8"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/relevance.test.ts",
+        "sha256": "49b3966ed78c2b01aef5b43f218e1a9cc463482226a9deeb1175f95aa332516b"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/sectors.test.ts",
+        "sha256": "b7f1bdfb6b73ce0ce830e6959d6e13f1f3c9cfa805956023cc80324acc11e5a4"
+      },
+      {
+        "file": "apps/web/lib/news/classify/instruments.ts",
+        "sha256": "3aa2878eb1ee8113b535704b2b0112efe9562d59bf0820ba3fa5cb5b5a3abd13"
+      },
+      {
+        "file": "apps/web/lib/news/classify/relevance.ts",
+        "sha256": "cf568afdd4d4ebb6750734717ecb250193865a78de2a4bff23b281af6f86380e"
+      },
+      {
+        "file": "apps/web/lib/news/classify/sectors.ts",
+        "sha256": "7642a42c5aca31dfd46cd70eebdc7cb12193561ee8822427a3805d6de426996e"
+      },
+      {
+        "file": "apps/web/lib/news/config.ts",
+        "sha256": "16975072ad50e19010f6041efca94b672b462bc07fbaf9e67d6e9fb7771019e9"
+      },
+      {
+        "file": "apps/web/lib/news/crawler.ts",
+        "sha256": "7766663100cb3be163ad9280c748c871a483f8418739c4857f2fb59103f30c36"
+      },
+      {
+        "file": "apps/web/lib/news/dedupe.ts",
+        "sha256": "e953fb473aceeb7dd1eaa7638e5b01c593beaa588b3cb393f04dcc775407aa10"
+      },
+      {
+        "file": "apps/web/lib/news/normalize.ts",
+        "sha256": "50420d4254bc9d5a19e806118b27945e2a5fd36e57ccb9973e80f4c28ea1b0b2"
+      },
+      {
+        "file": "apps/web/lib/news/persistence.ts",
+        "sha256": "b29281f73239b98f176f82874accd0437a774381275aa9236ec3f6b60ec9a651"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/gurufocus.test.ts",
+        "sha256": "88293d227202c0c88877c225ca8113e4dbae2f9c330fe2c135f5193f88a2ac5f"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/reuters.test.ts",
+        "sha256": "aae7c07fc847980656d1a226ccc963dfc63fb8c6a68e1cc6fc81b634fd3cf316"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/trading-economics.test.ts",
+        "sha256": "0f29bf5ecff5279027d7013e6342358d82a3c3e68797dfacba73e4e35aadd28f"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/yahoo.test.ts",
+        "sha256": "ed2b998085f3ed049425d51f53bd2212e7c78d067965a9a8b69630267d7da217"
+      },
+      {
+        "file": "apps/web/lib/news/providers/gurufocus.ts",
+        "sha256": "58ef526e0232635db84f30d2b753e9d5e8bb4a3dbaa021382356d46a8af8f194"
+      },
+      {
+        "file": "apps/web/lib/news/providers/registry.ts",
+        "sha256": "b731d184c292bb49fbf90827bb7090fe5b62707d7c5a906bc83c4df130bc2d71"
+      },
+      {
+        "file": "apps/web/lib/news/providers/reuters.ts",
+        "sha256": "80e09f43de364eccbf463a3e08897354fb713ce48ed023c792b6122d41551a46"
+      },
+      {
+        "file": "apps/web/lib/news/providers/trading-economics.ts",
+        "sha256": "b0826893878612739915248791f35f788497b44a1d4e08564068700dfb858deb"
+      },
+      {
+        "file": "apps/web/lib/news/providers/types.ts",
+        "sha256": "5f6909682cc98d725b7f85b6aa09b56098dece1f381b0b25cc4161c4860aaef8"
+      },
+      {
+        "file": "apps/web/lib/news/providers/yahoo.ts",
+        "sha256": "81173d6e682aef54b8485fe0a85ce9057c78f7de96f0ac052005de984ae6b942"
+      },
+      {
+        "file": "apps/web/lib/news/queries.ts",
+        "sha256": "893bbaeaf7f29385630fcf360678fc8063129e7c32490471e22b0b070fe15a7a"
+      },
+      {
+        "file": "apps/web/lib/rate-limit.ts",
+        "sha256": "b235c2b0ed5a8f3cbf7e22ebc1a6736e0a0dc1bff5696ee0dd119a85d5a045e2"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/account-tasks.test.ts",
+        "sha256": "e8f00dc9a1d2fde23d73a76ea95ddc57506033be73c03ed8d6742c9b2462d740"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/news-task-registry.test.ts",
+        "sha256": "684f291480091f34e6ca0e3f23a490768b471cc348153d77747146e5927da611"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-queue.test.ts",
+        "sha256": "be05f0e91ea978d4239c9e52875d0631dfef08d83275dd2c586b3f06c29443a1"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-registry.test.ts",
+        "sha256": "255bbe260f265933516a58e52d9dbbe5e2f3ee34fae94f8d34388c33a5a19ed9"
+      },
+      {
+        "file": "apps/web/lib/scheduler/account-tasks.ts",
+        "sha256": "c5c263f527a867170792ec33efe6380392ef1d75d90f8f09f934813a51737b64"
+      },
+      {
+        "file": "apps/web/lib/scheduler/news-tasks.ts",
+        "sha256": "a68f253113ae6045003fec241084169b4440ffd7b5d978fc748513f7a7b70c6d"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-meta.ts",
+        "sha256": "4e74a6320d868f6b278f8e61c258a3525556776e495521b55ab0f77643b6180b"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-queue.ts",
+        "sha256": "81162533655a093c4099821f26a55a1956689523a704dc9b61e32d6c692f578b"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-registry.ts",
+        "sha256": "6b2065a5500d29fae9546f4370104c1c8d726d996c223272130ef13913377a77"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-types.ts",
+        "sha256": "52bb8ec519f3d5a833f887915f62baafd25861aefb15871db276d10d01275ec7"
+      },
+      {
+        "file": "apps/web/lib/scheduler/worker-heartbeat.test.ts",
+        "sha256": "981f2313abab4d1aeb98b7dd1feec5cb256022d744f43c49d0953528ba04f646"
+      },
+      {
+        "file": "apps/web/lib/scheduler/worker-heartbeat.ts",
+        "sha256": "8a5ec668d70fc3bff4818ef3e85ccf6f4ff09ab71bae57ef7c531cf514e73105"
+      },
+      {
+        "file": "apps/web/lib/services/__tests__/ai-analysis.test.ts",
+        "sha256": "492c7bd4bb771ea0da48c4d52ab4df2811b991a62bca95fd176c84edfc8e029e"
+      },
+      {
+        "file": "apps/web/lib/services/__tests__/price-alerts.test.ts",
+        "sha256": "a51b18fdaf37e74b81d9afdf529b778e59910d62eed095f24c8ccb1756d9ab0c"
+      },
+      {
+        "file": "apps/web/lib/services/ai-analysis.ts",
+        "sha256": "b8d38ffeb0a93d192e5cafe5ee7a042acc6708b7b17ede2d68c38acb700083ed"
+      },
+      {
+        "file": "apps/web/lib/services/price-alerts.ts",
+        "sha256": "e8b1875144796bb8f290c6d9f5ab61cfb884da7556952126e70d8fa99418a64e"
+      },
+      {
+        "file": "apps/web/lib/services/snaptrade.ts",
+        "sha256": "5bee3fc245f496f3e3e8c96c9a30a521afd4928d494c2bf254fd04d213705ae5"
+      },
+      {
+        "file": "apps/web/lib/trade-activity/events.ts",
+        "sha256": "4d8ed197046b7991ac772fbe7f39628c2d3af68970ba81f51b96cab1273f4e77"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-chart-signal-runner.test.ts",
+        "sha256": "d93d435ea4d8f306ffcb71e38b4ddaea68e266990ff0c9d642d91cbd0d76ef12"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-fill-reconciler.test.ts",
+        "sha256": "6ea8c9c3f9e38653c179dc7f67c5f48209a7f09641fa03269dc327a6cbe427a5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-paper-engine.test.ts",
+        "sha256": "b9408d9be3ca7ef3aac7f1e980828f59362820821c55afad9e0e37027e3474a1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/backtest-cli.test.ts",
+        "sha256": "f0da3ec01e0b35db92f3db04b6d1b8695bc98f94c450734a2f14ea530ba677b8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/backtesting.test.ts",
+        "sha256": "b80684519df1b7a16b4ebf28a4aa9f93a9ab5bd84317c146d93076e6ceaf25a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/bar-state-machine.test.ts",
+        "sha256": "e99fcd642ef330e4ef17c772402613cc19767b421259a8c44be454e2d481c01b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/candlestick-patterns.test.ts",
+        "sha256": "37bb94ff4b2f1e3484fdc512992194a32c522bbc0320d048859353d1991e5be4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-daily-liquidity.test.ts",
+        "sha256": "b93ce49c38d89b967d8b8923551a46b6cf89afbc8988b73318a496e3bb3a701d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-proposal.test.ts",
+        "sha256": "56c664f58ae30006ca12812c81df2545cb5f6cbb58665466d1fb0c3d3428b8ad"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-selection.test.ts",
+        "sha256": "b5f234b3647e0b5f27440ffcaff0a577c2e4d270b011c9e536addae000a345e0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-session.test.ts",
+        "sha256": "2311939a03dbe1a63f19d7e22c202dd6845b555ffae0bdfe06324858b27bc541"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-volatility.test.ts",
+        "sha256": "0a6f16d15cd8072cf2413944b12b0105eb16f54b7ac0c54273fd5bd67a53f8a6"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-market-snapshot.test.ts",
+        "sha256": "6bbc683a2441985ee730e5e2480cd79575df9af8445f6f05789aa8ccc1bbdbcb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-day-replay.test.ts",
+        "sha256": "38fd3626d4a4e70cfa50cd5a8821bbae7f7a28e3bbe66db65abcccf2a0a2212e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-entry.test.ts",
+        "sha256": "4b4abaf7ad6b80b9b05fea51a9dfbe29ad0497f933ec32b411456eebfaffc06b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-sequential-preview.test.ts",
+        "sha256": "06fca779245781397d357732837d8a97df0e9dd658986517d11a17121351b3cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-volume-confirmation.test.ts",
+        "sha256": "8cbd01f76c9892d7ba7ecd3663fcc34a6149bf2dd6712a45d166cb2ede63edcf"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/consecutive-loss-monitor.test.ts",
+        "sha256": "8ad95c444e64a7771707a8d66930d930bf94396f3feaa933bb15f66c389485c4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/continuation-gate-replay.test.ts",
+        "sha256": "b4e404242f631304d4b3da5ba7905225b1e0e8f9ab67b8d072e4c31db53c62e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/continuation-gate.test.ts",
+        "sha256": "2eb25b567aea5ff4402b48249de8156d7a8d6d793dcb5da343324107c305ab83"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/corp-action-gate.test.ts",
+        "sha256": "96033badab821ea181cbaf310cc0661941c62ebd285118469ff48fc23a336ab9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/daily-engine-report.test.ts",
+        "sha256": "db251c7b9b87d896304a514803b3bc9cad2b7b192fc9fc18582f35315c6b0bd6"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/daily-loss-monitor.test.ts",
+        "sha256": "1b2b196891a85a3ecdcf0766d1b9c64b6072eaedb3eb176efa84a16f886df742"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/dashboard.test.ts",
+        "sha256": "0739774c4e015ead9c5b226c80d354d648085ebcaf5c374d16dad81ed6c5995e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/day-replay-cli.test.ts",
+        "sha256": "efb12bc69ec84c93c2c844f24b1defed01aa27d3478c13fb872b27c209a116a7"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/day-replay.test.ts",
+        "sha256": "f9fc6df747968798ef0adbe6235f0f7ad26e0129b8102c037865e0444f0baa18"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/durable-jobs.postgres.test.ts",
+        "sha256": "46abbe645f53a0b364e4e8da31efb71666aa3c87e5732b427664cafa73eaeeaa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/durable-jobs.test.ts",
+        "sha256": "e38cd9c18ef1344c919385d8019ec285f2cfc51b5f6d657782ba7278bea9cba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-postgres-fixture.ts",
+        "sha256": "15100be5fe716f6ee9580571aa9e30d4ba5db7d1d747445ea91bc59603622da1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-sandbox-store.ts",
+        "sha256": "f82c6309764358e7b38e7470c1e7f62f081b6af2f253cdceec25851bc6050509"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/forward-performance.test.ts",
+        "sha256": "06200a0d3094e451eb085e2781b3400729c4f729fbb46c7e4eb110221e94e270"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/gap-classifier.test.ts",
+        "sha256": "5820176ccd4e406902206df6954cfa0c75d2f73cdd5a4661493cb7dadc671cdb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/historical-replay.test.ts",
+        "sha256": "4c3ecaf55d0d20a7dc871717ce29a5a364204b435c29f6399fb390a96e8bf672"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/journal.test.ts",
+        "sha256": "b1da910931252547c7d673688fc9ae606c983d04d706c5266a747cde1c127205"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-active-symbols.test.ts",
+        "sha256": "59af61fadffaf07b7f5c0df1f7fe39db34b95712f6d70e24555605b4a2c0f02b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-ingestion.postgres.test.ts",
+        "sha256": "368b18d616beb0000444a7ce330cf7f68a7d994c9d0ea8d89f766543ba596616"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-ingestion.test.ts",
+        "sha256": "a7c0905b33b6d8dca4e2816eed46baeeb4f485c223c2fdd4d5964194b90e3244"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-regime.test.ts",
+        "sha256": "cf0ba5916daa4a40d2011dd132baede49bd00af07f55f4fef30fe7ee698ea0f8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/momentum-score.test.ts",
+        "sha256": "7ddd8bc0c76c62bc7387649bd6642ddd58c36aa883956c768374a2b11d17e94c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/observability.test.ts",
+        "sha256": "7b443af1d9ae6edecd504ddc8eeab2dc2ad319900f4a28d0069553f0a35b4b64"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/observation-window.test.ts",
+        "sha256": "8ac7fee35919046ef1d2f4c29006aec4bcaa7d46e42d3e729547557c1bb6ccee"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/persistence.test.ts",
+        "sha256": "6538e3be0187285e614eeefb0d4f291feda937d6cce28dbd40b3df1a6f099dcf"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/pipeline-contracts-v2.test.ts",
+        "sha256": "cb2851e8b52813427f3892ee16336f94f0b8efeb0474402a6f9dd67009880172"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/pipeline-contracts.test.ts",
+        "sha256": "8ce9f055c7983eff47a23fc7c0a4ba8b2f2092b6abab61426077531036f404a3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/promotion-gatherer.test.ts",
+        "sha256": "f998b7696cf2b2838fb43b085b1f6e3ccb2d6b8b4563142ed6e8c1079965ccaa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/promotion.test.ts",
+        "sha256": "c4ed75e37a335b751d9b52d6259ab75b84d3207816a8d2ea02f373a6f1e61269"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/reconciliation.test.ts",
+        "sha256": "ae14ad66a036469da60a195372e99fd658124a18f17e35b8687bdf90f60489b5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rejected-trigger-journal.test.ts",
+        "sha256": "d95f33a1409fb2e895a1e29dd034e9e137ee0321e1188d23cef3a1c26b21d8a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/replay-gate.test.ts",
+        "sha256": "b0090f43a3a1f0f200338a51d9231933e3975741543fd631ccc069ea4fbed73a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-evaluation.test.ts",
+        "sha256": "d57de8ecd619909d1f84bd1599a80ecc9e96c4fef92e54ce5858e5d63a270ba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-policy.test.ts",
+        "sha256": "808eacf81c2e9a6dff10d2d1531df60d92956430089123f6fb9120afd60c332b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.postgres.test.ts",
+        "sha256": "ef340e95e7e817a6b1f3d2f69f8c3198269b268d95712cb1a672e399b30e39b0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.test.ts",
+        "sha256": "dc0412de892591ac53c97e72f6f82e3f8af522a1324181e266782dec1cd4bb19"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rules-analysis.test.ts",
+        "sha256": "b5f0d0e91c17b1d1b9ef43a76fee35b2ecd8b54b333be6eb672ca56eea28895e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-analysis.test.ts",
+        "sha256": "2c28f5711e8f0bc63f9fe40a8b5f641d46341959888d48de4e0df5f835348083"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-forward-evidence.test.ts",
+        "sha256": "0ffd54166f7863ca11a8bec94906b9a7268750e8bef8058bbef322904e8f2e2c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-forward-gatherer.test.ts",
+        "sha256": "30cf8131870ea6dba5f2aafb8245b03fb22484a827aac64c045472d2366a0f1f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/today-trades.test.ts",
+        "sha256": "01ac97c13b587d7493995c1025ab3880a12c1e0af7bf9e30302ffc25509534a2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-candidate-markers.test.ts",
+        "sha256": "d6124d37aab7c1454d772ec2d6f601d3d008e55cb9527431aa27f49f2c6af2cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-lifecycle.test.ts",
+        "sha256": "f7517e44d6d4f0ef888782c7f53eab66e99c426eb99e793faa2e8a9bb6af06a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning-v2.test.ts",
+        "sha256": "0807d5ccb56d7fb83bc8cb44e1f650f1b4b2fedd841cea455938a2ded608aa32"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning.test.ts",
+        "sha256": "4ab34343d804df1f3d525b97f7a41d31e1b88f543891cff8e39548819caf625c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-identity.test.ts",
+        "sha256": "a3945b82702857813e50e7661d404aa84a2553d90cdad719113b1b385100df06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-repository.test.ts",
+        "sha256": "e82d139b5977f68b7ee85067acdaa29bbabbdee45bcf8476b4e8615e001ea5e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-resolver.test.ts",
+        "sha256": "85127f1c82a83ca2552689edb5d1f9417f24c41c36b0d7033ae7c50e67b3162d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-v2.test.ts",
+        "sha256": "dced0179ec28c7ba5637f1d01c934fa0665e5887d1b88c61d8a260166c262de3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile.test.ts",
+        "sha256": "2b8e3999c8ba40f69d96676cbef2f74a639efb275669be4c35dcab3dca74b5eb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/universe-snapshot.test.ts",
+        "sha256": "27af6b7996c767456667d3739060bd331c125b06d859715f2921e3cf9e17ebd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-bto-frozen-prefix.test.ts",
+        "sha256": "46a2b493a8bbdf683a5f4c4f5d787c11a14b6581407f277ce953239e3ec13185"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-features.test.ts",
+        "sha256": "eb96ab32d6bc85fbe67945515945ab8d8af4de86e5f5d3e599d4b3216901b8f5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-signal-day-replay.test.ts",
+        "sha256": "284d75fbd65115729ef82a4d5ab1f7ea9e8887e95c841d733933763574187860"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher-routing.test.ts",
+        "sha256": "a74666aa531c736a3a2fc5f05982ffe198c68133c833aff3d373bd94176fa0ed"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher.test.ts",
+        "sha256": "f783722ccb5d851d576fab73402d9b2b1134e81d84926fd6af856cd1ca566555"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-replay-bracket.test.ts",
+        "sha256": "91cabbc6568a54ced103a8b9405cd0396835aae6dcd4db66ab6747f90e01e176"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-reporting.test.ts",
+        "sha256": "5af361a356790e6b0bcdcb2972c2bdba65cf5dd3c4d178a04ee16cc6e042be84"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-diagnostics.test.ts",
+        "sha256": "5b710914c56cffcc3a07e79defc751834a5774c55437fab11d39d5d10c4ad4e9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-integration.test.ts",
+        "sha256": "b64f464cea6ef9df66e77a640ba87fd3d15fa9a704a328061528bea5b4d18f55"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner.test.ts",
+        "sha256": "3b8a7c6a761c095804654687f1eab534d71c761be6fa1190b538563e1625318c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.postgres.test.ts",
+        "sha256": "b6d8022ece0369c85d23452ba72675d2dd029451f12699616b68f781e5747d8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.test.ts",
+        "sha256": "185552094a38a08a4ca06e15461a99e5571ce75a9e2c58aaef5b35c383f3774b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/walk-forward-replay.test.ts",
+        "sha256": "f4162b6ae2614a56dddef90f571c1a11a0e9741c9edb8e436935e387ef02db99"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/watchlist-symbols.test.ts",
+        "sha256": "9f7f6650d9e1230c3464c89fdcc3507ec6946a9bc952d02146bc3921c8c8bfef"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/xtse-calendar.test.ts",
+        "sha256": "aa43a75983ddf95eece187777ac5b7d0c369e169ef679cce648f67fafb928ff0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-chart-signal-runner.ts",
+        "sha256": "a093f3f1eed1d384c9c6bf1eaa308acff4ba003da64067ca15abdbfab34b1f36"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-fill-reconciler.ts",
+        "sha256": "031d9355cb668c3086b5395b8b01bbe0e2b91aed51cb54a2543fc8f8651f5f74"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-paper-engine.ts",
+        "sha256": "12033336601c5c8577cfd057ad52b3285192cd9a3711637cd3e6f10360abd4bb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtest-cli.ts",
+        "sha256": "a55d249b9a2c36068ec22b43181919f95c0ffe562c1fb778b3b3610dead4f40d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtesting.ts",
+        "sha256": "00275830707d5525c2cbe7edfc34270254ad3e0da009fa3da00866963d2d76ba"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/bar-state-machine.ts",
+        "sha256": "6e702a165bd4d334658914ca85f6b7906bb66791e982d6c5e1f9eeb4bbedcf31"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/candlestick-patterns.ts",
+        "sha256": "a2551a1f7ce8303cd75b885bc00d8f7a9be9d981d35600a19761c7646c5301aa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+        "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-policy.ts",
+        "sha256": "7985c0877b3761b0364f0c6a494d6cf9b5128d384dd63affbc5bbb88e72e1ea3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-proposal.ts",
+        "sha256": "20658387c9200307a8cdfa791878fbed6c00a4098a0b4687e7b70a91afb8ab71"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-volatility.ts",
+        "sha256": "9d036ff17a86ed22b377e70e08cab0c4d48a06f6409d47aaf68623b496814de8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+        "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-day-replay.ts",
+        "sha256": "f16ebf563b456863b2844fbf8e514fd0c942b4d85508908d1116c039762fdb06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-entry.ts",
+        "sha256": "c0052036f01e7551976733b14e136c98f39a761146f2fe0a51ca7521cce8e462"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-volume-confirmation.ts",
+        "sha256": "16c43cb7e0c326c46748dca17a3fea3f10297751ad6d6bb0cf37c0aa08f8a47c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/consecutive-loss-monitor.ts",
+        "sha256": "303dede05f852aca0e01a4cae18e0ed3583bb222b5327000b664ff9ea51c6578"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/continuation-gate-replay.ts",
+        "sha256": "c8e7ca70a3064c4873c5905e53c8262724ea86e061b59e43d74302c6c3c6d031"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/continuation-gate.ts",
+        "sha256": "15fb7df6e06a6c01279f7a06a762b2eb6b0129480e052c2b65b0077d0008fda1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/corp-action-gate.ts",
+        "sha256": "b7d8b4946a811c49beb4b1747b36bb723da1fdbaba428b897128783299963271"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-engine-report.ts",
+        "sha256": "8299ee3957cad2c048b1bea8f79fc25c2f8daf94ec16bb9ad04221d33d3c86f9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-loss-monitor.ts",
+        "sha256": "106668802798be83a6412ab83767c29028addc16bd266541e8707f4895d2218a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/dashboard.ts",
+        "sha256": "cbc2cd5822ac47389bf00920efd8ea8de2a5b5c201fd325b8375c581ee8b5627"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay-cli.ts",
+        "sha256": "49dfc006ec027a9e3494ef0c3ecb35d86a93c002e0f157a1944c69deb980a2b3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay.ts",
+        "sha256": "ff53463c074198973850fbb1bb480676d9a2a64b32f45cc966a637d28c6ada63"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/durable-jobs.ts",
+        "sha256": "d7af5ab89f0fa2018223b1a6575a3227ea026c76e74a11a0768eb12969cc2098"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/forward-performance.ts",
+        "sha256": "8602bb366e32beb8b8b3f791dea5eefb5dd29f919508a54f2ceb4314f00da02e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/gap-classifier.ts",
+        "sha256": "5773f76a9e3bd60ae0c83cfbc9a4a250fa2e491d71ad03a18f57fc95a7734c53"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/historical-replay.ts",
+        "sha256": "17247f629988ec79d3cce0745b8b60f0093e3bfa1fde328931185f1751d2e7fa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/journal.ts",
+        "sha256": "971e05aeacb8667f84ebac3c823d3e3e0ff4fac6cfbf8feab6ecefd8d7a63e86"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-active-symbols.ts",
+        "sha256": "703ee17adfecaab7dfc9079a091624dc8090f382e02bc5deb71e79d161265ae7"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-ingestion.ts",
+        "sha256": "3dd16b40d04ae6cc0d19aa9148dd5bd143c3fb25d91c3658c78f05846dcd5f26"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-regime.ts",
+        "sha256": "54010c833d210ff352a355b8c22888566bae25a5f4c9f4546852c941f69968cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/momentum-score.ts",
+        "sha256": "28c732d92b8b9765b3d76f16c75c252037bec08d0157e22270f6f5f9f3a3550c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/observability.ts",
+        "sha256": "1104c2a5ac8adba0afa2dd5111fd3a1c6a68f9890a7ca0b10789b74f8ebb0d15"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/observation-window.ts",
+        "sha256": "5b5e3ac652631e3c4ada7161906fec744470af29bda4991404e794245485c4e2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/persistence.ts",
+        "sha256": "4c71fd894b4c5fe96ad9b2fc483591a3241fae2a86f3ff69793b659d37785c46"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/pipeline-contracts.ts",
+        "sha256": "ab11788d0f7abd4ef990697404b1d77cbb6ae77154061ea16c50313168fcdea3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/promotion-gatherer.ts",
+        "sha256": "9cb6044cfb7c883eb1ba9e6189b3cad8b83dc992783b4beab07e2fda2358fc32"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/promotion.ts",
+        "sha256": "56e464945d885ee6f494f51c0392a11d3df45b9831d98fddabdbc3b7a5ee2800"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/reconciliation.ts",
+        "sha256": "004e03901bb5489d62851a85c1d3f83812cd0ecad6172651cabb748d51977ba5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rejected-trigger-journal.ts",
+        "sha256": "310257094c91ac2ea947673c4314ffa9f2b2009e379794b0bb7ed50cdf4ecf2b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/replay-gate.ts",
+        "sha256": "d667eba854626b9f64c28013f53fdcea6138e19c8857f3e80dff9d332f621733"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-evaluation.ts",
+        "sha256": "0323cdbe7f92df48a58642c15afae500355b053af5ca7de51462f1a781cee8b9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-policy.ts",
+        "sha256": "6691f684cffdd1b8cf838097fb500ee47e62dc205dcaaa6530adc27f3b8b4522"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-reservations.ts",
+        "sha256": "72b24f527b24d84ca58bcc7177003034c3be5909209079d3cc60cb8545a94ef4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rules-analysis.ts",
+        "sha256": "bb7259d710e755a05b212dc2773a8b62b8e9c1433a8ca055df7cf14554fa8999"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-analysis.ts",
+        "sha256": "72a55551d69e6ecb432a65ec4c500735ae76412f4ef92f3e6e4620cffa8cbb09"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-forward-evidence.ts",
+        "sha256": "9d86b7fc0d76b23f377029b1efef7edcd8e99ad041f1f727f00e089a2a0dca8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-forward-gatherer.ts",
+        "sha256": "3b526a22cf23ad3a1e0e12cbdf5ce019d653cee22182787b76edc923db818378"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/today-trades.ts",
+        "sha256": "71c678dd5a50110697af362e2d68f3a892c525a3157bedeff119a0eecb87bc05"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-candidate-markers.ts",
+        "sha256": "28990288d67415e8d6e2683f697c0143df636580000caf1f9f390859be9952ae"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-lifecycle.ts",
+        "sha256": "542f6b504a6d534713609951d04ad31cfb0e18794d2a415515e17b7fa459ec49"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-planning.ts",
+        "sha256": "72b99955bda0d421fa3b88f4f037a348692241eeb2241d538ede3dbade9bff3a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+        "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-repository.ts",
+        "sha256": "322e73d903f7d9bf9340193e9c16a597c32a0b9341d46181d9b0275dda612b6e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile.ts",
+        "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/universe-snapshot.ts",
+        "sha256": "aca33d6d4e2a03afb4c207dec1ab91122bb858a632d83d5457e2915aa9f6b094"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-features.ts",
+        "sha256": "95ce0d0b042f9d2c0f3dc92218e276a3605035ba52b402c424e636f028b72dd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-signal-day-replay.ts",
+        "sha256": "0f7263d11cd42ac8e2ec1117b458111d19f5f8bdea9aaa412b3ca18675cc99ce"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-dispatcher.ts",
+        "sha256": "6e42f627734a9ad77cd04432046a667b47f5118960450fd991a341527552d124"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-replay-bracket.ts",
+        "sha256": "406b007d132e5a97a8264104f165d740073dad45296a1b9430424ddb7a914f2c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-reporting.ts",
+        "sha256": "3087979f29a6d2cce120b93c3c52ff7f6a8be839eebf680a740b9975824e5fb2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner-integration.ts",
+        "sha256": "1eef826dff3c7c1441e3f2e3d8d66627d5e6e1514a221215b3dc088d7b62cd31"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner.ts",
+        "sha256": "243c07a1c9120acdae0fcfb288a22107e0642650f6cb96cd8426591cc470e4f2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/walk-forward-replay.ts",
+        "sha256": "4688b118762ce1c9f012cd88c481b12e55e445613039ec4fd449dd99517d32f2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/watchlist-symbols.ts",
+        "sha256": "756cf811aa6cf90be9a72f6265aa340a5a6bab2541c9dcce072677d737501e6f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/xtse-calendar.ts",
+        "sha256": "2d10640225ed2546f017f78061198f9d98b787198df8ceb70feb575b7fada6de"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/equity-snapshotter.test.ts",
+        "sha256": "02d2e48429fb3952e469448e843197a990f59f1f0f7873c70e90042e408d4063"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/fill-engine.test.ts",
+        "sha256": "ff0fcd030185f8d06563075b0eb4afbd86a13e2d23204ec11caa99a831d58dc6"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/live-order-engine.test.ts",
+        "sha256": "7051e9a4fde3824a6b44644b3e43d9d5e787e65a8ea9a7325bea6d7e2f58065d"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/order-dispatcher.test.ts",
+        "sha256": "1cc884c556e9b963f80b7d65d2c4b3ad5af0c5c2811cb0ade640ab0a19c006ea"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/order-monitor.test.ts",
+        "sha256": "446cc06a6d5b00221a75f9faa91c827585cc6ba5723f03d8be3bc618d82165dc"
+      },
+      {
+        "file": "apps/web/lib/trading/equity-snapshotter.ts",
+        "sha256": "2dfd2447823fe950058d6137314049eda8fe6f51f7aca68404674dd62fe1f7d7"
+      },
+      {
+        "file": "apps/web/lib/trading/fill-engine.ts",
+        "sha256": "80b4ed44f4b397543982c40a6c7f5c099c1da09319996e21ce1a36e4c446d850"
+      },
+      {
+        "file": "apps/web/lib/trading/live-account-syncer.ts",
+        "sha256": "699d456f575bd9233224c4725870793737b2927e67a7e0659e5e230dd3d7a166"
+      },
+      {
+        "file": "apps/web/lib/trading/live-order-engine.ts",
+        "sha256": "68bcc84de49b67bebfecfae9f9f698eb50f71515e3598947d891940d8b0e9e1b"
+      },
+      {
+        "file": "apps/web/lib/trading/order-dispatcher.ts",
+        "sha256": "a4f7b0881a7033de22a68667f6dcbde888e418227b830e7f7c73e51fd1ed7e08"
+      },
+      {
+        "file": "apps/web/lib/trading/order-monitor.ts",
+        "sha256": "7ce1e7352a84ec1d5c5be9fade534d49529b261e013f6418917c936d5debe176"
+      },
+      {
+        "file": "apps/web/lib/trading/reservations.ts",
+        "sha256": "a795d09959311488e7e601dd7a916f0d4be790c420c050b7eccffc52a28782c6"
+      },
+      {
+        "file": "apps/web/lib/utils.ts",
+        "sha256": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/analysis.test.ts",
+        "sha256": "cb7c6cc44cfce5142fa1733e0971e5913f198aa64d36fa43b0d6fd446a88b93f"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/market.test.ts",
+        "sha256": "7ff180ef66ba6db515716d680eaf588dfa8ba844fdaf1a2e22a3480712d44637"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/schemas.test.ts",
+        "sha256": "2ecb5bb76582452b58348a0c1119185798f27bf55a602142177a93b1008a5482"
+      },
+      {
+        "file": "apps/web/lib/validations/account-request.ts",
+        "sha256": "c46508f337be1be1d688c80a603621866d5f8ff948c545ebc103af836e293c38"
+      },
+      {
+        "file": "apps/web/lib/validations/alert.ts",
+        "sha256": "4dac4a79d33e6719fe1691610f24d41db4cd328f541c1a07f92cdfd2aad1f18b"
+      },
+      {
+        "file": "apps/web/lib/validations/analysis.ts",
+        "sha256": "4dc2d403ca35e86f202753de45cddda3e6f20d7713f706b74b63e910a90a8e1d"
+      },
+      {
+        "file": "apps/web/lib/validations/auth.ts",
+        "sha256": "dddcf6074f78f623a3b8f896e9fcc906ba526e38b00c3f4c8dc89b08d7407798"
+      },
+      {
+        "file": "apps/web/lib/validations/common.ts",
+        "sha256": "2694322c6d8571298e7118f1a8fa792a126fdd89df93831b35e50b49b8ea12a8"
+      },
+      {
+        "file": "apps/web/lib/validations/market.ts",
+        "sha256": "b17d026781a49f53634aaaa607b98be00da2c566336feba79039240ac545447f"
+      },
+      {
+        "file": "apps/web/lib/validations/order.ts",
+        "sha256": "757e9272883fb3930b2d306a2fcc9b1220258bd77475ddc9a51f44c04f95d64c"
+      },
+      {
+        "file": "apps/web/lib/validations/watchlist.ts",
+        "sha256": "2e83400919eb87ffcdc395ad1be87ff27719666c1049ac0e4b0a4e5f882e6502"
+      },
+      {
+        "file": "apps/web/package.json",
+        "sha256": "e479775b297bf3d69eb3635ada1ea3b14e0833e3c62191dc24eda6f9b060199b"
+      },
+      {
+        "file": "apps/web/scripts/apply-profile-recalibration.ts",
+        "sha256": "a90c7540d44463bc42346af1cf4e885b213ccab865016e09549263b4af1baed9"
+      },
+      {
+        "file": "apps/web/scripts/backfill-realized-pnl.ts",
+        "sha256": "84a94c4df612006498f72ae4f53e7a36e0659a79695834c0b9f05801df4b310e"
+      },
+      {
+        "file": "apps/web/scripts/compare-v2-replay-correctness.ts",
+        "sha256": "1dbc24c11b5100f22063333ad7bfb676b48ea0126c9281c5b31177d3acd6f8bd"
+      },
+      {
+        "file": "apps/web/scripts/evaluate-promotion.ts",
+        "sha256": "b69ab3b11acd7e5eaa2fd253651a5d5bebc1a8cd180356436c5c6f2be13cc0b2"
+      },
+      {
+        "file": "apps/web/scripts/evaluate-shadow-forward.ts",
+        "sha256": "1a54f73ace42cf07bca4a6c2482682fd910b52f9b9395464d6e096422abf2c59"
+      },
+      {
+        "file": "apps/web/scripts/gather-promotion-evidence.ts",
+        "sha256": "e5856d1a185fba7eede0121a859fb4285c2dc1152b9e2701e1493d1a3f1238fc"
+      },
+      {
+        "file": "apps/web/scripts/live-scan-gainers.ts",
+        "sha256": "8c4d6eda7b7fe08b5060c3354b45af8a5dc1de7c8dbad7719ab4106d0a5aa7db"
+      },
+      {
+        "file": "apps/web/scripts/profile-blocker-stats.ts",
+        "sha256": "196ca565eb6a1c79a6060b775cc48dd77915894ded704784b8a3bc1b23602ca3"
+      },
+      {
+        "file": "apps/web/scripts/reconcile-position-drift.ts",
+        "sha256": "075f198b7b60d4765dab143a9ed5713c66e4a41929931318e4facb65936cd72a"
+      },
+      {
+        "file": "apps/web/scripts/replay-analysis.ts",
+        "sha256": "5ea5ef9d1fd3e86f7ff62ed0a79b5850738c238278d88bb0402f7d8253619734"
+      },
+      {
+        "file": "apps/web/scripts/replay-chart-signal-day.ts",
+        "sha256": "e3fa8f67881de1de20d83d0b8dad45b6a1e9cc227cef3bf05d00eed0b8fe9ab4"
+      },
+      {
+        "file": "apps/web/scripts/replay-trading-day.ts",
+        "sha256": "c8102cdd37bb9c1e2fb98d7f883cacfac6859da86a0502452d4e953ea221e2ef"
+      },
+      {
+        "file": "apps/web/scripts/replay-v2-chart-signal-day.ts",
+        "sha256": "ab54778b91c9283578910504dcf1177cc86a0fda41d2c4a10ea8220e01736fb1"
+      },
+      {
+        "file": "apps/web/scripts/reset-sandbox-account.ts",
+        "sha256": "9a9f621c23b0b8b4770b6927d9c84d68194ea2948d82729cac6e9078b7b83b21"
+      },
+      {
+        "file": "apps/web/scripts/run-backtest.ts",
+        "sha256": "54744be3be113e28e8d59bd69691316aafd518e6364a830b456c499fa2474b53"
+      },
+      {
+        "file": "apps/web/scripts/run-shadow-analysis.ts",
+        "sha256": "b53fae59f0e8d36f552a5eafb01076745c617b796e39d2b85043fbcc31ed33cc"
+      },
+      {
+        "file": "apps/web/scripts/run-v36-60d.ts",
+        "sha256": "e254a1164fbd7a448f2e858360064d26eed433da54fd1ed94d6a8ffdd829fd78"
+      },
+      {
+        "file": "apps/web/scripts/seed-mcp-api-key.ts",
+        "sha256": "873f526b56828fcbfb119dacb77c3942715b87ae6c882baec8cf236672adc3b7"
+      },
+      {
+        "file": "apps/web/scripts/test-v2-postgres.ts",
+        "sha256": "711540970ec6b01758233d48b12af7817c14b70b829e6de756ea79a3a6419d80"
+      },
+      {
+        "file": "apps/web/trading-profile/v18.json",
+        "sha256": "21c7bf12a8687448b731f7be5a31783fce124db52d76994a4719ee4bff3cb930"
+      },
+      {
+        "file": "apps/web/trading-profile/v28.json",
+        "sha256": "7d28a31ce1c8d16d020474c235733b889b63f748c121b562065aebef42fb1fbe"
+      },
+      {
+        "file": "apps/web/trading-profile/v29.json",
+        "sha256": "2703b1979b6fbbf12705b09c95a2262ff8f9b30be20d5cf3dd5bc587d7c8db95"
+      },
+      {
+        "file": "apps/web/trading-profile/v30.json",
+        "sha256": "f25014d2701e3ee7e9f95313575c75b2a6b8e120c31363073507152c1a5f9477"
+      },
+      {
+        "file": "apps/web/trading-profile/v31.json",
+        "sha256": "b76f21184f16e96a1a80ad46521346b61fa89e2571751afec9653ead444b5ccd"
+      },
+      {
+        "file": "apps/web/trading-profile/v32.json",
+        "sha256": "4c126a88f90073f53ffd5e580dd2f819b34e3b842b7e1aa319db4c1fd3bfa319"
+      },
+      {
+        "file": "apps/web/trading-profile/v36.json",
+        "sha256": "a394cce29290e4bcad690cda0208cb369b2d1ba25bf319dcebe1dacb8b7dec2c"
+      },
+      {
+        "file": "apps/web/trading-profile/v37.json",
+        "sha256": "1b711992216c083398353ad9ede7bc15c78dbd1cc314d07ae3c224119b5ad85b"
+      },
+      {
+        "file": "apps/web/trading-profile/v38-identity-draft.json",
+        "sha256": "e18df6e6f34185d681e7b1944305fdc7c3c9c894f53054eb6a9deed6f02c4d75"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2_25r.json",
+        "sha256": "cb7aaab74adee61af1d7ea32caf2f89e7b479aa681b5718bc019489fc936a17b"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2r.json",
+        "sha256": "4edc0e195c2180746940b08284d3632d530b052bc86c71490445475e2a52e3c0"
+      },
+      {
+        "file": "apps/web/tsconfig.json",
+        "sha256": "a415c85542a21c6fba4984788418876a98b74043620fa3640efe895fe1bb3df4"
+      },
+      {
+        "file": "package.json",
+        "sha256": "0c16c22378e67e784d69064e778c8dee444385982a466797dfcb57f3ed2440d2"
+      },
+      {
+        "file": "pnpm-lock.yaml",
+        "sha256": "5e18a944622de2738234964be07a027f04e950d0c808a10132412a52ab6a8128"
+      },
+      {
+        "file": "pnpm-workspace.yaml",
+        "sha256": "08d75840c97ab0e72d1d9b5b84a17e47a2e06cb159a5fbec5ee0a6a56682dad7"
+      }
+    ]
+  },
+  "sourceAfter": {
+    "commit": "43df0c793a9dafa92017b2903250af7efb93217b",
+    "scope": "apps/web lib/scripts TypeScript, trading-profile JSON, explicit dependency/TS configs; excludes secrets, env and datasets",
+    "dirtySourceHashes": [
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-registry.test.ts",
+        "sha256": "255bbe260f265933516a58e52d9dbbe5e2f3ee34fae94f8d34388c33a5a19ed9"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-registry.ts",
+        "sha256": "6b2065a5500d29fae9546f4370104c1c8d726d996c223272130ef13913377a77"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-chart-signal-runner.test.ts",
+        "sha256": "d93d435ea4d8f306ffcb71e38b4ddaea68e266990ff0c9d642d91cbd0d76ef12"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-paper-engine.test.ts",
+        "sha256": "b9408d9be3ca7ef3aac7f1e980828f59362820821c55afad9e0e37027e3474a1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-entry.test.ts",
+        "sha256": "4b4abaf7ad6b80b9b05fea51a9dfbe29ad0497f933ec32b411456eebfaffc06b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/consecutive-loss-monitor.test.ts",
+        "sha256": "8ad95c444e64a7771707a8d66930d930bf94396f3feaa933bb15f66c389485c4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/journal.test.ts",
+        "sha256": "b1da910931252547c7d673688fc9ae606c983d04d706c5266a747cde1c127205"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/momentum-score.test.ts",
+        "sha256": "7ddd8bc0c76c62bc7387649bd6642ddd58c36aa883956c768374a2b11d17e94c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rejected-trigger-journal.test.ts",
+        "sha256": "d95f33a1409fb2e895a1e29dd034e9e137ee0321e1188d23cef3a1c26b21d8a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-evaluation.test.ts",
+        "sha256": "d57de8ecd619909d1f84bd1599a80ecc9e96c4fef92e54ce5858e5d63a270ba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-policy.test.ts",
+        "sha256": "808eacf81c2e9a6dff10d2d1531df60d92956430089123f6fb9120afd60c332b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.postgres.test.ts",
+        "sha256": "ef340e95e7e817a6b1f3d2f69f8c3198269b268d95712cb1a672e399b30e39b0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.test.ts",
+        "sha256": "dc0412de892591ac53c97e72f6f82e3f8af522a1324181e266782dec1cd4bb19"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rules-analysis.test.ts",
+        "sha256": "b5f0d0e91c17b1d1b9ef43a76fee35b2ecd8b54b333be6eb672ca56eea28895e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning.test.ts",
+        "sha256": "4ab34343d804df1f3d525b97f7a41d31e1b88f543891cff8e39548819caf625c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-repository.test.ts",
+        "sha256": "e82d139b5977f68b7ee85067acdaa29bbabbdee45bcf8476b4e8615e001ea5e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/universe-snapshot.test.ts",
+        "sha256": "27af6b7996c767456667d3739060bd331c125b06d859715f2921e3cf9e17ebd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-signal-day-replay.test.ts",
+        "sha256": "284d75fbd65115729ef82a4d5ab1f7ea9e8887e95c841d733933763574187860"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-integration.test.ts",
+        "sha256": "b64f464cea6ef9df66e77a640ba87fd3d15fa9a704a328061528bea5b4d18f55"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-chart-signal-runner.ts",
+        "sha256": "a093f3f1eed1d384c9c6bf1eaa308acff4ba003da64067ca15abdbfab34b1f36"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-paper-engine.ts",
+        "sha256": "12033336601c5c8577cfd057ad52b3285192cd9a3711637cd3e6f10360abd4bb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtest-cli.ts",
+        "sha256": "a55d249b9a2c36068ec22b43181919f95c0ffe562c1fb778b3b3610dead4f40d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+        "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+        "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-entry.ts",
+        "sha256": "c0052036f01e7551976733b14e136c98f39a761146f2fe0a51ca7521cce8e462"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/consecutive-loss-monitor.ts",
+        "sha256": "303dede05f852aca0e01a4cae18e0ed3583bb222b5327000b664ff9ea51c6578"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-loss-monitor.ts",
+        "sha256": "106668802798be83a6412ab83767c29028addc16bd266541e8707f4895d2218a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay-cli.ts",
+        "sha256": "49dfc006ec027a9e3494ef0c3ecb35d86a93c002e0f157a1944c69deb980a2b3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/journal.ts",
+        "sha256": "971e05aeacb8667f84ebac3c823d3e3e0ff4fac6cfbf8feab6ecefd8d7a63e86"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/momentum-score.ts",
+        "sha256": "28c732d92b8b9765b3d76f16c75c252037bec08d0157e22270f6f5f9f3a3550c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/persistence.ts",
+        "sha256": "4c71fd894b4c5fe96ad9b2fc483591a3241fae2a86f3ff69793b659d37785c46"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rejected-trigger-journal.ts",
+        "sha256": "310257094c91ac2ea947673c4314ffa9f2b2009e379794b0bb7ed50cdf4ecf2b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-evaluation.ts",
+        "sha256": "0323cdbe7f92df48a58642c15afae500355b053af5ca7de51462f1a781cee8b9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-policy.ts",
+        "sha256": "6691f684cffdd1b8cf838097fb500ee47e62dc205dcaaa6530adc27f3b8b4522"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-reservations.ts",
+        "sha256": "72b24f527b24d84ca58bcc7177003034c3be5909209079d3cc60cb8545a94ef4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rules-analysis.ts",
+        "sha256": "bb7259d710e755a05b212dc2773a8b62b8e9c1433a8ca055df7cf14554fa8999"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-planning.ts",
+        "sha256": "72b99955bda0d421fa3b88f4f037a348692241eeb2241d538ede3dbade9bff3a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-repository.ts",
+        "sha256": "322e73d903f7d9bf9340193e9c16a597c32a0b9341d46181d9b0275dda612b6e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile.ts",
+        "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/universe-snapshot.ts",
+        "sha256": "aca33d6d4e2a03afb4c207dec1ab91122bb858a632d83d5457e2915aa9f6b094"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-features.ts",
+        "sha256": "95ce0d0b042f9d2c0f3dc92218e276a3605035ba52b402c424e636f028b72dd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-signal-day-replay.ts",
+        "sha256": "0f7263d11cd42ac8e2ec1117b458111d19f5f8bdea9aaa412b3ca18675cc99ce"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-dispatcher.ts",
+        "sha256": "6e42f627734a9ad77cd04432046a667b47f5118960450fd991a341527552d124"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner-integration.ts",
+        "sha256": "1eef826dff3c7c1441e3f2e3d8d66627d5e6e1514a221215b3dc088d7b62cd31"
+      },
+      {
+        "file": "apps/web/scripts/replay-v2-chart-signal-day.ts",
+        "sha256": "ab54778b91c9283578910504dcf1177cc86a0fda41d2c4a10ea8220e01736fb1"
+      }
+    ],
+    "untrackedSourceHashes": [
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-postgres-fixture.ts",
+        "sha256": "15100be5fe716f6ee9580571aa9e30d4ba5db7d1d747445ea91bc59603622da1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-sandbox-store.ts",
+        "sha256": "f82c6309764358e7b38e7470c1e7f62f081b6af2f253cdceec25851bc6050509"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-identity.test.ts",
+        "sha256": "a3945b82702857813e50e7661d404aa84a2553d90cdad719113b1b385100df06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-resolver.test.ts",
+        "sha256": "85127f1c82a83ca2552689edb5d1f9417f24c41c36b0d7033ae7c50e67b3162d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-bto-frozen-prefix.test.ts",
+        "sha256": "46a2b493a8bbdf683a5f4c4f5d787c11a14b6581407f277ce953239e3ec13185"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-features.test.ts",
+        "sha256": "eb96ab32d6bc85fbe67945515945ab8d8af4de86e5f5d3e599d4b3216901b8f5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher-routing.test.ts",
+        "sha256": "a74666aa531c736a3a2fc5f05982ffe198c68133c833aff3d373bd94176fa0ed"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-replay-bracket.test.ts",
+        "sha256": "91cabbc6568a54ced103a8b9405cd0396835aae6dcd4db66ab6747f90e01e176"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-diagnostics.test.ts",
+        "sha256": "5b710914c56cffcc3a07e79defc751834a5774c55437fab11d39d5d10c4ad4e9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.postgres.test.ts",
+        "sha256": "b6d8022ece0369c85d23452ba72675d2dd029451f12699616b68f781e5747d8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.test.ts",
+        "sha256": "185552094a38a08a4ca06e15461a99e5571ce75a9e2c58aaef5b35c383f3774b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+        "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-replay-bracket.ts",
+        "sha256": "406b007d132e5a97a8264104f165d740073dad45296a1b9430424ddb7a914f2c"
+      },
+      {
+        "file": "apps/web/scripts/compare-v2-replay-correctness.ts",
+        "sha256": "1dbc24c11b5100f22063333ad7bfb676b48ea0126c9281c5b31177d3acd6f8bd"
+      },
+      {
+        "file": "apps/web/scripts/test-v2-postgres.ts",
+        "sha256": "711540970ec6b01758233d48b12af7817c14b70b829e6de756ea79a3a6419d80"
+      },
+      {
+        "file": "apps/web/trading-profile/v38-identity-draft.json",
+        "sha256": "e18df6e6f34185d681e7b1944305fdc7c3c9c894f53054eb6a9deed6f02c4d75"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2_25r.json",
+        "sha256": "cb7aaab74adee61af1d7ea32caf2f89e7b479aa681b5718bc019489fc936a17b"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2r.json",
+        "sha256": "4edc0e195c2180746940b08284d3632d530b052bc86c71490445475e2a52e3c0"
+      }
+    ],
+    "sourceTreeSha256": "0d84f47547d884d2945a135191f364f170d9e4f6d4ea977106856d40d32ab39f",
+    "sourceHashes": [
+      {
+        "file": "apps/web/lib/analysis/__tests__/risk-reward.test.ts",
+        "sha256": "bee161470a576e366ce5d0a0cdd0808c58fb83f7b0c2d13c0050dd0898769a16"
+      },
+      {
+        "file": "apps/web/lib/analysis/risk-reward.ts",
+        "sha256": "0a7bf29de509862dc6fa07ae13d09673f7cc7fa8330f3b8af04ac98fae92efc5"
+      },
+      {
+        "file": "apps/web/lib/analysis/types.ts",
+        "sha256": "302368ea20560c892039b86f4f2585fd707453e65568ea4c408789ad5779599d"
+      },
+      {
+        "file": "apps/web/lib/auth/__tests__/account-access.test.ts",
+        "sha256": "32a3c07b22dede56380f870286098882bc4fdf687e00d4f84e63e10d7dc2f09c"
+      },
+      {
+        "file": "apps/web/lib/auth/account-access.ts",
+        "sha256": "eb3f4070d5eec1dbc997bd4267f390f2bdb271ed8bbbbf29f852a804061e9009"
+      },
+      {
+        "file": "apps/web/lib/auth/admin.ts",
+        "sha256": "a923765880a58a5e86eb10dc2a2ef085956db282951663c1f4d458b5bb6f2eab"
+      },
+      {
+        "file": "apps/web/lib/auth/request-auth.ts",
+        "sha256": "53f56244342f7ac5e920b0a701b293b84c0a9528db9a952d95c490f01353ad72"
+      },
+      {
+        "file": "apps/web/lib/auth/resolve-account.ts",
+        "sha256": "7b2d82a1e647d8bbec6a1b21b85fd8a7ed51fd5ca0dfb644689daf75fa1144d0"
+      },
+      {
+        "file": "apps/web/lib/crypto.ts",
+        "sha256": "64a1dff150e5e390e10b99e69335c6d223b3071815417a6ac30322e441ff7884"
+      },
+      {
+        "file": "apps/web/lib/db/index.ts",
+        "sha256": "3066e0b7ea5df085d7e166b4df23702cc32a0d80a5b13db80646de34d1c40402"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/bar-aggregator.test.ts",
+        "sha256": "e5a9b5cfa0fde1025a54c6435cf0ef2756085fdfc5d7336630cd0fc0e3cffa3c"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/market-data-service.test.ts",
+        "sha256": "0c5663c9f9c22b818bbaa915127cd90566d6c4591b97b4fb4e4bf1f35c2771dd"
+      },
+      {
+        "file": "apps/web/lib/market-data/__tests__/yahoo-finance.test.ts",
+        "sha256": "9f079fff96d0c503d3163bacb3a993e7ea5fa2f74169e5fdfe2fd72422b8142a"
+      },
+      {
+        "file": "apps/web/lib/market-data/bar-aggregator.ts",
+        "sha256": "f8399e3563d21e682f62fc7060c0e8ee2673ef80ad94bf270618bafca9212927"
+      },
+      {
+        "file": "apps/web/lib/market-data/market-data-service.ts",
+        "sha256": "718bfad1e0fabf86cd0c83bcdd282a02080a92e40952454f290a2d78491f9d4f"
+      },
+      {
+        "file": "apps/web/lib/market-data/types.ts",
+        "sha256": "2693abc7eb5c39328ea4bca5aec600f79c320f2a37988dd28031681f0cc2e0af"
+      },
+      {
+        "file": "apps/web/lib/market-data/yahoo-finance.ts",
+        "sha256": "bae0f495a890ab419396e5db745a0b8c2d50ff35cd2e64873f6569729b100528"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/crawler.test.ts",
+        "sha256": "47785c62cdfdd8707b0c13bd76d06261f9c036e26d809161386cd0b6209675cf"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/dedupe.test.ts",
+        "sha256": "5b0a1ca9c68716a3bf99dce1de28d1988f66487abf7681e09d1cd05a1a3a2031"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/instruments.test.ts",
+        "sha256": "5248a21c3e49f8886c471358e76c27d8c884c08ded6d041de67fee2b4819415a"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/normalize.test.ts",
+        "sha256": "6e350763148ee2d63df6bd35bd34c3f4f786581129e97a736750c3609f653365"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/persistence.test.ts",
+        "sha256": "079282aa158dfaa03197e812aa4fbe53e87b9201933c97b4a9b4a47dc22fffc6"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/queries.test.ts",
+        "sha256": "17cc6850fe2ad655023a009d97d78560302609a4ba52be90a20cc4e478576200"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/registry.test.ts",
+        "sha256": "25bf076d7835ba97c0be88997cc6f8b3c41effb6032d2ae078622fea935b3fe8"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/relevance.test.ts",
+        "sha256": "49b3966ed78c2b01aef5b43f218e1a9cc463482226a9deeb1175f95aa332516b"
+      },
+      {
+        "file": "apps/web/lib/news/__tests__/sectors.test.ts",
+        "sha256": "b7f1bdfb6b73ce0ce830e6959d6e13f1f3c9cfa805956023cc80324acc11e5a4"
+      },
+      {
+        "file": "apps/web/lib/news/classify/instruments.ts",
+        "sha256": "3aa2878eb1ee8113b535704b2b0112efe9562d59bf0820ba3fa5cb5b5a3abd13"
+      },
+      {
+        "file": "apps/web/lib/news/classify/relevance.ts",
+        "sha256": "cf568afdd4d4ebb6750734717ecb250193865a78de2a4bff23b281af6f86380e"
+      },
+      {
+        "file": "apps/web/lib/news/classify/sectors.ts",
+        "sha256": "7642a42c5aca31dfd46cd70eebdc7cb12193561ee8822427a3805d6de426996e"
+      },
+      {
+        "file": "apps/web/lib/news/config.ts",
+        "sha256": "16975072ad50e19010f6041efca94b672b462bc07fbaf9e67d6e9fb7771019e9"
+      },
+      {
+        "file": "apps/web/lib/news/crawler.ts",
+        "sha256": "7766663100cb3be163ad9280c748c871a483f8418739c4857f2fb59103f30c36"
+      },
+      {
+        "file": "apps/web/lib/news/dedupe.ts",
+        "sha256": "e953fb473aceeb7dd1eaa7638e5b01c593beaa588b3cb393f04dcc775407aa10"
+      },
+      {
+        "file": "apps/web/lib/news/normalize.ts",
+        "sha256": "50420d4254bc9d5a19e806118b27945e2a5fd36e57ccb9973e80f4c28ea1b0b2"
+      },
+      {
+        "file": "apps/web/lib/news/persistence.ts",
+        "sha256": "b29281f73239b98f176f82874accd0437a774381275aa9236ec3f6b60ec9a651"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/gurufocus.test.ts",
+        "sha256": "88293d227202c0c88877c225ca8113e4dbae2f9c330fe2c135f5193f88a2ac5f"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/reuters.test.ts",
+        "sha256": "aae7c07fc847980656d1a226ccc963dfc63fb8c6a68e1cc6fc81b634fd3cf316"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/trading-economics.test.ts",
+        "sha256": "0f29bf5ecff5279027d7013e6342358d82a3c3e68797dfacba73e4e35aadd28f"
+      },
+      {
+        "file": "apps/web/lib/news/providers/__tests__/yahoo.test.ts",
+        "sha256": "ed2b998085f3ed049425d51f53bd2212e7c78d067965a9a8b69630267d7da217"
+      },
+      {
+        "file": "apps/web/lib/news/providers/gurufocus.ts",
+        "sha256": "58ef526e0232635db84f30d2b753e9d5e8bb4a3dbaa021382356d46a8af8f194"
+      },
+      {
+        "file": "apps/web/lib/news/providers/registry.ts",
+        "sha256": "b731d184c292bb49fbf90827bb7090fe5b62707d7c5a906bc83c4df130bc2d71"
+      },
+      {
+        "file": "apps/web/lib/news/providers/reuters.ts",
+        "sha256": "80e09f43de364eccbf463a3e08897354fb713ce48ed023c792b6122d41551a46"
+      },
+      {
+        "file": "apps/web/lib/news/providers/trading-economics.ts",
+        "sha256": "b0826893878612739915248791f35f788497b44a1d4e08564068700dfb858deb"
+      },
+      {
+        "file": "apps/web/lib/news/providers/types.ts",
+        "sha256": "5f6909682cc98d725b7f85b6aa09b56098dece1f381b0b25cc4161c4860aaef8"
+      },
+      {
+        "file": "apps/web/lib/news/providers/yahoo.ts",
+        "sha256": "81173d6e682aef54b8485fe0a85ce9057c78f7de96f0ac052005de984ae6b942"
+      },
+      {
+        "file": "apps/web/lib/news/queries.ts",
+        "sha256": "893bbaeaf7f29385630fcf360678fc8063129e7c32490471e22b0b070fe15a7a"
+      },
+      {
+        "file": "apps/web/lib/rate-limit.ts",
+        "sha256": "b235c2b0ed5a8f3cbf7e22ebc1a6736e0a0dc1bff5696ee0dd119a85d5a045e2"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/account-tasks.test.ts",
+        "sha256": "e8f00dc9a1d2fde23d73a76ea95ddc57506033be73c03ed8d6742c9b2462d740"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/news-task-registry.test.ts",
+        "sha256": "684f291480091f34e6ca0e3f23a490768b471cc348153d77747146e5927da611"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-queue.test.ts",
+        "sha256": "be05f0e91ea978d4239c9e52875d0631dfef08d83275dd2c586b3f06c29443a1"
+      },
+      {
+        "file": "apps/web/lib/scheduler/__tests__/task-registry.test.ts",
+        "sha256": "255bbe260f265933516a58e52d9dbbe5e2f3ee34fae94f8d34388c33a5a19ed9"
+      },
+      {
+        "file": "apps/web/lib/scheduler/account-tasks.ts",
+        "sha256": "c5c263f527a867170792ec33efe6380392ef1d75d90f8f09f934813a51737b64"
+      },
+      {
+        "file": "apps/web/lib/scheduler/news-tasks.ts",
+        "sha256": "a68f253113ae6045003fec241084169b4440ffd7b5d978fc748513f7a7b70c6d"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-meta.ts",
+        "sha256": "4e74a6320d868f6b278f8e61c258a3525556776e495521b55ab0f77643b6180b"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-queue.ts",
+        "sha256": "81162533655a093c4099821f26a55a1956689523a704dc9b61e32d6c692f578b"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-registry.ts",
+        "sha256": "6b2065a5500d29fae9546f4370104c1c8d726d996c223272130ef13913377a77"
+      },
+      {
+        "file": "apps/web/lib/scheduler/task-types.ts",
+        "sha256": "52bb8ec519f3d5a833f887915f62baafd25861aefb15871db276d10d01275ec7"
+      },
+      {
+        "file": "apps/web/lib/scheduler/worker-heartbeat.test.ts",
+        "sha256": "981f2313abab4d1aeb98b7dd1feec5cb256022d744f43c49d0953528ba04f646"
+      },
+      {
+        "file": "apps/web/lib/scheduler/worker-heartbeat.ts",
+        "sha256": "8a5ec668d70fc3bff4818ef3e85ccf6f4ff09ab71bae57ef7c531cf514e73105"
+      },
+      {
+        "file": "apps/web/lib/services/__tests__/ai-analysis.test.ts",
+        "sha256": "492c7bd4bb771ea0da48c4d52ab4df2811b991a62bca95fd176c84edfc8e029e"
+      },
+      {
+        "file": "apps/web/lib/services/__tests__/price-alerts.test.ts",
+        "sha256": "a51b18fdaf37e74b81d9afdf529b778e59910d62eed095f24c8ccb1756d9ab0c"
+      },
+      {
+        "file": "apps/web/lib/services/ai-analysis.ts",
+        "sha256": "b8d38ffeb0a93d192e5cafe5ee7a042acc6708b7b17ede2d68c38acb700083ed"
+      },
+      {
+        "file": "apps/web/lib/services/price-alerts.ts",
+        "sha256": "e8b1875144796bb8f290c6d9f5ab61cfb884da7556952126e70d8fa99418a64e"
+      },
+      {
+        "file": "apps/web/lib/services/snaptrade.ts",
+        "sha256": "5bee3fc245f496f3e3e8c96c9a30a521afd4928d494c2bf254fd04d213705ae5"
+      },
+      {
+        "file": "apps/web/lib/trade-activity/events.ts",
+        "sha256": "4d8ed197046b7991ac772fbe7f39628c2d3af68970ba81f51b96cab1273f4e77"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-chart-signal-runner.test.ts",
+        "sha256": "d93d435ea4d8f306ffcb71e38b4ddaea68e266990ff0c9d642d91cbd0d76ef12"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-fill-reconciler.test.ts",
+        "sha256": "6ea8c9c3f9e38653c179dc7f67c5f48209a7f09641fa03269dc327a6cbe427a5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/autonomous-paper-engine.test.ts",
+        "sha256": "b9408d9be3ca7ef3aac7f1e980828f59362820821c55afad9e0e37027e3474a1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/backtest-cli.test.ts",
+        "sha256": "f0da3ec01e0b35db92f3db04b6d1b8695bc98f94c450734a2f14ea530ba677b8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/backtesting.test.ts",
+        "sha256": "b80684519df1b7a16b4ebf28a4aa9f93a9ab5bd84317c146d93076e6ceaf25a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/bar-state-machine.test.ts",
+        "sha256": "e99fcd642ef330e4ef17c772402613cc19767b421259a8c44be454e2d481c01b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/candlestick-patterns.test.ts",
+        "sha256": "37bb94ff4b2f1e3484fdc512992194a32c522bbc0320d048859353d1991e5be4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-daily-liquidity.test.ts",
+        "sha256": "b93ce49c38d89b967d8b8923551a46b6cf89afbc8988b73318a496e3bb3a701d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-proposal.test.ts",
+        "sha256": "56c664f58ae30006ca12812c81df2545cb5f6cbb58665466d1fb0c3d3428b8ad"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-selection.test.ts",
+        "sha256": "b5f234b3647e0b5f27440ffcaff0a577c2e4d270b011c9e536addae000a345e0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-session.test.ts",
+        "sha256": "2311939a03dbe1a63f19d7e22c202dd6845b555ffae0bdfe06324858b27bc541"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-entry-volatility.test.ts",
+        "sha256": "0a6f16d15cd8072cf2413944b12b0105eb16f54b7ac0c54273fd5bd67a53f8a6"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-market-snapshot.test.ts",
+        "sha256": "6bbc683a2441985ee730e5e2480cd79575df9af8445f6f05789aa8ccc1bbdbcb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-day-replay.test.ts",
+        "sha256": "38fd3626d4a4e70cfa50cd5a8821bbae7f7a28e3bbe66db65abcccf2a0a2212e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-entry.test.ts",
+        "sha256": "4b4abaf7ad6b80b9b05fea51a9dfbe29ad0497f933ec32b411456eebfaffc06b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-signal-sequential-preview.test.ts",
+        "sha256": "06fca779245781397d357732837d8a97df0e9dd658986517d11a17121351b3cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/chart-volume-confirmation.test.ts",
+        "sha256": "8cbd01f76c9892d7ba7ecd3663fcc34a6149bf2dd6712a45d166cb2ede63edcf"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/consecutive-loss-monitor.test.ts",
+        "sha256": "8ad95c444e64a7771707a8d66930d930bf94396f3feaa933bb15f66c389485c4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/continuation-gate-replay.test.ts",
+        "sha256": "b4e404242f631304d4b3da5ba7905225b1e0e8f9ab67b8d072e4c31db53c62e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/continuation-gate.test.ts",
+        "sha256": "2eb25b567aea5ff4402b48249de8156d7a8d6d793dcb5da343324107c305ab83"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/corp-action-gate.test.ts",
+        "sha256": "96033badab821ea181cbaf310cc0661941c62ebd285118469ff48fc23a336ab9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/daily-engine-report.test.ts",
+        "sha256": "db251c7b9b87d896304a514803b3bc9cad2b7b192fc9fc18582f35315c6b0bd6"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/daily-loss-monitor.test.ts",
+        "sha256": "1b2b196891a85a3ecdcf0766d1b9c64b6072eaedb3eb176efa84a16f886df742"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/dashboard.test.ts",
+        "sha256": "0739774c4e015ead9c5b226c80d354d648085ebcaf5c374d16dad81ed6c5995e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/day-replay-cli.test.ts",
+        "sha256": "efb12bc69ec84c93c2c844f24b1defed01aa27d3478c13fb872b27c209a116a7"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/day-replay.test.ts",
+        "sha256": "f9fc6df747968798ef0adbe6235f0f7ad26e0129b8102c037865e0444f0baa18"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/durable-jobs.postgres.test.ts",
+        "sha256": "46abbe645f53a0b364e4e8da31efb71666aa3c87e5732b427664cafa73eaeeaa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/durable-jobs.test.ts",
+        "sha256": "e38cd9c18ef1344c919385d8019ec285f2cfc51b5f6d657782ba7278bea9cba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-postgres-fixture.ts",
+        "sha256": "15100be5fe716f6ee9580571aa9e30d4ba5db7d1d747445ea91bc59603622da1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/fixtures/v2-sandbox-store.ts",
+        "sha256": "f82c6309764358e7b38e7470c1e7f62f081b6af2f253cdceec25851bc6050509"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/forward-performance.test.ts",
+        "sha256": "06200a0d3094e451eb085e2781b3400729c4f729fbb46c7e4eb110221e94e270"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/gap-classifier.test.ts",
+        "sha256": "5820176ccd4e406902206df6954cfa0c75d2f73cdd5a4661493cb7dadc671cdb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/historical-replay.test.ts",
+        "sha256": "4c3ecaf55d0d20a7dc871717ce29a5a364204b435c29f6399fb390a96e8bf672"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/journal.test.ts",
+        "sha256": "b1da910931252547c7d673688fc9ae606c983d04d706c5266a747cde1c127205"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-active-symbols.test.ts",
+        "sha256": "59af61fadffaf07b7f5c0df1f7fe39db34b95712f6d70e24555605b4a2c0f02b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-ingestion.postgres.test.ts",
+        "sha256": "368b18d616beb0000444a7ce330cf7f68a7d994c9d0ea8d89f766543ba596616"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-ingestion.test.ts",
+        "sha256": "a7c0905b33b6d8dca4e2816eed46baeeb4f485c223c2fdd4d5964194b90e3244"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/market-regime.test.ts",
+        "sha256": "cf0ba5916daa4a40d2011dd132baede49bd00af07f55f4fef30fe7ee698ea0f8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/momentum-score.test.ts",
+        "sha256": "7ddd8bc0c76c62bc7387649bd6642ddd58c36aa883956c768374a2b11d17e94c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/observability.test.ts",
+        "sha256": "7b443af1d9ae6edecd504ddc8eeab2dc2ad319900f4a28d0069553f0a35b4b64"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/observation-window.test.ts",
+        "sha256": "8ac7fee35919046ef1d2f4c29006aec4bcaa7d46e42d3e729547557c1bb6ccee"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/persistence.test.ts",
+        "sha256": "6538e3be0187285e614eeefb0d4f291feda937d6cce28dbd40b3df1a6f099dcf"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/pipeline-contracts-v2.test.ts",
+        "sha256": "cb2851e8b52813427f3892ee16336f94f0b8efeb0474402a6f9dd67009880172"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/pipeline-contracts.test.ts",
+        "sha256": "8ce9f055c7983eff47a23fc7c0a4ba8b2f2092b6abab61426077531036f404a3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/promotion-gatherer.test.ts",
+        "sha256": "f998b7696cf2b2838fb43b085b1f6e3ccb2d6b8b4563142ed6e8c1079965ccaa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/promotion.test.ts",
+        "sha256": "c4ed75e37a335b751d9b52d6259ab75b84d3207816a8d2ea02f373a6f1e61269"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/reconciliation.test.ts",
+        "sha256": "ae14ad66a036469da60a195372e99fd658124a18f17e35b8687bdf90f60489b5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rejected-trigger-journal.test.ts",
+        "sha256": "d95f33a1409fb2e895a1e29dd034e9e137ee0321e1188d23cef3a1c26b21d8a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/replay-gate.test.ts",
+        "sha256": "b0090f43a3a1f0f200338a51d9231933e3975741543fd631ccc069ea4fbed73a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-evaluation.test.ts",
+        "sha256": "d57de8ecd619909d1f84bd1599a80ecc9e96c4fef92e54ce5858e5d63a270ba1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-policy.test.ts",
+        "sha256": "808eacf81c2e9a6dff10d2d1531df60d92956430089123f6fb9120afd60c332b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.postgres.test.ts",
+        "sha256": "ef340e95e7e817a6b1f3d2f69f8c3198269b268d95712cb1a672e399b30e39b0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/risk-reservations.test.ts",
+        "sha256": "dc0412de892591ac53c97e72f6f82e3f8af522a1324181e266782dec1cd4bb19"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/rules-analysis.test.ts",
+        "sha256": "b5f0d0e91c17b1d1b9ef43a76fee35b2ecd8b54b333be6eb672ca56eea28895e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-analysis.test.ts",
+        "sha256": "2c28f5711e8f0bc63f9fe40a8b5f641d46341959888d48de4e0df5f835348083"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-forward-evidence.test.ts",
+        "sha256": "0ffd54166f7863ca11a8bec94906b9a7268750e8bef8058bbef322904e8f2e2c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/shadow-forward-gatherer.test.ts",
+        "sha256": "30cf8131870ea6dba5f2aafb8245b03fb22484a827aac64c045472d2366a0f1f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/today-trades.test.ts",
+        "sha256": "01ac97c13b587d7493995c1025ab3880a12c1e0af7bf9e30302ffc25509534a2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-candidate-markers.test.ts",
+        "sha256": "d6124d37aab7c1454d772ec2d6f601d3d008e55cb9527431aa27f49f2c6af2cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-lifecycle.test.ts",
+        "sha256": "f7517e44d6d4f0ef888782c7f53eab66e99c426eb99e793faa2e8a9bb6af06a4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning-v2.test.ts",
+        "sha256": "0807d5ccb56d7fb83bc8cb44e1f650f1b4b2fedd841cea455938a2ded608aa32"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trade-planning.test.ts",
+        "sha256": "4ab34343d804df1f3d525b97f7a41d31e1b88f543891cff8e39548819caf625c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-identity.test.ts",
+        "sha256": "a3945b82702857813e50e7661d404aa84a2553d90cdad719113b1b385100df06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-repository.test.ts",
+        "sha256": "e82d139b5977f68b7ee85067acdaa29bbabbdee45bcf8476b4e8615e001ea5e5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-resolver.test.ts",
+        "sha256": "85127f1c82a83ca2552689edb5d1f9417f24c41c36b0d7033ae7c50e67b3162d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile-v2.test.ts",
+        "sha256": "dced0179ec28c7ba5637f1d01c934fa0665e5887d1b88c61d8a260166c262de3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/trading-profile.test.ts",
+        "sha256": "2b8e3999c8ba40f69d96676cbef2f74a639efb275669be4c35dcab3dca74b5eb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/universe-snapshot.test.ts",
+        "sha256": "27af6b7996c767456667d3739060bd331c125b06d859715f2921e3cf9e17ebd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-bto-frozen-prefix.test.ts",
+        "sha256": "46a2b493a8bbdf683a5f4c4f5d787c11a14b6581407f277ce953239e3ec13185"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-features.test.ts",
+        "sha256": "eb96ab32d6bc85fbe67945515945ab8d8af4de86e5f5d3e599d4b3216901b8f5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-chart-signal-day-replay.test.ts",
+        "sha256": "284d75fbd65115729ef82a4d5ab1f7ea9e8887e95c841d733933763574187860"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher-routing.test.ts",
+        "sha256": "a74666aa531c736a3a2fc5f05982ffe198c68133c833aff3d373bd94176fa0ed"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-dispatcher.test.ts",
+        "sha256": "f783722ccb5d851d576fab73402d9b2b1134e81d84926fd6af856cd1ca566555"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-replay-bracket.test.ts",
+        "sha256": "91cabbc6568a54ced103a8b9405cd0396835aae6dcd4db66ab6747f90e01e176"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-reporting.test.ts",
+        "sha256": "5af361a356790e6b0bcdcb2972c2bdba65cf5dd3c4d178a04ee16cc6e042be84"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-diagnostics.test.ts",
+        "sha256": "5b710914c56cffcc3a07e79defc751834a5774c55437fab11d39d5d10c4ad4e9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner-integration.test.ts",
+        "sha256": "b64f464cea6ef9df66e77a640ba87fd3d15fa9a704a328061528bea5b4d18f55"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-runner.test.ts",
+        "sha256": "3b8a7c6a761c095804654687f1eab534d71c761be6fa1190b538563e1625318c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.postgres.test.ts",
+        "sha256": "b6d8022ece0369c85d23452ba72675d2dd029451f12699616b68f781e5747d8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/v2-sandbox-lifecycle.test.ts",
+        "sha256": "185552094a38a08a4ca06e15461a99e5571ce75a9e2c58aaef5b35c383f3774b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/walk-forward-replay.test.ts",
+        "sha256": "f4162b6ae2614a56dddef90f571c1a11a0e9741c9edb8e436935e387ef02db99"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/watchlist-symbols.test.ts",
+        "sha256": "9f7f6650d9e1230c3464c89fdcc3507ec6946a9bc952d02146bc3921c8c8bfef"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/__tests__/xtse-calendar.test.ts",
+        "sha256": "aa43a75983ddf95eece187777ac5b7d0c369e169ef679cce648f67fafb928ff0"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-chart-signal-runner.ts",
+        "sha256": "a093f3f1eed1d384c9c6bf1eaa308acff4ba003da64067ca15abdbfab34b1f36"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-fill-reconciler.ts",
+        "sha256": "031d9355cb668c3086b5395b8b01bbe0e2b91aed51cb54a2543fc8f8651f5f74"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/autonomous-paper-engine.ts",
+        "sha256": "12033336601c5c8577cfd057ad52b3285192cd9a3711637cd3e6f10360abd4bb"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtest-cli.ts",
+        "sha256": "a55d249b9a2c36068ec22b43181919f95c0ffe562c1fb778b3b3610dead4f40d"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/backtesting.ts",
+        "sha256": "00275830707d5525c2cbe7edfc34270254ad3e0da009fa3da00866963d2d76ba"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/bar-state-machine.ts",
+        "sha256": "6e702a165bd4d334658914ca85f6b7906bb66791e982d6c5e1f9eeb4bbedcf31"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/candlestick-patterns.ts",
+        "sha256": "a2551a1f7ce8303cd75b885bc00d8f7a9be9d981d35600a19761c7646c5301aa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+        "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-policy.ts",
+        "sha256": "7985c0877b3761b0364f0c6a494d6cf9b5128d384dd63affbc5bbb88e72e1ea3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-proposal.ts",
+        "sha256": "20658387c9200307a8cdfa791878fbed6c00a4098a0b4687e7b70a91afb8ab71"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-entry-volatility.ts",
+        "sha256": "9d036ff17a86ed22b377e70e08cab0c4d48a06f6409d47aaf68623b496814de8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+        "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-day-replay.ts",
+        "sha256": "f16ebf563b456863b2844fbf8e514fd0c942b4d85508908d1116c039762fdb06"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-signal-entry.ts",
+        "sha256": "c0052036f01e7551976733b14e136c98f39a761146f2fe0a51ca7521cce8e462"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/chart-volume-confirmation.ts",
+        "sha256": "16c43cb7e0c326c46748dca17a3fea3f10297751ad6d6bb0cf37c0aa08f8a47c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/consecutive-loss-monitor.ts",
+        "sha256": "303dede05f852aca0e01a4cae18e0ed3583bb222b5327000b664ff9ea51c6578"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/continuation-gate-replay.ts",
+        "sha256": "c8e7ca70a3064c4873c5905e53c8262724ea86e061b59e43d74302c6c3c6d031"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/continuation-gate.ts",
+        "sha256": "15fb7df6e06a6c01279f7a06a762b2eb6b0129480e052c2b65b0077d0008fda1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/corp-action-gate.ts",
+        "sha256": "b7d8b4946a811c49beb4b1747b36bb723da1fdbaba428b897128783299963271"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-engine-report.ts",
+        "sha256": "8299ee3957cad2c048b1bea8f79fc25c2f8daf94ec16bb9ad04221d33d3c86f9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/daily-loss-monitor.ts",
+        "sha256": "106668802798be83a6412ab83767c29028addc16bd266541e8707f4895d2218a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/dashboard.ts",
+        "sha256": "cbc2cd5822ac47389bf00920efd8ea8de2a5b5c201fd325b8375c581ee8b5627"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay-cli.ts",
+        "sha256": "49dfc006ec027a9e3494ef0c3ecb35d86a93c002e0f157a1944c69deb980a2b3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/day-replay.ts",
+        "sha256": "ff53463c074198973850fbb1bb480676d9a2a64b32f45cc966a637d28c6ada63"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/durable-jobs.ts",
+        "sha256": "d7af5ab89f0fa2018223b1a6575a3227ea026c76e74a11a0768eb12969cc2098"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/forward-performance.ts",
+        "sha256": "8602bb366e32beb8b8b3f791dea5eefb5dd29f919508a54f2ceb4314f00da02e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/gap-classifier.ts",
+        "sha256": "5773f76a9e3bd60ae0c83cfbc9a4a250fa2e491d71ad03a18f57fc95a7734c53"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/historical-replay.ts",
+        "sha256": "17247f629988ec79d3cce0745b8b60f0093e3bfa1fde328931185f1751d2e7fa"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/journal.ts",
+        "sha256": "971e05aeacb8667f84ebac3c823d3e3e0ff4fac6cfbf8feab6ecefd8d7a63e86"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-active-symbols.ts",
+        "sha256": "703ee17adfecaab7dfc9079a091624dc8090f382e02bc5deb71e79d161265ae7"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-ingestion.ts",
+        "sha256": "3dd16b40d04ae6cc0d19aa9148dd5bd143c3fb25d91c3658c78f05846dcd5f26"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/market-regime.ts",
+        "sha256": "54010c833d210ff352a355b8c22888566bae25a5f4c9f4546852c941f69968cd"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/momentum-score.ts",
+        "sha256": "28c732d92b8b9765b3d76f16c75c252037bec08d0157e22270f6f5f9f3a3550c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/observability.ts",
+        "sha256": "1104c2a5ac8adba0afa2dd5111fd3a1c6a68f9890a7ca0b10789b74f8ebb0d15"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/observation-window.ts",
+        "sha256": "5b5e3ac652631e3c4ada7161906fec744470af29bda4991404e794245485c4e2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/persistence.ts",
+        "sha256": "4c71fd894b4c5fe96ad9b2fc483591a3241fae2a86f3ff69793b659d37785c46"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/pipeline-contracts.ts",
+        "sha256": "ab11788d0f7abd4ef990697404b1d77cbb6ae77154061ea16c50313168fcdea3"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/promotion-gatherer.ts",
+        "sha256": "9cb6044cfb7c883eb1ba9e6189b3cad8b83dc992783b4beab07e2fda2358fc32"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/promotion.ts",
+        "sha256": "56e464945d885ee6f494f51c0392a11d3df45b9831d98fddabdbc3b7a5ee2800"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/reconciliation.ts",
+        "sha256": "004e03901bb5489d62851a85c1d3f83812cd0ecad6172651cabb748d51977ba5"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rejected-trigger-journal.ts",
+        "sha256": "310257094c91ac2ea947673c4314ffa9f2b2009e379794b0bb7ed50cdf4ecf2b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/replay-gate.ts",
+        "sha256": "d667eba854626b9f64c28013f53fdcea6138e19c8857f3e80dff9d332f621733"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-evaluation.ts",
+        "sha256": "0323cdbe7f92df48a58642c15afae500355b053af5ca7de51462f1a781cee8b9"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-policy.ts",
+        "sha256": "6691f684cffdd1b8cf838097fb500ee47e62dc205dcaaa6530adc27f3b8b4522"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/risk-reservations.ts",
+        "sha256": "72b24f527b24d84ca58bcc7177003034c3be5909209079d3cc60cb8545a94ef4"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/rules-analysis.ts",
+        "sha256": "bb7259d710e755a05b212dc2773a8b62b8e9c1433a8ca055df7cf14554fa8999"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-analysis.ts",
+        "sha256": "72a55551d69e6ecb432a65ec4c500735ae76412f4ef92f3e6e4620cffa8cbb09"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-forward-evidence.ts",
+        "sha256": "9d86b7fc0d76b23f377029b1efef7edcd8e99ad041f1f727f00e089a2a0dca8b"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/shadow-forward-gatherer.ts",
+        "sha256": "3b526a22cf23ad3a1e0e12cbdf5ce019d653cee22182787b76edc923db818378"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/today-trades.ts",
+        "sha256": "71c678dd5a50110697af362e2d68f3a892c525a3157bedeff119a0eecb87bc05"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-candidate-markers.ts",
+        "sha256": "28990288d67415e8d6e2683f697c0143df636580000caf1f9f390859be9952ae"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-lifecycle.ts",
+        "sha256": "542f6b504a6d534713609951d04ad31cfb0e18794d2a415515e17b7fa459ec49"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trade-planning.ts",
+        "sha256": "72b99955bda0d421fa3b88f4f037a348692241eeb2241d538ede3dbade9bff3a"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+        "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile-repository.ts",
+        "sha256": "322e73d903f7d9bf9340193e9c16a597c32a0b9341d46181d9b0275dda612b6e"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/trading-profile.ts",
+        "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/universe-snapshot.ts",
+        "sha256": "aca33d6d4e2a03afb4c207dec1ab91122bb858a632d83d5457e2915aa9f6b094"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-features.ts",
+        "sha256": "95ce0d0b042f9d2c0f3dc92218e276a3605035ba52b402c424e636f028b72dd1"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-chart-signal-day-replay.ts",
+        "sha256": "0f7263d11cd42ac8e2ec1117b458111d19f5f8bdea9aaa412b3ca18675cc99ce"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-dispatcher.ts",
+        "sha256": "6e42f627734a9ad77cd04432046a667b47f5118960450fd991a341527552d124"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-replay-bracket.ts",
+        "sha256": "406b007d132e5a97a8264104f165d740073dad45296a1b9430424ddb7a914f2c"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-reporting.ts",
+        "sha256": "3087979f29a6d2cce120b93c3c52ff7f6a8be839eebf680a740b9975824e5fb2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner-integration.ts",
+        "sha256": "1eef826dff3c7c1441e3f2e3d8d66627d5e6e1514a221215b3dc088d7b62cd31"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/v2-runner.ts",
+        "sha256": "243c07a1c9120acdae0fcfb288a22107e0642650f6cb96cd8426591cc470e4f2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/walk-forward-replay.ts",
+        "sha256": "4688b118762ce1c9f012cd88c481b12e55e445613039ec4fd449dd99517d32f2"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/watchlist-symbols.ts",
+        "sha256": "756cf811aa6cf90be9a72f6265aa340a5a6bab2541c9dcce072677d737501e6f"
+      },
+      {
+        "file": "apps/web/lib/trading-engine/xtse-calendar.ts",
+        "sha256": "2d10640225ed2546f017f78061198f9d98b787198df8ceb70feb575b7fada6de"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/equity-snapshotter.test.ts",
+        "sha256": "02d2e48429fb3952e469448e843197a990f59f1f0f7873c70e90042e408d4063"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/fill-engine.test.ts",
+        "sha256": "ff0fcd030185f8d06563075b0eb4afbd86a13e2d23204ec11caa99a831d58dc6"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/live-order-engine.test.ts",
+        "sha256": "7051e9a4fde3824a6b44644b3e43d9d5e787e65a8ea9a7325bea6d7e2f58065d"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/order-dispatcher.test.ts",
+        "sha256": "1cc884c556e9b963f80b7d65d2c4b3ad5af0c5c2811cb0ade640ab0a19c006ea"
+      },
+      {
+        "file": "apps/web/lib/trading/__tests__/order-monitor.test.ts",
+        "sha256": "446cc06a6d5b00221a75f9faa91c827585cc6ba5723f03d8be3bc618d82165dc"
+      },
+      {
+        "file": "apps/web/lib/trading/equity-snapshotter.ts",
+        "sha256": "2dfd2447823fe950058d6137314049eda8fe6f51f7aca68404674dd62fe1f7d7"
+      },
+      {
+        "file": "apps/web/lib/trading/fill-engine.ts",
+        "sha256": "80b4ed44f4b397543982c40a6c7f5c099c1da09319996e21ce1a36e4c446d850"
+      },
+      {
+        "file": "apps/web/lib/trading/live-account-syncer.ts",
+        "sha256": "699d456f575bd9233224c4725870793737b2927e67a7e0659e5e230dd3d7a166"
+      },
+      {
+        "file": "apps/web/lib/trading/live-order-engine.ts",
+        "sha256": "68bcc84de49b67bebfecfae9f9f698eb50f71515e3598947d891940d8b0e9e1b"
+      },
+      {
+        "file": "apps/web/lib/trading/order-dispatcher.ts",
+        "sha256": "a4f7b0881a7033de22a68667f6dcbde888e418227b830e7f7c73e51fd1ed7e08"
+      },
+      {
+        "file": "apps/web/lib/trading/order-monitor.ts",
+        "sha256": "7ce1e7352a84ec1d5c5be9fade534d49529b261e013f6418917c936d5debe176"
+      },
+      {
+        "file": "apps/web/lib/trading/reservations.ts",
+        "sha256": "a795d09959311488e7e601dd7a916f0d4be790c420c050b7eccffc52a28782c6"
+      },
+      {
+        "file": "apps/web/lib/utils.ts",
+        "sha256": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/analysis.test.ts",
+        "sha256": "cb7c6cc44cfce5142fa1733e0971e5913f198aa64d36fa43b0d6fd446a88b93f"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/market.test.ts",
+        "sha256": "7ff180ef66ba6db515716d680eaf588dfa8ba844fdaf1a2e22a3480712d44637"
+      },
+      {
+        "file": "apps/web/lib/validations/__tests__/schemas.test.ts",
+        "sha256": "2ecb5bb76582452b58348a0c1119185798f27bf55a602142177a93b1008a5482"
+      },
+      {
+        "file": "apps/web/lib/validations/account-request.ts",
+        "sha256": "c46508f337be1be1d688c80a603621866d5f8ff948c545ebc103af836e293c38"
+      },
+      {
+        "file": "apps/web/lib/validations/alert.ts",
+        "sha256": "4dac4a79d33e6719fe1691610f24d41db4cd328f541c1a07f92cdfd2aad1f18b"
+      },
+      {
+        "file": "apps/web/lib/validations/analysis.ts",
+        "sha256": "4dc2d403ca35e86f202753de45cddda3e6f20d7713f706b74b63e910a90a8e1d"
+      },
+      {
+        "file": "apps/web/lib/validations/auth.ts",
+        "sha256": "dddcf6074f78f623a3b8f896e9fcc906ba526e38b00c3f4c8dc89b08d7407798"
+      },
+      {
+        "file": "apps/web/lib/validations/common.ts",
+        "sha256": "2694322c6d8571298e7118f1a8fa792a126fdd89df93831b35e50b49b8ea12a8"
+      },
+      {
+        "file": "apps/web/lib/validations/market.ts",
+        "sha256": "b17d026781a49f53634aaaa607b98be00da2c566336feba79039240ac545447f"
+      },
+      {
+        "file": "apps/web/lib/validations/order.ts",
+        "sha256": "757e9272883fb3930b2d306a2fcc9b1220258bd77475ddc9a51f44c04f95d64c"
+      },
+      {
+        "file": "apps/web/lib/validations/watchlist.ts",
+        "sha256": "2e83400919eb87ffcdc395ad1be87ff27719666c1049ac0e4b0a4e5f882e6502"
+      },
+      {
+        "file": "apps/web/package.json",
+        "sha256": "e479775b297bf3d69eb3635ada1ea3b14e0833e3c62191dc24eda6f9b060199b"
+      },
+      {
+        "file": "apps/web/scripts/apply-profile-recalibration.ts",
+        "sha256": "a90c7540d44463bc42346af1cf4e885b213ccab865016e09549263b4af1baed9"
+      },
+      {
+        "file": "apps/web/scripts/backfill-realized-pnl.ts",
+        "sha256": "84a94c4df612006498f72ae4f53e7a36e0659a79695834c0b9f05801df4b310e"
+      },
+      {
+        "file": "apps/web/scripts/compare-v2-replay-correctness.ts",
+        "sha256": "1dbc24c11b5100f22063333ad7bfb676b48ea0126c9281c5b31177d3acd6f8bd"
+      },
+      {
+        "file": "apps/web/scripts/evaluate-promotion.ts",
+        "sha256": "b69ab3b11acd7e5eaa2fd253651a5d5bebc1a8cd180356436c5c6f2be13cc0b2"
+      },
+      {
+        "file": "apps/web/scripts/evaluate-shadow-forward.ts",
+        "sha256": "1a54f73ace42cf07bca4a6c2482682fd910b52f9b9395464d6e096422abf2c59"
+      },
+      {
+        "file": "apps/web/scripts/gather-promotion-evidence.ts",
+        "sha256": "e5856d1a185fba7eede0121a859fb4285c2dc1152b9e2701e1493d1a3f1238fc"
+      },
+      {
+        "file": "apps/web/scripts/live-scan-gainers.ts",
+        "sha256": "8c4d6eda7b7fe08b5060c3354b45af8a5dc1de7c8dbad7719ab4106d0a5aa7db"
+      },
+      {
+        "file": "apps/web/scripts/profile-blocker-stats.ts",
+        "sha256": "196ca565eb6a1c79a6060b775cc48dd77915894ded704784b8a3bc1b23602ca3"
+      },
+      {
+        "file": "apps/web/scripts/reconcile-position-drift.ts",
+        "sha256": "075f198b7b60d4765dab143a9ed5713c66e4a41929931318e4facb65936cd72a"
+      },
+      {
+        "file": "apps/web/scripts/replay-analysis.ts",
+        "sha256": "5ea5ef9d1fd3e86f7ff62ed0a79b5850738c238278d88bb0402f7d8253619734"
+      },
+      {
+        "file": "apps/web/scripts/replay-chart-signal-day.ts",
+        "sha256": "e3fa8f67881de1de20d83d0b8dad45b6a1e9cc227cef3bf05d00eed0b8fe9ab4"
+      },
+      {
+        "file": "apps/web/scripts/replay-trading-day.ts",
+        "sha256": "c8102cdd37bb9c1e2fb98d7f883cacfac6859da86a0502452d4e953ea221e2ef"
+      },
+      {
+        "file": "apps/web/scripts/replay-v2-chart-signal-day.ts",
+        "sha256": "ab54778b91c9283578910504dcf1177cc86a0fda41d2c4a10ea8220e01736fb1"
+      },
+      {
+        "file": "apps/web/scripts/reset-sandbox-account.ts",
+        "sha256": "9a9f621c23b0b8b4770b6927d9c84d68194ea2948d82729cac6e9078b7b83b21"
+      },
+      {
+        "file": "apps/web/scripts/run-backtest.ts",
+        "sha256": "54744be3be113e28e8d59bd69691316aafd518e6364a830b456c499fa2474b53"
+      },
+      {
+        "file": "apps/web/scripts/run-shadow-analysis.ts",
+        "sha256": "b53fae59f0e8d36f552a5eafb01076745c617b796e39d2b85043fbcc31ed33cc"
+      },
+      {
+        "file": "apps/web/scripts/run-v36-60d.ts",
+        "sha256": "e254a1164fbd7a448f2e858360064d26eed433da54fd1ed94d6a8ffdd829fd78"
+      },
+      {
+        "file": "apps/web/scripts/seed-mcp-api-key.ts",
+        "sha256": "873f526b56828fcbfb119dacb77c3942715b87ae6c882baec8cf236672adc3b7"
+      },
+      {
+        "file": "apps/web/scripts/test-v2-postgres.ts",
+        "sha256": "711540970ec6b01758233d48b12af7817c14b70b829e6de756ea79a3a6419d80"
+      },
+      {
+        "file": "apps/web/trading-profile/v18.json",
+        "sha256": "21c7bf12a8687448b731f7be5a31783fce124db52d76994a4719ee4bff3cb930"
+      },
+      {
+        "file": "apps/web/trading-profile/v28.json",
+        "sha256": "7d28a31ce1c8d16d020474c235733b889b63f748c121b562065aebef42fb1fbe"
+      },
+      {
+        "file": "apps/web/trading-profile/v29.json",
+        "sha256": "2703b1979b6fbbf12705b09c95a2262ff8f9b30be20d5cf3dd5bc587d7c8db95"
+      },
+      {
+        "file": "apps/web/trading-profile/v30.json",
+        "sha256": "f25014d2701e3ee7e9f95313575c75b2a6b8e120c31363073507152c1a5f9477"
+      },
+      {
+        "file": "apps/web/trading-profile/v31.json",
+        "sha256": "b76f21184f16e96a1a80ad46521346b61fa89e2571751afec9653ead444b5ccd"
+      },
+      {
+        "file": "apps/web/trading-profile/v32.json",
+        "sha256": "4c126a88f90073f53ffd5e580dd2f819b34e3b842b7e1aa319db4c1fd3bfa319"
+      },
+      {
+        "file": "apps/web/trading-profile/v36.json",
+        "sha256": "a394cce29290e4bcad690cda0208cb369b2d1ba25bf319dcebe1dacb8b7dec2c"
+      },
+      {
+        "file": "apps/web/trading-profile/v37.json",
+        "sha256": "1b711992216c083398353ad9ede7bc15c78dbd1cc314d07ae3c224119b5ad85b"
+      },
+      {
+        "file": "apps/web/trading-profile/v38-identity-draft.json",
+        "sha256": "e18df6e6f34185d681e7b1944305fdc7c3c9c894f53054eb6a9deed6f02c4d75"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2_25r.json",
+        "sha256": "cb7aaab74adee61af1d7ea32caf2f89e7b479aa681b5718bc019489fc936a17b"
+      },
+      {
+        "file": "apps/web/trading-profile/v39-research-fixed-2r.json",
+        "sha256": "4edc0e195c2180746940b08284d3632d530b052bc86c71490445475e2a52e3c0"
+      },
+      {
+        "file": "apps/web/tsconfig.json",
+        "sha256": "a415c85542a21c6fba4984788418876a98b74043620fa3640efe895fe1bb3df4"
+      },
+      {
+        "file": "package.json",
+        "sha256": "0c16c22378e67e784d69064e778c8dee444385982a466797dfcb57f3ed2440d2"
+      },
+      {
+        "file": "pnpm-lock.yaml",
+        "sha256": "5e18a944622de2738234964be07a027f04e950d0c808a10132412a52ab6a8128"
+      },
+      {
+        "file": "pnpm-workspace.yaml",
+        "sha256": "08d75840c97ab0e72d1d9b5b84a17e47a2e06cb159a5fbec5ee0a6a56682dad7"
+      }
+    ]
+  },
+  "profiles": [
+    {
+      "id": "v39-research-fixed-2r",
+      "targetR": 2,
+      "sha256": "4edc0e195c2180746940b08284d3632d530b052bc86c71490445475e2a52e3c0",
+      "archived": {
+        "file": "v39-research-fixed-2r.profile.json",
+        "sha256": "a4c410786f1d1624f90fbf65ee8c4986cfacef0b0f258dcc27334e3ffc8cfabd"
+      }
+    },
+    {
+      "id": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "sha256": "cb7aaab74adee61af1d7ea32caf2f89e7b479aa681b5718bc019489fc936a17b",
+      "archived": {
+        "file": "v39-research-fixed-2_25r.profile.json",
+        "sha256": "f2dcd49558d0410311ea2c9cf544807dec7a504127b3f5d985e114289d66e573"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "symbol": "BTO.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTO.TO.dataset.json",
+        "sha256": "fb6872b969772b84f47bbb2d6911351085cb0557ab1baf25fab4d7b94ddb646f"
+      },
+      "result": {
+        "file": "BTO.TO.v39-research-fixed-2r.result.json",
+        "sha256": "a78555bf53f874e7f4915f45ce18d5a7404c87a164e2c6bbc7452cef52679dd6"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 65,
+        "REJECTED": 13
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 3,
+        "ATR_UNAVAILABLE": 3,
+        "INSUFFICIENT_BARS": 3,
+        "INVALID_ENTRY_STOP_TARGET": 3,
+        "SIGNAL_BELOW_THRESHOLD": 1,
+        "SCORE_INELIGIBLE": 10,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 1,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "BTO.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTO.TO.dataset.json",
+        "sha256": "fb6872b969772b84f47bbb2d6911351085cb0557ab1baf25fab4d7b94ddb646f"
+      },
+      "result": {
+        "file": "BTO.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "5b8456bae8093bd0a413e54f69d4932349e2ceb29a2c875cacd034c83ef13c24"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 65,
+        "REJECTED": 13
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 3,
+        "REGIME_HISTORY_INSUFFICIENT": 3,
+        "ATR_UNAVAILABLE": 3,
+        "INSUFFICIENT_BARS": 3,
+        "INVALID_ENTRY_STOP_TARGET": 3,
+        "SIGNAL_BELOW_THRESHOLD": 1,
+        "SCORE_INELIGIBLE": 10,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 1,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 13,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "BB.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BB.TO.dataset.json",
+        "sha256": "7980b59c1a047366ba371fb43044af1918eb49c883a8a1247e7ba52dda5219a9"
+      },
+      "result": {
+        "file": "BB.TO.v39-research-fixed-2r.result.json",
+        "sha256": "6d0f7de47f4813e1bcd18aa7dcca0738b3ac2dd02a0dfd83f69c33eff8485569"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 66,
+        "REJECTED": 12
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 4,
+        "ATR_UNAVAILABLE": 4,
+        "INSUFFICIENT_BARS": 4,
+        "INVALID_ENTRY_STOP_TARGET": 4,
+        "SCORE_INELIGIBLE": 8,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "BB.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BB.TO.dataset.json",
+        "sha256": "7980b59c1a047366ba371fb43044af1918eb49c883a8a1247e7ba52dda5219a9"
+      },
+      "result": {
+        "file": "BB.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "5562e93382297bc6c9a80fa82fdaaefe3dc3304065e7262e1ab2fadcdd6529f2"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 66,
+        "REJECTED": 12
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 4,
+        "ATR_UNAVAILABLE": 4,
+        "INSUFFICIENT_BARS": 4,
+        "INVALID_ENTRY_STOP_TARGET": 4,
+        "SCORE_INELIGIBLE": 8,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 12,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "ATH.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ATH.TO.dataset.json",
+        "sha256": "588a81acda82bd4136181a0dcecb07768c8054d835a22cc39e723d119200fc3c"
+      },
+      "result": {
+        "file": "ATH.TO.v39-research-fixed-2r.result.json",
+        "sha256": "2148ac8b763ae08c21ff1a24628f02aefcb70090e01cd118e6437a25dc1876e2"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 62,
+        "REJECTED": 16
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "ATR_UNAVAILABLE": 2,
+        "INSUFFICIENT_BARS": 2,
+        "INVALID_ENTRY_STOP_TARGET": 2,
+        "SCORE_INELIGIBLE": 12,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 4,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 4,
+        "SIGNAL_BELOW_THRESHOLD": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 16,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "ATH.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "ATH.TO.dataset.json",
+        "sha256": "588a81acda82bd4136181a0dcecb07768c8054d835a22cc39e723d119200fc3c"
+      },
+      "result": {
+        "file": "ATH.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "0b780174ef8482ad80d9d978aad5f34509b13c6f8a7396f89b1c1c4f46aac69f"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 62,
+        "REJECTED": 16
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 2,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "ATR_UNAVAILABLE": 2,
+        "INSUFFICIENT_BARS": 2,
+        "INVALID_ENTRY_STOP_TARGET": 2,
+        "SCORE_INELIGIBLE": 12,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 4,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 4,
+        "SIGNAL_BELOW_THRESHOLD": 2,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 2,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 16,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "MU.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "MU.TO.dataset.json",
+        "sha256": "e8e544c5a4ed1ee4d85cc4af697a69f34a2a8ff252c73f2022d3ead648a20649"
+      },
+      "result": {
+        "file": "MU.TO.v39-research-fixed-2r.result.json",
+        "sha256": "b0007973a08e019db3a5c27d15c62db5703e1520de5873039855cbefc979909f"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 58,
+        "REJECTED": 20
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 6,
+        "REGIME_HISTORY_INSUFFICIENT": 7,
+        "ATR_UNAVAILABLE": 6,
+        "INSUFFICIENT_BARS": 6,
+        "INVALID_ENTRY_STOP_TARGET": 6,
+        "SIGNAL_BELOW_THRESHOLD": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "SCORE_INELIGIBLE": 11,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 6,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 1,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 1,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 3
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 20,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "MU.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "MU.TO.dataset.json",
+        "sha256": "e8e544c5a4ed1ee4d85cc4af697a69f34a2a8ff252c73f2022d3ead648a20649"
+      },
+      "result": {
+        "file": "MU.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "ce47728d9c7ecc88b35984436acef06915863c279683a2bf6239016bd30ecd28"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 58,
+        "REJECTED": 20
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 6,
+        "REGIME_HISTORY_INSUFFICIENT": 7,
+        "ATR_UNAVAILABLE": 6,
+        "INSUFFICIENT_BARS": 6,
+        "INVALID_ENTRY_STOP_TARGET": 6,
+        "SIGNAL_BELOW_THRESHOLD": 1,
+        "REGIME_HOSTILE_NO_ENTRY": 2,
+        "SCORE_INELIGIBLE": 11,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 6,
+        "STOP_DISTANCE_ABOVE_MAX_ATR": 1,
+        "STOP_DISTANCE_OUTSIDE_ATR_RANGE": 1,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 3
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 20,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "WCP.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "WCP.TO.dataset.json",
+        "sha256": "8f91c74b778b2a5a5fa8e6b0175bed4cb8f8ae203c5a33c9c9112a9fdf9000c6"
+      },
+      "result": {
+        "file": "WCP.TO.v39-research-fixed-2r.result.json",
+        "sha256": "a4341bb95a2da6dc5a8e49ef4b3f221deaf8bcf441f18654f535cf800668cee7"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 67,
+        "REJECTED": 11
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 6,
+        "ATR_UNAVAILABLE": 4,
+        "INSUFFICIENT_BARS": 4,
+        "INVALID_ENTRY_STOP_TARGET": 4,
+        "SIGNAL_BELOW_THRESHOLD": 2,
+        "SCORE_INELIGIBLE": 5,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "WCP.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "WCP.TO.dataset.json",
+        "sha256": "8f91c74b778b2a5a5fa8e6b0175bed4cb8f8ae203c5a33c9c9112a9fdf9000c6"
+      },
+      "result": {
+        "file": "WCP.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "cb9d9556fdffd79014037440fdee16a62382ca1aa3b73ea32b13d2e657c8e775"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 67,
+        "REJECTED": 11
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 4,
+        "REGIME_HISTORY_INSUFFICIENT": 6,
+        "ATR_UNAVAILABLE": 4,
+        "INSUFFICIENT_BARS": 4,
+        "INVALID_ENTRY_STOP_TARGET": 4,
+        "SIGNAL_BELOW_THRESHOLD": 2,
+        "SCORE_INELIGIBLE": 5,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 11,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "BTE.TO",
+      "variant": "v39-research-fixed-2r",
+      "targetR": 2,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTE.TO.dataset.json",
+        "sha256": "81cd792fb9537d62bd06712122bf1536a68ef11af280d0e6d107b66b706ca745"
+      },
+      "result": {
+        "file": "BTE.TO.v39-research-fixed-2r.result.json",
+        "sha256": "19a4bde955cf0c6679cb9f095041479c20831be3edea3d329940a7ea5ca1b8f8"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2R",
+      "counts": {
+        "NO_SIGNAL": 73,
+        "REJECTED": 5
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "ATR_UNAVAILABLE": 1,
+        "INSUFFICIENT_BARS": 1,
+        "INVALID_ENTRY_STOP_TARGET": 1,
+        "SCORE_INELIGIBLE": 3,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    },
+    {
+      "symbol": "BTE.TO",
+      "variant": "v39-research-fixed-2_25r",
+      "targetR": 2.25,
+      "status": "SUCCESS",
+      "dataset": {
+        "file": "BTE.TO.dataset.json",
+        "sha256": "81cd792fb9537d62bd06712122bf1536a68ef11af280d0e6d107b66b706ca745"
+      },
+      "result": {
+        "file": "BTE.TO.v39-research-fixed-2_25r.result.json",
+        "sha256": "46157824d596fb6eeefabe28c485a2b824f893edcfa6314eb6bd226e180aeceb"
+      },
+      "exitPolicyId": "RESEARCH_FIXED_2_25R",
+      "counts": {
+        "NO_SIGNAL": 73,
+        "REJECTED": 5
+      },
+      "reasons": {
+        "PLAN_INPUT_UNAVAILABLE": 1,
+        "REGIME_HISTORY_INSUFFICIENT": 2,
+        "ATR_UNAVAILABLE": 1,
+        "INSUFFICIENT_BARS": 1,
+        "INVALID_ENTRY_STOP_TARGET": 1,
+        "SCORE_INELIGIBLE": 3,
+        "ENTRY_AFTER_FORCED_EXIT_CUTOFF": 1,
+        "ENTRY_OUTSIDE_SESSION_WINDOW": 1
+      },
+      "summary": {
+        "barsProcessed": 78,
+        "trades": 0,
+        "closedTrades": 0,
+        "wins": 0,
+        "losses": 0,
+        "rejectedEntries": 5,
+        "endingCash": "100000.0000",
+        "endingEquity": "100000.0000",
+        "realizedPnl": "0.0000",
+        "unrealizedPnl": "0.0000",
+        "commissions": "0.0000",
+        "pendingEntry": false
+      }
+    }
+  ],
+  "failures": []
+}

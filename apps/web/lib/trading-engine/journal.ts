@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 
@@ -68,7 +69,7 @@ export type JournalEntryInput = {
 };
 
 export async function recordEngineJournalEntry(input: JournalEntryInput): Promise<EngineJournalEntryRecord> {
-  return db().engineJournalEntry.upsert({
+  const args = {
     where: { idempotencyKey: input.idempotencyKey },
     create: {
       userId: input.userId,
@@ -89,7 +90,15 @@ export async function recordEngineJournalEntry(input: JournalEntryInput): Promis
     },
     update: {},
     select: { id: true, idempotencyKey: true, eventType: true },
-  } as never) as Promise<EngineJournalEntryRecord>;
+  };
+
+  // Empty-update upserts can race on insert; retry once to read the winner.
+  // Keep this outside interactive transactions, which a SQL error aborts.
+  try { return await db().engineJournalEntry.upsert(args); }
+  catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    return db().engineJournalEntry.upsert(args);
+  }
 }
 
 export function calculateTradeJournalMetrics(input: {

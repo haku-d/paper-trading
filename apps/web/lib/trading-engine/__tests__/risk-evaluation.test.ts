@@ -4,7 +4,7 @@ import {
   RISK_REJECTION_REASON_CODES,
   RiskEvaluationInput,
 } from "@/lib/trading-engine/risk-policy";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2 } from "@/lib/trading-engine/trading-profile";
 
 const baseInput: RiskEvaluationInput = {
   candidate: {
@@ -82,6 +82,41 @@ describe("evaluateRiskDecision", () => {
       policyVersionId: RISK_POLICY_VERSION_ID,
       expiresAt: "2026-08-31T14:10:01.000Z",
     });
+  });
+
+  it("preserves v1 percent sizing even when an optional absolute cap is present", () => {
+    const decision = evaluate({
+      profile: { ...DEFAULT_TRADING_PROFILE, risk: { ...DEFAULT_TRADING_PROFILE.risk, absoluteRiskPerTradeCad: 15 } },
+    });
+    expect(decision).toMatchObject({ outcome: "APPROVE", approvedQty: "833", riskAmount: "249.9000" });
+  });
+
+  it.each([
+    [15, 0.25, "50", "15.0000"],
+    [17.05, 0.25, "56", "16.8000"],
+    [15, 0.009, "30", "9.0000"],
+  ])("caps v2 risk at min(CAD %s, equity percent %s)", (absoluteRiskPerTradeCad, riskPerTradePct, approvedQty, riskAmount) => {
+    const profile = {
+      ...DEFAULT_TRADING_PROFILE_V2,
+      risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad, riskPerTradePct },
+    };
+    const decision = evaluate({ profile });
+    expect(decision).toMatchObject({ outcome: "APPROVE", approvedQty, riskAmount, profileVersionId: profile.profileVersionId });
+  });
+
+  it.each([undefined, 0, -1, NaN, Infinity, "15"])("rejects a malformed v2 absolute cap %s without falling back to v1", (absoluteRiskPerTradeCad) => {
+    const decision = evaluateRiskDecision({
+      ...baseInput,
+      profile: { ...DEFAULT_TRADING_PROFILE_V2, risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad } },
+    });
+    expect(decision).toMatchObject({ outcome: "REJECT", reasonCodes: [RISK_REJECTION_REASON_CODES.proposedTradeInvalid] });
+  });
+
+  it("rejects v2 when its absolute cap cannot fund one share of risk", () => {
+    const decision = evaluate({
+      profile: { ...DEFAULT_TRADING_PROFILE_V2, risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad: 0.29 } },
+    });
+    expect(decision).toMatchObject({ outcome: "REJECT", reasonCodes: [RISK_REJECTION_REASON_CODES.quantityRoundsToZero] });
   });
 
   it("approves at exact default hard-limit boundaries", () => {

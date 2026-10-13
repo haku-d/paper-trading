@@ -40,6 +40,7 @@ function seedSession() {
     timezone: "America/Toronto",
     sessionDate: "2026-01-15",
     status: "OPEN",
+    reason: null,
     isMarketDay: true,
     isOpen: true,
     isEarlyClose: false,
@@ -89,6 +90,22 @@ describe("consecutive-loss-monitor: monitorAccountConsecutiveLosses", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     seedSession();
+  });
+
+  it.each([
+    ["2026-01-15T15:30:00.000Z", "2026-01-15"],
+    ["2026-01-16T00:30:00.000Z", "2026-01-15"],
+    ["2026-09-22T00:30:00.000Z", "2026-09-21"],
+  ])("queries the Toronto calendar day at UTC midnight for %s", async (timestamp, sessionDate) => {
+    const calendar = await vi.importActual<typeof import("@/lib/trading-engine/xtse-calendar")>("@/lib/trading-engine/xtse-calendar");
+    const now = new Date(timestamp);
+    getXtseSessionMock.mockReturnValueOnce(calendar.getXtseSession(now));
+    seedRiskState(0);
+    expect(await monitorAccountConsecutiveLosses({ accountId: "acct-1", now })).toMatchObject({ outcome: "OK" });
+    expect(marketSessionFindFirstMock).toHaveBeenCalledWith({
+      where: { venue: "XTSE", sessionDate: new Date(`${sessionDate}T00:00:00.000Z`) },
+      select: { id: true },
+    });
   });
 
   it("R-17 example: 3 consecutive losses → HALT, even if daily P&L not at -$100", async () => {
@@ -168,11 +185,11 @@ describe("consecutive-loss-monitor: monitorAccountConsecutiveLosses", () => {
     expect(killSwitchCreateMock).not.toHaveBeenCalled();
   });
 
-  it("respects custom threshold", async () => {
+  it("halts exactly at a custom threshold", async () => {
     seedRiskState(5);
     const result = await monitorAccountConsecutiveLosses({ accountId: "acct-1", threshold: 5, now: TRADING_NOW });
-    expect(result.outcome).toBe("OK");
-    if (result.outcome === "OK") {
+    expect(result.outcome).toBe("HALTED");
+    if (result.outcome === "HALTED") {
       expect(result.consecutiveLosses).toBe(5);
       expect(result.threshold).toBe(5);
     }

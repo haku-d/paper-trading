@@ -4,22 +4,39 @@ import type { TradeCandidateSignal } from "./trade-candidate-markers";
 import { calculateChartAtr14 } from "./chart-entry-volatility";
 import { ema as emaForRegime } from "./continuation-gate";
 
+/**
+ * Callers supply completed, chronological bars; this contract has no clock or
+ * interval metadata with which to independently establish candle completion.
+ * Features use only bars at/before the signal. A matching trigger bar's close
+ * anchors ATR% and trend for every strength, so quote drift is not momentum.
+ * Without that bar, quote.price is the fallback reference. The executable
+ * quote remains separate for spread; price-chase validation belongs upstream.
+ */
 export function buildV2ScoreInput(
   signal: TradeCandidateSignal,
   bars: Bar[],
   quote: Quote,
 ): MomentumScoreInput {
-  const atrPct = calculateChartAtr14(bars) ?? 0;
-  // Preserve the original runner's fractional ATR input, including its
-  // inherited mismatch with computeMomentumScore's percentage-point thresholds.
-  const atrPctFrac = atrPct > 0 ? atrPct / quote.price : 0;
+  bars = bars.filter((bar) => bar.time <= signal.time);
+  const triggerBar = bars.find((bar) => bar.time === signal.time);
+  const referencePrice = triggerBar ? triggerBar.close : quote.price;
+  const atrPrice = calculateChartAtr14(bars);
+  // Convert price amount to percentage points exactly once at this boundary.
+  const percentagePoints = atrPrice !== null && Number.isFinite(atrPrice) && atrPrice > 0 &&
+    Number.isFinite(referencePrice) && referencePrice > 0
+    ? (atrPrice / referencePrice) * 100
+    : null;
+  const atrPct = percentagePoints !== null && Number.isFinite(percentagePoints) && percentagePoints > 0
+    ? percentagePoints
+    : null;
 
   // Compute EMAs (using continuation-gate's ema function for consistency).
   const closes = bars.map((b) => b.close);
   const ema20 = emaForRegime(closes, 20);
   const ema50 = emaForRegime(closes, 50);
 
-  // RVOL: a simple approximation — current 5-min bar volume vs average.
+  // RVOL: trigger-prefix latest volume / last <=20-bar average, including
+  // the trigger bar in the denominator (unchanged ATR-only experiment policy).
   const recentVolumes = bars.slice(-20).map((b) => b.volume);
   const avgVol = recentVolumes.length > 0
     ? recentVolumes.reduce((s, v) => s + v, 0) / recentVolumes.length
@@ -35,8 +52,8 @@ export function buildV2ScoreInput(
   // Determine trend components.
   // VWAP is approximated as a session running average (proxy).
   const vwapProxy = computeSessionVwap(bars);
-  const priceAboveVwap = vwapProxy !== null ? quote.price > vwapProxy : false;
-  const priceAboveEma20 = quote.price > ema20;
+  const priceAboveVwap = vwapProxy !== null ? referencePrice > vwapProxy : false;
+  const priceAboveEma20 = referencePrice > ema20;
   const ema20AboveEma50 = ema20 > ema50;
 
   // Trigger candle: bullish if close > open.
@@ -47,7 +64,7 @@ export function buildV2ScoreInput(
   // Structure: all four conditions default to true for now; runner
   // should refine based on actual market structure.
   return {
-    atrPct: atrPctFrac,
+    atrPct,
     rvol,
     trend: {
       priceAboveVwap,

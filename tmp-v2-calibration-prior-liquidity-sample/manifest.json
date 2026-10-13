@@ -1,0 +1,54 @@
+{
+  "status": "COMPLETE",
+  "artifactSha256": {
+    "declaration.json": "00327d3c8823568dc059f859faa40b0a3c0568d1c14224c17cf489faa05fab6a",
+    "selection.json": "2477c1447a775c88f443133d3540829b2dad95db941e38614247f26f03c3eccd",
+    "sample-protocol.json": "842d719aa4c0216a2d7cd7c1a9df753f8a12b5518ba39538d471d5c75620d010",
+    "coverage.json": "06715572fa5034196c78eb70fdd6c0631510dc88cbb84fc86d780ac4d42e3723"
+  },
+  "originalArchive": "tmp-v2-calibration-development-data",
+  "originalManifestSha256": "dd55519f6de93c4b16ef6104d38348a074eb049e6ae33a77d312ea409362be2f",
+  "sources": [
+    {
+      "file": "apps/web/scripts/select-v2-calibration-liquidity-sample.ts",
+      "sha256": "fa402f32eca4c510c7a67bb74d1fa9182b6437daf6802f91a425b6c0d4d87f95"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-calibration-liquidity-archive.ts",
+      "sha256": "0dd24f0128be989a15fdf125a15e74bf962b142f76b3d1d94b00cefa241fca02"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-calibration-liquidity-sample.ts",
+      "sha256": "ea661f4269e85d8900b851f85b58c4706581f9fb22af0119b10a968431464010"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-replay-data-contracts.ts",
+      "sha256": "f5b13df71badf07211fc7f9ec6276374b7fab521cd23096ad8247ee7a7969460"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+      "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+      "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/xtse-calendar.ts",
+      "sha256": "2d10640225ed2546f017f78061198f9d98b787198df8ceb70feb575b7fada6de"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile.ts",
+      "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+      "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+    }
+  ],
+  "selectionStatus": "SELECTED",
+  "eligibleSymbolCount": 47,
+  "fullWindowComplete": false,
+  "sweepAllowed": false,
+  "ranking": null
+}

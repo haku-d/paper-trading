@@ -1,0 +1,1955 @@
+{
+  "schemaVersion": "v2-calibration-development-protocol.v1",
+  "classification": "EXPLORATORY_SELECTED_SAMPLE_DEVELOPMENT_NOT_VALIDATION",
+  "declaredAt": "2026-10-13T06:15:48.726Z",
+  "initialBalance": "100000",
+  "dates": [
+    "2026-08-24",
+    "2026-08-25",
+    "2026-08-26",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-31",
+    "2026-09-01",
+    "2026-09-02",
+    "2026-09-03",
+    "2026-09-04",
+    "2026-09-08",
+    "2026-09-09",
+    "2026-09-10",
+    "2026-09-11",
+    "2026-09-14",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-17",
+    "2026-09-18",
+    "2026-09-21",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-05",
+    "2026-10-06"
+  ],
+  "symbols": [
+    "ABX.TO",
+    "AC.TO",
+    "AG.TO",
+    "AP-UN.TO",
+    "AQN.TO",
+    "ARG.TO",
+    "ATD.TO",
+    "ATH.TO",
+    "ATZ.TO",
+    "BAM.TO",
+    "BB.TO",
+    "BCE.TO",
+    "BMO.TO",
+    "BN.TO",
+    "BNS.TO",
+    "BTE.TO",
+    "BTO.TO",
+    "CJ.TO",
+    "CM.TO",
+    "CNQ.TO",
+    "CS.TO",
+    "CU.TO",
+    "CVE.TO",
+    "CVO.TO",
+    "CVVY.TO",
+    "DIAM.TO",
+    "DML.TO",
+    "DND.TO",
+    "DPM.TO",
+    "DSV.TO",
+    "EDR.TO",
+    "EFN.TO",
+    "EMA.TO",
+    "ENB.TO",
+    "EQX.TO",
+    "FF.TO",
+    "FM.TO",
+    "FTG.TO",
+    "FTS.TO",
+    "GENM.TO",
+    "GLO.TO",
+    "GRGD.TO",
+    "HBM.TO",
+    "HIVE.TO",
+    "HMMC.TO",
+    "HR-UN.TO",
+    "HSLV.TO",
+    "HSTR.TO",
+    "HUT.TO",
+    "IMG.TO",
+    "IVN.TO",
+    "K.TO",
+    "KEEL.TO",
+    "KEY.TO",
+    "KNT.TO",
+    "L.TO",
+    "LAC.TO",
+    "LGD.TO",
+    "LUG.TO",
+    "LUN.TO",
+    "MFC.TO",
+    "NG.TO",
+    "NPI.TO",
+    "NTR.TO",
+    "NXE.TO",
+    "OGC.TO",
+    "OM.TO",
+    "ORE.TO",
+    "OTEX.TO",
+    "PAAS.TO",
+    "POW.TO",
+    "PPL.TO",
+    "QBR-B.TO",
+    "QSR.TO",
+    "RBA.TO",
+    "RCI-B.TO",
+    "RY.TO",
+    "S.TO",
+    "SCZ.TO",
+    "SHOP.TO",
+    "SLVR.TO",
+    "SSRM.TO",
+    "SU.TO",
+    "T.TO",
+    "TA.TO",
+    "TD.TO",
+    "TECK-B.TO",
+    "TKO.TO",
+    "TLG.TO",
+    "TLRY.TO",
+    "TOU.TO",
+    "TRP.TO",
+    "TSK.TO",
+    "TVE.TO",
+    "VET.TO",
+    "WCP.TO"
+  ],
+  "benchmarkSymbol": "XIU.TO",
+  "baseProfileFile": "tmp-v2-post-migration-replay-2026-10-07/v39-research-fixed-2r.profile.json",
+  "baseProfileSha256": "a4c410786f1d1624f90fbf65ee8c4986cfacef0b0f258dcc27334e3ffc8cfabd",
+  "requests": [
+    {
+      "id": "request-001",
+      "role": "symbolIntraday",
+      "symbol": "ABX.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-002",
+      "role": "symbolDaily",
+      "symbol": "ABX.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-003",
+      "role": "symbolIntraday",
+      "symbol": "AC.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-004",
+      "role": "symbolDaily",
+      "symbol": "AC.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-005",
+      "role": "symbolIntraday",
+      "symbol": "AG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-006",
+      "role": "symbolDaily",
+      "symbol": "AG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-007",
+      "role": "symbolIntraday",
+      "symbol": "AP-UN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-008",
+      "role": "symbolDaily",
+      "symbol": "AP-UN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-009",
+      "role": "symbolIntraday",
+      "symbol": "AQN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-010",
+      "role": "symbolDaily",
+      "symbol": "AQN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-011",
+      "role": "symbolIntraday",
+      "symbol": "ARG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-012",
+      "role": "symbolDaily",
+      "symbol": "ARG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-013",
+      "role": "symbolIntraday",
+      "symbol": "ATD.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-014",
+      "role": "symbolDaily",
+      "symbol": "ATD.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-015",
+      "role": "symbolIntraday",
+      "symbol": "ATH.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-016",
+      "role": "symbolDaily",
+      "symbol": "ATH.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-017",
+      "role": "symbolIntraday",
+      "symbol": "ATZ.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-018",
+      "role": "symbolDaily",
+      "symbol": "ATZ.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-019",
+      "role": "symbolIntraday",
+      "symbol": "BAM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-020",
+      "role": "symbolDaily",
+      "symbol": "BAM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-021",
+      "role": "symbolIntraday",
+      "symbol": "BB.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-022",
+      "role": "symbolDaily",
+      "symbol": "BB.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-023",
+      "role": "symbolIntraday",
+      "symbol": "BCE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-024",
+      "role": "symbolDaily",
+      "symbol": "BCE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-025",
+      "role": "symbolIntraday",
+      "symbol": "BMO.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-026",
+      "role": "symbolDaily",
+      "symbol": "BMO.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-027",
+      "role": "symbolIntraday",
+      "symbol": "BN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-028",
+      "role": "symbolDaily",
+      "symbol": "BN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-029",
+      "role": "symbolIntraday",
+      "symbol": "BNS.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-030",
+      "role": "symbolDaily",
+      "symbol": "BNS.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-031",
+      "role": "symbolIntraday",
+      "symbol": "BTE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-032",
+      "role": "symbolDaily",
+      "symbol": "BTE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-033",
+      "role": "symbolIntraday",
+      "symbol": "BTO.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-034",
+      "role": "symbolDaily",
+      "symbol": "BTO.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-035",
+      "role": "symbolIntraday",
+      "symbol": "CJ.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-036",
+      "role": "symbolDaily",
+      "symbol": "CJ.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-037",
+      "role": "symbolIntraday",
+      "symbol": "CM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-038",
+      "role": "symbolDaily",
+      "symbol": "CM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-039",
+      "role": "symbolIntraday",
+      "symbol": "CNQ.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-040",
+      "role": "symbolDaily",
+      "symbol": "CNQ.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-041",
+      "role": "symbolIntraday",
+      "symbol": "CS.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-042",
+      "role": "symbolDaily",
+      "symbol": "CS.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-043",
+      "role": "symbolIntraday",
+      "symbol": "CU.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-044",
+      "role": "symbolDaily",
+      "symbol": "CU.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-045",
+      "role": "symbolIntraday",
+      "symbol": "CVE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-046",
+      "role": "symbolDaily",
+      "symbol": "CVE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-047",
+      "role": "symbolIntraday",
+      "symbol": "CVO.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-048",
+      "role": "symbolDaily",
+      "symbol": "CVO.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-049",
+      "role": "symbolIntraday",
+      "symbol": "CVVY.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-050",
+      "role": "symbolDaily",
+      "symbol": "CVVY.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-051",
+      "role": "symbolIntraday",
+      "symbol": "DIAM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-052",
+      "role": "symbolDaily",
+      "symbol": "DIAM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-053",
+      "role": "symbolIntraday",
+      "symbol": "DML.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-054",
+      "role": "symbolDaily",
+      "symbol": "DML.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-055",
+      "role": "symbolIntraday",
+      "symbol": "DND.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-056",
+      "role": "symbolDaily",
+      "symbol": "DND.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-057",
+      "role": "symbolIntraday",
+      "symbol": "DPM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-058",
+      "role": "symbolDaily",
+      "symbol": "DPM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-059",
+      "role": "symbolIntraday",
+      "symbol": "DSV.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-060",
+      "role": "symbolDaily",
+      "symbol": "DSV.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-061",
+      "role": "symbolIntraday",
+      "symbol": "EDR.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-062",
+      "role": "symbolDaily",
+      "symbol": "EDR.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-063",
+      "role": "symbolIntraday",
+      "symbol": "EFN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-064",
+      "role": "symbolDaily",
+      "symbol": "EFN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-065",
+      "role": "symbolIntraday",
+      "symbol": "EMA.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-066",
+      "role": "symbolDaily",
+      "symbol": "EMA.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-067",
+      "role": "symbolIntraday",
+      "symbol": "ENB.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-068",
+      "role": "symbolDaily",
+      "symbol": "ENB.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-069",
+      "role": "symbolIntraday",
+      "symbol": "EQX.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-070",
+      "role": "symbolDaily",
+      "symbol": "EQX.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-071",
+      "role": "symbolIntraday",
+      "symbol": "FF.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-072",
+      "role": "symbolDaily",
+      "symbol": "FF.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-073",
+      "role": "symbolIntraday",
+      "symbol": "FM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-074",
+      "role": "symbolDaily",
+      "symbol": "FM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-075",
+      "role": "symbolIntraday",
+      "symbol": "FTG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-076",
+      "role": "symbolDaily",
+      "symbol": "FTG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-077",
+      "role": "symbolIntraday",
+      "symbol": "FTS.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-078",
+      "role": "symbolDaily",
+      "symbol": "FTS.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-079",
+      "role": "symbolIntraday",
+      "symbol": "GENM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-080",
+      "role": "symbolDaily",
+      "symbol": "GENM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-081",
+      "role": "symbolIntraday",
+      "symbol": "GLO.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-082",
+      "role": "symbolDaily",
+      "symbol": "GLO.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-083",
+      "role": "symbolIntraday",
+      "symbol": "GRGD.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-084",
+      "role": "symbolDaily",
+      "symbol": "GRGD.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-085",
+      "role": "symbolIntraday",
+      "symbol": "HBM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-086",
+      "role": "symbolDaily",
+      "symbol": "HBM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-087",
+      "role": "symbolIntraday",
+      "symbol": "HIVE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-088",
+      "role": "symbolDaily",
+      "symbol": "HIVE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-089",
+      "role": "symbolIntraday",
+      "symbol": "HMMC.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-090",
+      "role": "symbolDaily",
+      "symbol": "HMMC.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-091",
+      "role": "symbolIntraday",
+      "symbol": "HR-UN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-092",
+      "role": "symbolDaily",
+      "symbol": "HR-UN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-093",
+      "role": "symbolIntraday",
+      "symbol": "HSLV.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-094",
+      "role": "symbolDaily",
+      "symbol": "HSLV.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-095",
+      "role": "symbolIntraday",
+      "symbol": "HSTR.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-096",
+      "role": "symbolDaily",
+      "symbol": "HSTR.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-097",
+      "role": "symbolIntraday",
+      "symbol": "HUT.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-098",
+      "role": "symbolDaily",
+      "symbol": "HUT.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-099",
+      "role": "symbolIntraday",
+      "symbol": "IMG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-100",
+      "role": "symbolDaily",
+      "symbol": "IMG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-101",
+      "role": "symbolIntraday",
+      "symbol": "IVN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-102",
+      "role": "symbolDaily",
+      "symbol": "IVN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-103",
+      "role": "symbolIntraday",
+      "symbol": "K.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-104",
+      "role": "symbolDaily",
+      "symbol": "K.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-105",
+      "role": "symbolIntraday",
+      "symbol": "KEEL.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-106",
+      "role": "symbolDaily",
+      "symbol": "KEEL.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-107",
+      "role": "symbolIntraday",
+      "symbol": "KEY.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-108",
+      "role": "symbolDaily",
+      "symbol": "KEY.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-109",
+      "role": "symbolIntraday",
+      "symbol": "KNT.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-110",
+      "role": "symbolDaily",
+      "symbol": "KNT.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-111",
+      "role": "symbolIntraday",
+      "symbol": "L.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-112",
+      "role": "symbolDaily",
+      "symbol": "L.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-113",
+      "role": "symbolIntraday",
+      "symbol": "LAC.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-114",
+      "role": "symbolDaily",
+      "symbol": "LAC.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-115",
+      "role": "symbolIntraday",
+      "symbol": "LGD.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-116",
+      "role": "symbolDaily",
+      "symbol": "LGD.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-117",
+      "role": "symbolIntraday",
+      "symbol": "LUG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-118",
+      "role": "symbolDaily",
+      "symbol": "LUG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-119",
+      "role": "symbolIntraday",
+      "symbol": "LUN.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-120",
+      "role": "symbolDaily",
+      "symbol": "LUN.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-121",
+      "role": "symbolIntraday",
+      "symbol": "MFC.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-122",
+      "role": "symbolDaily",
+      "symbol": "MFC.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-123",
+      "role": "symbolIntraday",
+      "symbol": "NG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-124",
+      "role": "symbolDaily",
+      "symbol": "NG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-125",
+      "role": "symbolIntraday",
+      "symbol": "NPI.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-126",
+      "role": "symbolDaily",
+      "symbol": "NPI.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-127",
+      "role": "symbolIntraday",
+      "symbol": "NTR.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-128",
+      "role": "symbolDaily",
+      "symbol": "NTR.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-129",
+      "role": "symbolIntraday",
+      "symbol": "NXE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-130",
+      "role": "symbolDaily",
+      "symbol": "NXE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-131",
+      "role": "symbolIntraday",
+      "symbol": "OGC.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-132",
+      "role": "symbolDaily",
+      "symbol": "OGC.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-133",
+      "role": "symbolIntraday",
+      "symbol": "OM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-134",
+      "role": "symbolDaily",
+      "symbol": "OM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-135",
+      "role": "symbolIntraday",
+      "symbol": "ORE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-136",
+      "role": "symbolDaily",
+      "symbol": "ORE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-137",
+      "role": "symbolIntraday",
+      "symbol": "OTEX.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-138",
+      "role": "symbolDaily",
+      "symbol": "OTEX.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-139",
+      "role": "symbolIntraday",
+      "symbol": "PAAS.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-140",
+      "role": "symbolDaily",
+      "symbol": "PAAS.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-141",
+      "role": "symbolIntraday",
+      "symbol": "POW.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-142",
+      "role": "symbolDaily",
+      "symbol": "POW.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-143",
+      "role": "symbolIntraday",
+      "symbol": "PPL.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-144",
+      "role": "symbolDaily",
+      "symbol": "PPL.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-145",
+      "role": "symbolIntraday",
+      "symbol": "QBR-B.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-146",
+      "role": "symbolDaily",
+      "symbol": "QBR-B.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-147",
+      "role": "symbolIntraday",
+      "symbol": "QSR.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-148",
+      "role": "symbolDaily",
+      "symbol": "QSR.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-149",
+      "role": "symbolIntraday",
+      "symbol": "RBA.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-150",
+      "role": "symbolDaily",
+      "symbol": "RBA.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-151",
+      "role": "symbolIntraday",
+      "symbol": "RCI-B.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-152",
+      "role": "symbolDaily",
+      "symbol": "RCI-B.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-153",
+      "role": "symbolIntraday",
+      "symbol": "RY.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-154",
+      "role": "symbolDaily",
+      "symbol": "RY.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-155",
+      "role": "symbolIntraday",
+      "symbol": "S.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-156",
+      "role": "symbolDaily",
+      "symbol": "S.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-157",
+      "role": "symbolIntraday",
+      "symbol": "SCZ.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-158",
+      "role": "symbolDaily",
+      "symbol": "SCZ.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-159",
+      "role": "symbolIntraday",
+      "symbol": "SHOP.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-160",
+      "role": "symbolDaily",
+      "symbol": "SHOP.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-161",
+      "role": "symbolIntraday",
+      "symbol": "SLVR.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-162",
+      "role": "symbolDaily",
+      "symbol": "SLVR.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-163",
+      "role": "symbolIntraday",
+      "symbol": "SSRM.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-164",
+      "role": "symbolDaily",
+      "symbol": "SSRM.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-165",
+      "role": "symbolIntraday",
+      "symbol": "SU.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-166",
+      "role": "symbolDaily",
+      "symbol": "SU.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-167",
+      "role": "symbolIntraday",
+      "symbol": "T.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-168",
+      "role": "symbolDaily",
+      "symbol": "T.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-169",
+      "role": "symbolIntraday",
+      "symbol": "TA.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-170",
+      "role": "symbolDaily",
+      "symbol": "TA.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-171",
+      "role": "symbolIntraday",
+      "symbol": "TD.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-172",
+      "role": "symbolDaily",
+      "symbol": "TD.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-173",
+      "role": "symbolIntraday",
+      "symbol": "TECK-B.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-174",
+      "role": "symbolDaily",
+      "symbol": "TECK-B.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-175",
+      "role": "symbolIntraday",
+      "symbol": "TKO.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-176",
+      "role": "symbolDaily",
+      "symbol": "TKO.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-177",
+      "role": "symbolIntraday",
+      "symbol": "TLG.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-178",
+      "role": "symbolDaily",
+      "symbol": "TLG.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-179",
+      "role": "symbolIntraday",
+      "symbol": "TLRY.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-180",
+      "role": "symbolDaily",
+      "symbol": "TLRY.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-181",
+      "role": "symbolIntraday",
+      "symbol": "TOU.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-182",
+      "role": "symbolDaily",
+      "symbol": "TOU.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-183",
+      "role": "symbolIntraday",
+      "symbol": "TRP.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-184",
+      "role": "symbolDaily",
+      "symbol": "TRP.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-185",
+      "role": "symbolIntraday",
+      "symbol": "TSK.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-186",
+      "role": "symbolDaily",
+      "symbol": "TSK.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-187",
+      "role": "symbolIntraday",
+      "symbol": "TVE.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-188",
+      "role": "symbolDaily",
+      "symbol": "TVE.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-189",
+      "role": "symbolIntraday",
+      "symbol": "VET.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-190",
+      "role": "symbolDaily",
+      "symbol": "VET.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-191",
+      "role": "symbolIntraday",
+      "symbol": "WCP.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-192",
+      "role": "symbolDaily",
+      "symbol": "WCP.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-193",
+      "role": "benchmarkIntraday",
+      "symbol": "XIU.TO",
+      "interval": "5m",
+      "period1": 1787578200,
+      "period2": 1791316800
+    },
+    {
+      "id": "request-194",
+      "role": "benchmarkDaily",
+      "symbol": "XIU.TO",
+      "interval": "1d",
+      "period1": 1774618200,
+      "period2": 1791316800
+    }
+  ],
+  "universe": {
+    "file": "tmp-v2-market-scan-2026-10-07/universe.json",
+    "sha256": "b773f83e9d4d396855b73c278b89f8d12272fb88e345e03ffd5b6e0f54bd6339",
+    "recordedDiscoveryAt": "2026-10-13T01:38:01.419Z",
+    "classification": "CURRENT_DISCOVERY_LIST_NOT_POINT_IN_TIME_OCT7_UNIVERSE",
+    "selection": "All 96 archived discovery names; no exclusion by past replay coverage, gate results, price or profitability",
+    "limitations": "Current activity/gainer sample, not historical exchange membership; selection and survivorship bias"
+  },
+  "temporalScope": {
+    "start": "2026-08-24",
+    "end": "2026-10-06",
+    "role": "ALL_EXPOSED_RETROSPECTIVE_DEVELOPMENT",
+    "independentValidation": null,
+    "historicalHoldout": null,
+    "diagnosticsExcluded": [
+      "2026-10-07",
+      "2026-10-09"
+    ]
+  },
+  "prospectiveHoldout": {
+    "status": "NOT_STARTED_NO_FROZEN_CANDIDATE",
+    "rule": "Predeclare exact dates and membership capture after implementation/candidate freeze, before outcomes; first eligible session must be later than freeze; no deployed activation required",
+    "retuning": "Consumes holdout; requires a new one"
+  },
+  "grid": {
+    "maxCombinations": 24,
+    "variants": [
+      {
+        "id": "calibration-dev-s60-n80-bars6-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars6-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars12-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars12-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars20-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars20-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars6-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars6-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars12-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars12-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars20-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars20-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars6-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars6-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars12-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars12-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars20-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars20-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars6-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars6-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars12-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars12-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars20-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars20-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      }
+    ],
+    "baselineId": "calibration-dev-s75-n80-bars20-stop50",
+    "deduplication": "Identical economic outcomes are one observation; 6/12 bars can coincide because ATR requires 15 candles",
+    "allowedProfilePaths": [
+      "quality.minScoreSupportive",
+      "quality.minScoreNeutral",
+      "scanners.regime.minBarsForClassification",
+      "quality.minStopBps"
+    ],
+    "neutralFixed": 80
+  },
+  "costs": {
+    "file": "tmp-v2-calibration-prerequisites/cost-policy.json",
+    "sha256": "70a660988ab123af0f3416610ca48a26362f0afc87bc4cd594cb9a05160ff138",
+    "baseline": {
+      "slippageBps": 5,
+      "commissionMinCad": 1,
+      "perShareCad": 0.005
+    },
+    "stress": {
+      "slippageBps": 10,
+      "commissionMinCad": 1,
+      "perShareCad": 0.005
+    },
+    "feeClaim": "RESEARCH_ASSUMPTIONS_NOT_VERIFIED_BROKER_FEES",
+    "marketFillSlippage": "COMBINED_SPREAD_IMPACT_PROXY",
+    "targetFill": "EXACT_LIMIT",
+    "bracketPolicy": "TRIGGER_ANCHORED_FILL_RECHECK",
+    "realizedPnl": "NET_COSTS_ALREADY_DEDUCTED_ONCE"
+  },
+  "frozenPolicies": {
+    "targetR": 2,
+    "minRewardRisk": 2,
+    "atrFloorPct": 0.35,
+    "rejectHostile": true,
+    "elevatedGapPremium": 5,
+    "otherSettings": "All other archived baseline policies unchanged, including entry/session windows, price/liquidity, risk and exposure caps, EMA periods and exit model; only explicit fees added"
+  },
+  "coveragePolicy": {
+    "fullSessions": true,
+    "entirePredeclaredSampleRequiredPerDate": true,
+    "entireScheduledWindowRequiredForSweep": true,
+    "noSilentSymbolOrDateDropping": true,
+    "missingDataIsZeroTrade": false,
+    "variantRefetch": false,
+    "adjustedCalendar": "XTSE calendar, not generic weekdays",
+    "missingSpread": "UNKNOWN_NOT_FABRICATED",
+    "missingCorporateEvents": "UNKNOWN_REPLAY_ASSUMPTION_NOT_CERTIFIED_NO_EVENTS"
+  },
+  "selection": {
+    "minimumClosedTrades": 30,
+    "minimumProfitFactorExclusive": 1.2,
+    "minimumNetExpectancyExclusiveCad": 0,
+    "maxDrawdownPct": 5,
+    "admissionCapViolations": 0,
+    "stability": "Prefer nearby stable settings and cost-stress robustness; no one-trade/session domination",
+    "insufficientEvidence": "No candidate; do not force acceptance",
+    "productionRecommendation": "NONE_FROM_EXPLORATORY_DATA_ALONE"
+  },
+  "access": {
+    "archiveOnlyThisIncrement": true,
+    "ranking": "NOT_STARTED",
+    "database": "FORBIDDEN",
+    "activation": "NONE",
+    "paidServicesOrNewKeys": "NONE"
+  }
+}

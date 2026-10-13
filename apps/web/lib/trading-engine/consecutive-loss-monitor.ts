@@ -133,9 +133,10 @@ export async function monitorAccountConsecutiveLosses(input: {
     };
   }
 
-  // Look up the market session row for this session date.
-  const sessionRow = await db().marketSession.findFirst({
-    where: { venue: "XTSE", sessionDate: session.sessionDate },
+  // Persisted calendar days use UTC midnight, not the Toronto open timestamp
+  // or the UTC calendar day of `now`. Prisma requires a DateTime input.
+  const sessionRow = await prisma.marketSession.findFirst({
+    where: { venue: "XTSE", sessionDate: new Date(`${session.sessionDate}T00:00:00.000Z`) },
     select: { id: true },
   });
   if (!sessionRow) {

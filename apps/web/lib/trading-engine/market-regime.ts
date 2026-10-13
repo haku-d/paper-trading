@@ -16,6 +16,7 @@
  * or whenever new bars arrive). The classifier itself is stateless — the same
  * bar stream always produces the same regime.
  */
+import { Decimal } from "@prisma/client/runtime/library";
 import type { V2MarketRegime } from "./pipeline-contracts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,7 +54,7 @@ export type MarketRegimeInput = Readonly<{
   sessionOpenPrice: number;
   /** The current price (typically the latest bar's close). */
   currentPrice: number;
-  /** Negative session-change percent threshold (R-08). Defaults to -0.30%. */
+  /** Negative session-change threshold in percentage points (R-08): -0.3 means -0.30%. */
   negativeSessionChangePct?: number;
 }>;
 
@@ -63,7 +64,7 @@ export const DEFAULT_MARKET_REGIME_CONFIG: Readonly<{
   emaShortPeriod: 20;
   /** EMA long period (closes) — default 50. */
   emaLongPeriod: 50;
-  /** Negative session-change threshold (R-08). */
+  /** Negative session-change threshold in percentage points (R-08): -0.3 means -0.30%. */
   negativeSessionChangePct: -0.3;
   /** Min bars required for classification. */
   minBarsForClassification: 20;
@@ -93,6 +94,7 @@ export type MarketRegimeDecision = Readonly<{
     openingRangeHigh: number | null;
     sessionOpenPrice: number;
     currentPrice: number;
+    /** Fractional session return: -0.003 means -0.30% (not percentage points). */
     sessionChangePct: number;
     barCount: number;
   }>;
@@ -131,7 +133,14 @@ export function classifyMarketRegime(input: MarketRegimeInput): MarketRegimeDeci
   const negativeSessionChangePct = input.negativeSessionChangePct ?? DEFAULT_MARKET_REGIME_CONFIG.negativeSessionChangePct;
 
   const sessionChangePct = computeSessionChangePct(input.currentPrice, input.sessionOpenPrice);
-  const negativeSessionMomentum = sessionChangePct < negativeSessionChangePct;
+  const negativeSessionChangeFraction = new Decimal(negativeSessionChangePct.toString()).div(100);
+  // Compare price deltas in Decimal to keep exact threshold equality non-hostile;
+  // binary subtraction/division can move an equal return below the strict boundary.
+  const negativeSessionMomentum = input.sessionOpenPrice > 0
+    ? new Decimal(input.currentPrice.toString()).minus(input.sessionOpenPrice.toString()).lt(
+        new Decimal(input.sessionOpenPrice.toString()).mul(negativeSessionChangeFraction)
+      )
+    : new Decimal(sessionChangePct.toString()).lt(negativeSessionChangeFraction);
 
   const conditions = evaluateConditions({
     currentPrice: input.currentPrice,
@@ -163,7 +172,7 @@ export function classifyMarketRegime(input: MarketRegimeInput): MarketRegimeDeci
       reasonCodes.push("HOSTILE_TREND_BREAK_NEGATIVE_MOMENTUM");
       reasons.push(
         `Price < VWAP, EMA20 (${input.emaShort.toFixed(2)}) < EMA50 (${input.emaLong.toFixed(2)}), ` +
-        `session change ${(sessionChangePct * 100).toFixed(2)}% < ${(negativeSessionChangePct * 100).toFixed(2)}%`
+        `session change ${(sessionChangePct * 100).toFixed(2)}% < ${negativeSessionChangePct.toFixed(2)}%`
       );
     }
   } else if (conditions.supportive) {
@@ -322,6 +331,7 @@ export function buildMarketRegimeInputFromBars(input: {
   openingRangeBars?: number;
   emaShortPeriod?: number;
   emaLongPeriod?: number;
+  /** Percentage points: -0.3 means -0.30%, matching MarketRegimeInput. */
   negativeSessionChangePct?: number;
   /** Use the most recent bar's open as session open if true. */
   useFirstBarOpenAsSessionOpen?: boolean;

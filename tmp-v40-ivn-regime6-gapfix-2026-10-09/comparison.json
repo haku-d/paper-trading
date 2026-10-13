@@ -1,0 +1,61 @@
+{
+  "classification": "SAME_PROFILE_FROZEN_INPUTS_GAP_GATE_FIX_NO_NETWORK",
+  "dataset": {
+    "file": "tmp-v2-ivn-replay-2026-10-09/IVN.TO.dataset.json",
+    "sha256": "b3784d7bc9ce8b5a3bccf9a050033068330fb00b6b287e1fd227205b6ca98ea4"
+  },
+  "summary": {
+    "barsProcessed": 78,
+    "trades": 0,
+    "closedTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "rejectedEntries": 12,
+    "endingCash": "100000.0000",
+    "endingEquity": "100000.0000",
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000",
+    "commissions": "0.0000",
+    "pendingEntry": false
+  },
+  "changed": [
+    {
+      "time": "2026-10-09T14:45:00.000Z",
+      "decision": "REJECTED",
+      "signal": "candle_pattern_entry",
+      "score": 63,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "REGIME_GATE_FAILED"
+      ]
+    },
+    {
+      "time": "2026-10-09T14:50:00.000Z",
+      "decision": "REJECTED",
+      "signal": "range_expansion",
+      "score": 76,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "ELEVATED_GAP_GATE_FAILED"
+      ]
+    },
+    {
+      "time": "2026-10-09T14:55:00.000Z",
+      "decision": "NO_SIGNAL",
+      "signal": null,
+      "score": null,
+      "regime": "SUPPORTIVE",
+      "reasons": []
+    },
+    {
+      "time": "2026-10-09T15:55:00.000Z",
+      "decision": "REJECTED",
+      "signal": "range_expansion",
+      "score": 68,
+      "regime": "SUPPORTIVE",
+      "reasons": [
+        "REGIME_GATE_FAILED"
+      ]
+    }
+  ]
+}

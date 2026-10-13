@@ -15,10 +15,12 @@ vi.mock("@/lib/trading-engine/trading-profile-repository", () => ({
 import { prisma } from "@/lib/db";
 import { getOrCreateActiveTradingProfile } from "@/lib/trading-engine/trading-profile-repository";
 import { ENGINE_EXCLUSION_REASON_CODES } from "@/lib/trading-engine/pipeline-contracts";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 import {
   buildPointInTimeUniverseSnapshot,
   buildUniverseSnapshotForActiveProfile,
+  UniverseEvaluationInputSchema,
+  EntryRecheckInputSchema,
   persistPointInTimeUniverseSnapshot,
   revalidateUniverseMembershipForEntry,
   type UniverseCandidateInput,
@@ -74,6 +76,27 @@ describe("point-in-time universe snapshots", () => {
     }));
     prismaMock.universeSnapshot.upsert.mockResolvedValue({ id: "snapshot-1" });
     prismaMock.universeMembership.upsert.mockResolvedValue({ id: "membership-1" });
+  });
+
+  it("preserves full v2 in universe and entry-recheck contracts", () => {
+    const input = {
+      userId: "user-1", accountId: "acct-1", sessionId: "session-1", venue: "XTSE",
+      snapshotAt: "2026-09-06T12:45:00.000Z", dataVersion: "provider-session-v2",
+      profile: DEFAULT_TRADING_PROFILE_V2, candidates: [baseCandidate],
+    };
+    const parsed = UniverseEvaluationInputSchema.parse(input);
+    expect(parsed.profile).toEqual(DEFAULT_TRADING_PROFILE_V2);
+    expect(buildPointInTimeUniverseSnapshot(parsed)).toMatchObject({
+      profileVersionId: DEFAULT_TRADING_PROFILE_V2.profileVersionId,
+      thresholdValues: { minMedianDollarVolumeCad: DEFAULT_TRADING_PROFILE_V2.mandate.minMedianDollarVolumeCad },
+    });
+    const recheck = EntryRecheckInputSchema.parse({
+      symbol: baseCandidate.symbol, profile: DEFAULT_TRADING_PROFILE_V2,
+      asOf: input.snapshotAt,
+      quote: { last: 12.6, bid: 12.59, ask: 12.61, tradingState: "ACTIVE", providerTs: input.snapshotAt, receivedAt: input.snapshotAt, qualityStatus: "VALID" },
+    });
+    expect(recheck.profile).toEqual(DEFAULT_TRADING_PROFILE_V2);
+    expect(revalidateUniverseMembershipForEntry(recheck).passed).toBe(true);
   });
 
   it("evaluates profile-sourced mandate thresholds and records measured/threshold values", () => {

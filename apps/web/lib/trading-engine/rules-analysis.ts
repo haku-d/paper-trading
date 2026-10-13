@@ -2,8 +2,8 @@ import { type AnalysisInterval, type AnalyzeStockResponse, type EntryPlannerInpu
 import { type Bar, type NewsItem, type Quote } from "@/lib/market-data/types";
 import {
   DEFAULT_TRADING_PROFILE,
-  resolveTradingProfileSnapshot,
-  type TradingProfileSnapshot,
+  resolveRuntimeTradingProfileSnapshot,
+  type RuntimeTradingProfileSnapshot,
 } from "./trading-profile";
 import { detectCandlestickPatterns, type CandlePatternSignal } from "./candlestick-patterns";
 import { getXtseSession, isXtseEntryWindowOpen } from "./xtse-calendar";
@@ -53,7 +53,7 @@ export interface RulesBasedAnalysisInput {
   planner?: EntryPlannerInput;
   now?: Date;
   hardGateContext?: HardGateContext;
-  tradingProfile?: TradingProfileSnapshot;
+  tradingProfile?: RuntimeTradingProfileSnapshot;
 }
 
 export interface HardGateContext {
@@ -140,8 +140,8 @@ export interface EarlyEntryOverrideDecision {
   riskMultiplier: number;
 }
 
-export function evaluateEarlyEntryOverride(evidence: RulesBasedDecisionEvidence | null | undefined, profileInput?: TradingProfileSnapshot): EarlyEntryOverrideDecision {
-  const profile = resolveTradingProfileSnapshot(profileInput);
+export function evaluateEarlyEntryOverride(evidence: RulesBasedDecisionEvidence | null | undefined, profileInput?: RuntimeTradingProfileSnapshot): EarlyEntryOverrideDecision {
+  const profile = resolveRuntimeTradingProfileSnapshot(profileInput);
   const config = profile.quality.earlyEntry;
   const triggeredSetups = evidence?.setupSignals.filter((signal) => signal.state === "triggered").map((signal) => signal.setup) ?? [];
   const scannerPassed = evidence?.scannerHits.filter((hit) => hit.passed).map((hit) => hit.scanner) ?? [];
@@ -239,12 +239,12 @@ function calculateAtr14(bars: Bar[]): number | null {
   return average(trueRanges.slice(-14));
 }
 
-export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote, profileInput?: TradingProfileSnapshot): EntryPlannerInput | undefined {
+export function deriveDefaultEntryPlanner(bars: Bar[], quote: Quote, profileInput?: RuntimeTradingProfileSnapshot): EntryPlannerInput | undefined {
   const latest = bars.at(-1);
   const currentPrice = quote.price > 0 ? quote.price : latest?.close;
   if (!currentPrice || currentPrice <= 0 || bars.length < 15) return undefined;
 
-  const profile = resolveTradingProfileSnapshot(profileInput);
+  const profile = resolveRuntimeTradingProfileSnapshot(profileInput);
   const atr14 = calculateAtr14(bars);
   const atr = atr14 ?? currentPrice * 0.02;
   const entryPrice = currentPrice;
@@ -399,7 +399,7 @@ function formatCompactNumber(value: number): string {
   return String(value);
 }
 
-export function runMomentumScanner(features: TechnicalFeatures, quote: Quote, profile = DEFAULT_TRADING_PROFILE): ScannerHit {
+export function runMomentumScanner(features: TechnicalFeatures, quote: Quote, profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE): ScannerHit {
   const threshold = profile.scanners.momentum;
   const rvolPass = features.rvol !== null && features.rvol >= threshold.minRvol;
   const aboveVwapAndEma = features.latest.close > features.vwap && features.latest.close > features.ema20;
@@ -452,7 +452,7 @@ function sessionChangeReason(value: number | null, threshold: number): string {
   return `Session change ${round(value, 2)}% is not above +${threshold}%`;
 }
 
-export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: Quote, profile = DEFAULT_TRADING_PROFILE): ScannerHit {
+export function runBreakoutCandidateScanner(features: TechnicalFeatures, quote: Quote, profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE): ScannerHit {
   const threshold = profile.scanners.breakoutCandidate;
   const atr = features.atr14 ?? features.latest.close * 0.02;
   const resistanceLevel = features.priorSessionHigh ?? features.recentResistance;
@@ -546,7 +546,7 @@ function addCandlePatternSupport(signal: SetupSignal, pattern: CandlePatternSign
   };
 }
 
-export function detectSetups(features: TechnicalFeatures, profile = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): SetupSignal[] {
+export function detectSetups(features: TechnicalFeatures, profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): SetupSignal[] {
   const latest = features.latest;
   const previous = features.previous;
   const atr = features.atr14 ?? latest.close * 0.02;
@@ -649,7 +649,7 @@ function isValidBar(bar: Bar): boolean {
 }
 
 export function evaluateDataQuality(input: RulesBasedAnalysisInput, features: TechnicalFeatures | null): DataQualityDecision {
-  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
+  const profile = resolveRuntimeTradingProfileSnapshot(input.tradingProfile);
   const now = input.now ?? new Date();
   const backtest = (input as { backtest?: boolean }).backtest === true;
   const quoteTime = Date.parse(input.quote.updatedAt);
@@ -719,7 +719,7 @@ function isCommonShareInstrument(quote: Quote): boolean {
 }
 
 export function evaluateMandateEligibility(input: RulesBasedAnalysisInput): MandateDecision {
-  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
+  const profile = resolveRuntimeTradingProfileSnapshot(input.tradingProfile);
   const dailyBars = input.dailyBars ?? [];
   const last20DailyBars = dailyBars.slice(-profile.mandate.requiredDailyBars);
   const adv20 = average(last20DailyBars.map((bar) => bar.volume));
@@ -771,7 +771,7 @@ function boundedScore(score: number, max: number): number {
   return Math.max(0, Math.min(max, round(score, 0)));
 }
 
-export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[], profile = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): ScoreCard | null {
+export function scoreTriggeredSetup(features: TechnicalFeatures, scannerHits: ScannerHit[], setupSignals: SetupSignal[], profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE, candlePatterns?: CandlestickPatternEvidence): ScoreCard | null {
   const triggered = setupSignals.filter((signal) => signal.state === "triggered");
   if (triggered.length === 0) return null;
 
@@ -855,7 +855,7 @@ function getSpreadBps(quote: Quote): number | null {
   return midpoint > 0 ? ((quote.askPrice - quote.bidPrice) / midpoint) * 10_000 : null;
 }
 
-function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE, backtest = false): boolean {
+function isEntryWindowOpen(now: Date, profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE, backtest = false): boolean {
   if (backtest) return true;
   return isXtseEntryWindowOpen(
     { now: () => now },
@@ -867,14 +867,14 @@ function isEntryWindowOpen(now: Date, profile = DEFAULT_TRADING_PROFILE, backtes
   );
 }
 
-function inputAllowsMissingSandboxSpread(profile: TradingProfileSnapshot, quote: Quote, hardGateContext?: HardGateContext): boolean {
+function inputAllowsMissingSandboxSpread(profile: RuntimeTradingProfileSnapshot, quote: Quote, hardGateContext?: HardGateContext): boolean {
   return Boolean(hardGateContext?.isSandboxAccount)
     && profile.dataQuality.allowMissingSpreadInSandbox
     && quote.bidPrice == null
     && quote.askPrice == null;
 }
 
-function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile = DEFAULT_TRADING_PROFILE, hardGateContext?: HardGateContext, backtest = false): string[] {
+function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features: TechnicalFeatures, quote: Quote, now: Date, profile: RuntimeTradingProfileSnapshot = DEFAULT_TRADING_PROFILE, hardGateContext?: HardGateContext, backtest = false): string[] {
   const reasons: string[] = [];
   const spreadBps = getSpreadBps(quote);
 
@@ -912,7 +912,7 @@ function evaluatePlannerQuality(planner: EntryPlannerInput | undefined, features
 }
 
 export function evaluateQualityGate(input: RulesBasedAnalysisInput, features: TechnicalFeatures, dataQuality: DataQualityDecision, mandate: MandateDecision, scannerHits: ScannerHit[], setupSignals: SetupSignal[], candlePatterns?: CandlestickPatternEvidence): QualityDecision {
-  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
+  const profile = resolveRuntimeTradingProfileSnapshot(input.tradingProfile);
   const scoreCard = scoreTriggeredSetup(features, scannerHits, setupSignals, profile, candlePatterns);
   const rejectedReasons: string[] = [];
 
@@ -1002,7 +1002,7 @@ function normalizeResistanceLevels(levels: Array<number | null | undefined>, clo
 }
 
 export function generateRulesBasedStockAnalysisWithEvidence(input: RulesBasedAnalysisInput): RulesBasedAnalysisResult {
-  const profile = resolveTradingProfileSnapshot(input.tradingProfile);
+  const profile = resolveRuntimeTradingProfileSnapshot(input.tradingProfile);
   const features = calculateTechnicalFeatures(input.bars, input.quote);
   const generatedAt = (input.now ?? new Date()).toISOString();
 

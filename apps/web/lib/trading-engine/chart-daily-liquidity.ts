@@ -1,6 +1,6 @@
 import type { Bar } from "@/lib/market-data/types";
 import { areChartBarsValid } from "./chart-market-snapshot";
-import type { TradingProfileSnapshot } from "./trading-profile";
+import type { RuntimeTradingProfileSnapshot } from "./trading-profile";
 import { getZonedPartsForTimeZone, XTSE_TIMEZONE } from "./xtse-calendar";
 
 export type ChartDailyLiquidityReason =
@@ -19,7 +19,7 @@ function torontoDateKey(date: Date): number {
 export function evaluateChartDailyLiquidity(input: {
   dailyBars?: readonly Bar[];
   asOf: Date;
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
 }) {
   const bars = input.dailyBars ?? [];
   const requiredCount = input.profile.mandate.requiredDailyBars;

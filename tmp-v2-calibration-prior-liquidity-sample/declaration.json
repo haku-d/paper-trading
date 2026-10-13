@@ -1,0 +1,288 @@
+{
+  "schemaVersion": "v2-calibration-prior-liquidity-declaration.v1",
+  "declaredAt": "2026-10-13T13:49:02.713Z",
+  "classification": "EXPLORATORY_SELECTED_SAMPLE_DEVELOPMENT_NOT_VALIDATION",
+  "originalArchive": "tmp-v2-calibration-development-data",
+  "originalManifestSha256": "dd55519f6de93c4b16ef6104d38348a074eb049e6ae33a77d312ea409362be2f",
+  "originalProtocolSha256": "90be0dfb0cb52f4f94c61928ae55b6c5c2f67a91184a19a0f6847bc2284a802a",
+  "policy": {
+    "sampleSize": 20,
+    "date": "2026-08-24",
+    "priorXtseSessions": 20,
+    "ranking": [
+      "MEDIAN_DAILY_DOLLAR_VOLUME_DESC",
+      "ADV_DESC",
+      "NORMALIZED_SYMBOL_ASC"
+    ],
+    "mandate": {
+      "minPriceCad": 1,
+      "maxPriceCad": 50,
+      "minAdv20Shares": 300000,
+      "minMedianDollarVolumeCad": 2000000,
+      "requiredDailyBars": 20,
+      "exclusionReasons": {
+        "pendingCorporateAction": true,
+        "recentSplitDays": 5,
+        "haltOrResumeAnomaly": true
+      }
+    },
+    "inputs": "ALL96_SYMBOL_DAILY_STREAMS_ONLY_BEFORE_AUG24",
+    "insufficientEligible": "NO_SMALLER_SAMPLE",
+    "replacementOnCoverageFailure": "FORBIDDEN",
+    "coverage": "ENTIRE_SELECTED_SAMPLE_AND_ALL31_DATES_REQUIRED; ORIGINAL_CONSERVATIVE_FULL_STREAM_POLICY",
+    "sampleSizeTuning": "FORBIDDEN_AFTER_VIEWING_COVERAGE"
+  },
+  "grid": {
+    "maxCombinations": 24,
+    "variants": [
+      {
+        "id": "calibration-dev-s60-n80-bars6-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars6-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars12-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars12-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars20-stop30",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s60-n80-bars20-stop50",
+        "minScoreSupportive": 60,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars6-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars6-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars12-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars12-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars20-stop30",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s65-n80-bars20-stop50",
+        "minScoreSupportive": 65,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars6-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars6-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars12-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars12-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars20-stop30",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s70-n80-bars20-stop50",
+        "minScoreSupportive": 70,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars6-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars6-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 6,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars12-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars12-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 12,
+        "minStopBps": 50
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars20-stop30",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 30
+      },
+      {
+        "id": "calibration-dev-s75-n80-bars20-stop50",
+        "minScoreSupportive": 75,
+        "minScoreNeutral": 80,
+        "minBarsForClassification": 20,
+        "minStopBps": 50
+      }
+    ],
+    "baselineId": "calibration-dev-s75-n80-bars20-stop50",
+    "deduplication": "Identical economic outcomes are one observation; 6/12 bars can coincide because ATR requires 15 candles",
+    "allowedProfilePaths": [
+      "quality.minScoreSupportive",
+      "quality.minScoreNeutral",
+      "scanners.regime.minBarsForClassification",
+      "quality.minStopBps"
+    ],
+    "neutralFixed": 80
+  },
+  "costs": {
+    "file": "tmp-v2-calibration-prerequisites/cost-policy.json",
+    "sha256": "70a660988ab123af0f3416610ca48a26362f0afc87bc4cd594cb9a05160ff138",
+    "baseline": {
+      "slippageBps": 5,
+      "commissionMinCad": 1,
+      "perShareCad": 0.005
+    },
+    "stress": {
+      "slippageBps": 10,
+      "commissionMinCad": 1,
+      "perShareCad": 0.005
+    },
+    "feeClaim": "RESEARCH_ASSUMPTIONS_NOT_VERIFIED_BROKER_FEES",
+    "marketFillSlippage": "COMBINED_SPREAD_IMPACT_PROXY",
+    "targetFill": "EXACT_LIMIT",
+    "bracketPolicy": "TRIGGER_ANCHORED_FILL_RECHECK",
+    "realizedPnl": "NET_COSTS_ALREADY_DEDUCTED_ONCE"
+  },
+  "frozenPolicies": {
+    "targetR": 2,
+    "minRewardRisk": 2,
+    "atrFloorPct": 0.35,
+    "rejectHostile": true,
+    "elevatedGapPremium": 5,
+    "otherSettings": "All other archived baseline policies unchanged, including entry/session windows, price/liquidity, risk and exposure caps, EMA periods and exit model; only explicit fees added"
+  },
+  "prospectiveHoldout": {
+    "status": "NOT_STARTED_NO_FROZEN_CANDIDATE",
+    "rule": "Predeclare exact dates and membership capture after implementation/candidate freeze, before outcomes; first eligible session must be later than freeze; no deployed activation required",
+    "retuning": "Consumes holdout; requires a new one"
+  },
+  "sources": [
+    {
+      "file": "apps/web/scripts/select-v2-calibration-liquidity-sample.ts",
+      "sha256": "fa402f32eca4c510c7a67bb74d1fa9182b6437daf6802f91a425b6c0d4d87f95"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-calibration-liquidity-archive.ts",
+      "sha256": "0dd24f0128be989a15fdf125a15e74bf962b142f76b3d1d94b00cefa241fca02"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-calibration-liquidity-sample.ts",
+      "sha256": "ea661f4269e85d8900b851f85b58c4706581f9fb22af0119b10a968431464010"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-replay-data-contracts.ts",
+      "sha256": "f5b13df71badf07211fc7f9ec6276374b7fab521cd23096ad8247ee7a7969460"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/chart-daily-liquidity.ts",
+      "sha256": "62d02ab541a4073b71976c7d005d949288b5f084ca7f5cfe1748c3612b719376"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+      "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/xtse-calendar.ts",
+      "sha256": "2d10640225ed2546f017f78061198f9d98b787198df8ceb70feb575b7fada6de"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile.ts",
+      "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+      "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+    }
+  ],
+  "limitations": "Current discovery sample; provider historical daily observations retrieved after window, not as-of historical membership or vintage prices; selection follows known original archive coverage failures but uses no intraday/return criterion"
+}

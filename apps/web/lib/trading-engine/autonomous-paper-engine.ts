@@ -1,7 +1,8 @@
+import { Prisma } from "@prisma/client";
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
 import { evaluateRiskDecision, RISK_POLICY_VERSION_ID } from "./risk-evaluation";
-import { RiskEvaluationInput, RiskDecision } from "./risk-policy";
+import { RiskEvaluationInput, RiskDecision, RiskDecisionSchema, RiskEvaluationInputSchema } from "./risk-policy";
 import { reserveRiskForApprovedDecision, releaseRiskReservation, getEngineExecutionPermissions, expireRiskReservations } from "./risk-reservations";
 import { buildDeterministicTradePlan, TradePlanningInput } from "./trade-planning";
 import { createOrLinkTradeEpisodeForPlan, applyOcoExitFill, calculateProtectionResize, preventOversellQuantity } from "./trade-lifecycle";
@@ -18,7 +19,8 @@ import {
 } from "./journal";
 import { evaluateEarlyEntryOverride, type SetupName, type RulesBasedDecisionEvidence } from "./rules-analysis";
 import { type EntryPlannerInput } from "@/lib/validations/analysis";
-import { type TradingProfileSnapshot } from "./trading-profile";
+import { type RuntimeTradingProfileSnapshot, DEFAULT_TRADING_PROFILE, TRADING_PROFILE_V2_SCHEMA_VERSION } from "./trading-profile";
+import { STRATEGY_V2_ID } from "./pipeline-contracts";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { getXtseSession } from "./xtse-calendar";
 import { type Bar, type Quote } from "@/lib/market-data/types";
@@ -40,9 +42,20 @@ function db(): AutonomousPaperEnginePrisma {
   return prisma as unknown as AutonomousPaperEnginePrisma;
 }
 
+// Prisma can implement empty-update upserts as read-then-insert. A concurrent
+// winner can therefore cause P2002; retry once to read its committed decision.
+// Only use outside interactive transactions, which are aborted by a SQL error.
+async function retryDecisionUpsert<T>(operation: () => Promise<T>): Promise<T> {
+  try { return await operation(); }
+  catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    return operation();
+  }
+}
+
 export type AutonomousPaperLifecycleResult =
   | { outcome: "DISABLED" }
-  | { outcome: "BLOCKED"; reasonCodes: string[] }
+  | { outcome: "BLOCKED"; reasonCodes: string[]; planId?: string; entryOrderId?: string; reservationId?: string }
   | { outcome: "RISK_REJECTED"; decision: RiskDecision; allocationPreview?: ChartSignalAllocationPreview }
   | { outcome: "PLANNING_REJECTED"; reasonCodes: string[] }
   | {
@@ -128,13 +141,27 @@ async function ensureStrategyVersion(key: string): Promise<{ id: string }> {
 async function resolvePersistedTradingProfile(input: {
   userId: string;
   accountId: string;
-  tradingProfile: TradingProfileSnapshot;
-}): Promise<TradingProfileSnapshot> {
+  tradingProfile: RuntimeTradingProfileSnapshot;
+}): Promise<RuntimeTradingProfileSnapshot> {
   const existing = await prisma.tradingProfileVersion.findUnique({
     where: { id: input.tradingProfile.profileVersionId },
-    select: { id: true },
+    select: { id: true, profileId: true },
   });
-  if (existing) return input.tradingProfile;
+  if (existing) {
+    const owner = await prisma.tradingProfile.findFirst({
+      where: { id: existing.profileId, userId: input.userId, accountId: input.accountId },
+      select: { id: true },
+    });
+    if (!owner || existing.profileId !== input.tradingProfile.profileId) {
+      throw new Error("PROFILE_ACCOUNT_MISMATCH");
+    }
+    return input.tradingProfile;
+  }
+  // V2 quality and structural planning have already used this pinned snapshot.
+  // Replacing it here would execute a decision under a different policy.
+  if (input.tradingProfile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION) {
+    throw new Error("V2_PROFILE_SNAPSHOT_STALE");
+  }
 
   const active = await getOrCreateActiveTradingProfile({
     userId: input.userId,
@@ -149,7 +176,7 @@ async function resolvePersistedTradingProfile(input: {
   return active.snapshot;
 }
 
-async function ensureRiskPolicyVersion(profile: TradingProfileSnapshot): Promise<{ id: string }> {
+async function ensureRiskPolicyVersion(profile: RuntimeTradingProfileSnapshot): Promise<{ id: string }> {
   return prisma.riskPolicyVersion.upsert({
     where: { key: RISK_POLICY_VERSION_ID },
     create: {
@@ -175,7 +202,7 @@ function withRiskPolicyVersionId(decision: RiskDecision, policyVersionId: string
 
 async function ensureAutonomousDecisionRecords(input: {
   analysisId: string;
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
   strategyVersionKey: string;
   symbol: string;
   setup: "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK";
@@ -193,7 +220,7 @@ async function ensureAutonomousDecisionRecords(input: {
     ensureRiskPolicyVersion(input.profile),
   ]);
 
-  const signal = await prisma.setupSignalRecord.upsert({
+  const signal = await retryDecisionUpsert(() => prisma.setupSignalRecord.upsert({
     where: {
       profileVersionId_strategyVersionId_setup_symbol_barTime: {
         profileVersionId: input.profile.profileVersionId,
@@ -220,9 +247,9 @@ async function ensureAutonomousDecisionRecords(input: {
     },
     update: {},
     select: { id: true },
-  });
+  }));
 
-  const scoreCard = await prisma.scoreCardRecord.upsert({
+  const scoreCard = await retryDecisionUpsert(() => prisma.scoreCardRecord.upsert({
     where: {
       profileVersionId_strategyVersionId_symbol_barTime: {
         profileVersionId: input.profile.profileVersionId,
@@ -242,9 +269,9 @@ async function ensureAutonomousDecisionRecords(input: {
     },
     update: {},
     select: { id: true },
-  });
+  }));
 
-  const qualityDecision = await prisma.qualityDecisionRecord.upsert({
+  const qualityDecision = await retryDecisionUpsert(() => prisma.qualityDecisionRecord.upsert({
     where: {
       profileVersionId_strategyVersionId_symbol_barTime: {
         profileVersionId: input.profile.profileVersionId,
@@ -267,7 +294,7 @@ async function ensureAutonomousDecisionRecords(input: {
     },
     update: {},
     select: { id: true },
-  });
+  }));
 
   return {
     signalId: signal.id,
@@ -285,7 +312,7 @@ async function persistRiskDecisionRecord(input: {
   snapshot: unknown;
   decidedAt: Date;
 }): Promise<{ id: string }> {
-  return db().riskDecisionRecord.upsert({
+  return retryDecisionUpsert(() => db().riskDecisionRecord.upsert({
     where: {
       qualityDecisionId_policyVersionId: {
         qualityDecisionId: input.qualityDecisionId,
@@ -309,15 +336,15 @@ async function persistRiskDecisionRecord(input: {
     },
     update: {},
     select: { id: true },
-  } as never) as Promise<{ id: string }>;
+  } as never));
 }
 
 async function persistTradePlanRecord(input: {
   accountId: string;
   riskDecisionRecordId: string;
   plan: TradePlanContract;
-}): Promise<{ id: string }> {
-  return db().tradePlanRecord.upsert({
+}, tx?: Prisma.TransactionClient): Promise<{ id: string }> {
+  return (tx ?? db()).tradePlanRecord.upsert({
     where: { idempotencyKey: input.plan.idempotencyKey },
     create: {
       accountId: input.accountId,
@@ -335,6 +362,14 @@ async function persistTradePlanRecord(input: {
       observationDeadline: new Date(input.plan.observationDeadline),
       status: "PLANNED",
       idempotencyKey: input.plan.idempotencyKey,
+      strategyVersionId: input.plan.strategyVersionId,
+      exitModel: input.plan.exitModel,
+      invalidationLevel: input.plan.invalidationLevel,
+      triggerLevel: input.plan.triggerLevel,
+      barStateConfig: input.plan.barStateMachine,
+      regimeSnapshot: input.plan.regime,
+      gapBand: input.plan.gapBand,
+      entryExpiryAt: new Date(input.plan.entryExpiryAt),
     },
     update: {},
     select: { id: true },
@@ -348,7 +383,7 @@ async function createPaperOrder(input: {
   clientOrderId: string;
   reservedCash?: Decimal;
   reservedQty?: Decimal;
-}): Promise<{ id: string }> {
+}, tx?: Prisma.TransactionClient): Promise<{ id: string }> {
   console.log("[AutonomousPaperEngine] Order submitted", {
     symbol: input.symbol,
     side: orderSide(input.order),
@@ -359,7 +394,7 @@ async function createPaperOrder(input: {
     stopPrice: input.order.stopPrice ?? null,
     clientOrderId: input.clientOrderId,
   });
-  return db().order.upsert({
+  return (tx ?? db()).order.upsert({
     where: { clientOrderId: input.clientOrderId },
     create: {
       accountId: input.accountId,
@@ -387,6 +422,80 @@ async function createPaperOrder(input: {
   } as never) as Promise<{ id: string }>;
 }
 
+async function recoverPersistedAutonomousEntry(input: {
+  accountId: string;
+  signalId: string;
+  qualityDecisionId: string;
+  profileVersionId: string;
+  strategyVersionId: string;
+  symbol: string;
+  asOf: Date;
+}): Promise<AutonomousPaperLifecycleResult | null> {
+  const plan = await prisma.tradePlanRecord.findFirst({
+    where: {
+      accountId: input.accountId, signalId: input.signalId, qualityDecisionId: input.qualityDecisionId,
+      profileVersionId: input.profileVersionId, strategyVersionId: input.strategyVersionId, symbol: input.symbol,
+    },
+    include: { riskDecision: { include: { reservation: true } } },
+  });
+  if (!plan) return null;
+  const entry = PlannedOrderSchema.safeParse(plan.entryOrder);
+  const stop = PlannedOrderSchema.safeParse(plan.protectiveStop);
+  const target = PlannedOrderSchema.safeParse(plan.targetOrder);
+  if (!entry.success || !stop.success || !target.success || !entry.data.limitPrice || !stop.data.stopPrice || !target.data.limitPrice) {
+    return { outcome: "BLOCKED", reasonCodes: ["PERSISTED_ENTRY_PLAN_INVALID"], planId: plan.id };
+  }
+  const order = await prisma.order.findUnique({ where: { clientOrderId: entry.data.idempotencyKey } });
+  if (!order) return { outcome: "BLOCKED", reasonCodes: ["PERSISTED_PLAN_WITHOUT_ENTRY_ORDER"], planId: plan.id };
+  const reservation = plan.riskDecision.reservation;
+  const record = plan.riskDecision;
+  const approval = RiskDecisionSchema.safeParse({
+    outcome: record.outcome,
+    approvedQty: record.approvedQty?.toString(), riskAmount: record.riskAmount?.toFixed(4),
+    buyingPowerRequired: record.buyingPowerRequired?.toFixed(4), reasonCodes: record.reasonCodes,
+    profileVersionId: record.profileVersionId, policyVersionId: record.policyVersionId,
+    expiresAt: record.expiresAt?.toISOString(),
+  });
+  if (order.accountId !== input.accountId || order.symbol !== input.symbol || !reservation ||
+      reservation.accountId !== input.accountId || !approval.success || approval.data.outcome !== "APPROVE") {
+    return { outcome: "BLOCKED", reasonCodes: ["PERSISTED_ENTRY_STATE_INVALID"], planId: plan.id, entryOrderId: order.id };
+  }
+  let trade: { id: string } | null = null;
+  try {
+    trade = await prisma.tradeEpisode.findUnique({ where: { planId: plan.id } });
+    if (!trade) trade = await createOrLinkTradeEpisodeForPlan({
+      planId: plan.id, entryOrderId: order.id, observationDeadline: plan.observationDeadline, now: input.asOf,
+    });
+  } catch (error) {
+    console.error("[AutonomousPaperEngine] Persisted entry link recovery failed", {
+      planId: plan.id, entryOrderId: order.id, error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  if (!trade) return {
+    outcome: "BLOCKED", reasonCodes: ["ENTRY_ORDER_CREATED_LINK_PENDING"],
+    planId: plan.id, entryOrderId: order.id, reservationId: reservation.id,
+  };
+  const riskDecision = approval.data;
+  const snapshot = RiskEvaluationInputSchema.safeParse(record.inputSnapshot);
+  const originalPrices = snapshot.success ? snapshot.data.proposedTrade : null;
+  const originalEquity = snapshot.success ? Number(snapshot.data.account.equity) : null;
+  return {
+    outcome: "ENTRY_CREATED", riskDecision,
+    allocationPreview: {
+      symbol: plan.symbol,
+            entryPrice: originalPrices?.entryPrice ?? entry.data.limitPrice,
+            stopPrice: originalPrices?.stopPrice ?? stop.data.stopPrice,
+            targetPrice: originalPrices?.targetPrice ?? target.data.limitPrice,
+      approvedQty: riskDecision.approvedQty, riskAmount: riskDecision.riskAmount,
+      buyingPowerRequired: riskDecision.buyingPowerRequired,
+            buyingPowerPercentOfEquity: originalEquity && Number.isFinite(originalEquity)
+              ? Number(riskDecision.buyingPowerRequired) / originalEquity * 100 : null,
+      outcome: "APPROVED", reasonCodes: [],
+    },
+    riskDecisionRecordId: record.id, reservationId: reservation.id, planId: plan.id, tradeId: trade.id, entryOrderId: order.id,
+  };
+}
+
 export async function createAutonomousPaperEntry(input: {
   enabled: boolean;
   accountId: string;
@@ -397,6 +506,12 @@ export async function createAutonomousPaperEntry(input: {
   planning: Omit<TradePlanningInput, "riskDecision" | "profile" | "asOf">;
   asOf: Date;
 }): Promise<AutonomousPaperLifecycleResult> {
+  const existingEntry = await recoverPersistedAutonomousEntry({
+    accountId: input.accountId, signalId: input.planning.signal.signalId, qualityDecisionId: input.planning.qualityDecisionId,
+    profileVersionId: input.planning.signal.profileVersionId, strategyVersionId: input.strategyVersionId,
+    symbol: input.risk.candidate.symbol, asOf: input.asOf,
+  });
+  if (existingEntry) return existingEntry;
   if (!input.enabled) return { outcome: "DISABLED" };
 
   const permissions = await getEngineExecutionPermissions({
@@ -513,63 +628,140 @@ export async function createAutonomousPaperEntry(input: {
     return { outcome: "BLOCKED", reasonCodes: reservation.reasonCodes };
   }
 
-  const planningResult = buildDeterministicTradePlan({
-    ...input.planning,
-    riskDecision,
-    profile: input.risk.profile,
-    asOf: input.asOf.toISOString(),
-  });
-  if (planningResult.outcome === "REJECTED") {
-    await journalTradeRejected({
-      userId: input.risk.candidate.userId,
-      accountId: input.accountId,
-      qualityDecisionId: input.planning.qualityDecisionId,
-      riskDecisionId: riskDecisionRecord.id,
-      signalId: input.planning.signal.signalId,
-      profileVersionId: riskDecision.profileVersionId,
-      strategyVersionId: input.strategyVersionId,
-      symbol: input.risk.candidate.symbol,
-      reasonCodes: planningResult.reasonCodes,
-      stage: "PLANNING",
-      riskDecision,
-      planning: planningResult,
-      occurredAt: input.asOf,
-    });
-    console.log("[AutonomousPaperEngine] Entry rejected (planning)", {
-      symbol: input.risk.candidate.symbol,
-      reasonCodes: planningResult.reasonCodes,
-    });
-    return { outcome: "PLANNING_REJECTED", reasonCodes: planningResult.reasonCodes };
+  if (!reservation.created) {
+    // Another attempt owns this capacity. It may have committed an order since
+    // our first read; recover it, but never replan or release its backing risk.
+    return await recoverPersistedAutonomousEntry({
+      accountId: input.accountId, signalId: input.planning.signal.signalId, qualityDecisionId: input.planning.qualityDecisionId,
+      profileVersionId: input.planning.signal.profileVersionId, strategyVersionId: input.strategyVersionId,
+      symbol: input.risk.candidate.symbol, asOf: input.asOf,
+    }) ?? { outcome: "BLOCKED", reasonCodes: ["ENTRY_RESERVATION_ALREADY_IN_PROGRESS"], reservationId: reservation.reservation.id };
   }
 
-  const planRecord = await persistTradePlanRecord({
-    accountId: input.accountId,
-    riskDecisionRecordId: riskDecisionRecord.id,
-    plan: planningResult.plan,
-  });
-  const entryOrder = await createPaperOrder({
-    accountId: input.accountId,
-    symbol: planningResult.plan.symbol,
-    order: planningResult.plan.entry,
-    clientOrderId: planningResult.plan.entry.idempotencyKey,
-    reservedCash: decimal(riskDecision.buyingPowerRequired),
-  });
-  const trade = await createOrLinkTradeEpisodeForPlan({
-    planId: planRecord.id,
-    entryOrderId: entryOrder.id,
-    observationDeadline: new Date(planningResult.plan.observationDeadline),
-    now: input.asOf,
-  });
-
-  if (!trade) {
-      console.log("[AutonomousPaperEngine] Entry rejected (trade episode link)", {
-        symbol: planningResult.plan.symbol,
-        reasonCodes: ["TRADE_EPISODE_LINK_FAILED"],
+  let trade: { id: string } | null = null;
+  let entryOrder: { id: string } | undefined;
+  let planRecord: { id: string } | undefined;
+  let planningResult: ReturnType<typeof buildDeterministicTradePlan> | undefined;
+  let orderKey: string | undefined;
+  let compensationAttempted = false;
+  try {
+    planningResult = buildDeterministicTradePlan({
+      ...input.planning,
+      strategyVersionId: input.strategyVersionId,
+      riskDecision,
+      profile: input.risk.profile,
+      asOf: input.asOf.toISOString(),
+    });
+    if (planningResult.outcome === "REJECTED") {
+      compensationAttempted = true;
+      await releaseRiskReservation({
+        reservationId: reservation.reservation.id,
+        accountId: input.accountId,
+        sessionId: input.sessionId,
+        riskAmount: riskDecision.riskAmount,
+        cashAmount: riskDecision.buyingPowerRequired,
+        reason: "PLANNING_REJECTED",
+        now: input.asOf,
       });
-      return { outcome: "PLANNING_REJECTED", reasonCodes: ["TRADE_EPISODE_LINK_FAILED"] };
+      await journalTradeRejected({
+        userId: input.risk.candidate.userId,
+        accountId: input.accountId,
+        qualityDecisionId: input.planning.qualityDecisionId,
+        riskDecisionId: riskDecisionRecord.id,
+        signalId: input.planning.signal.signalId,
+        profileVersionId: riskDecision.profileVersionId,
+        strategyVersionId: input.strategyVersionId,
+        symbol: input.risk.candidate.symbol,
+        reasonCodes: planningResult.reasonCodes,
+        stage: "PLANNING",
+        riskDecision,
+        planning: planningResult,
+        occurredAt: input.asOf,
+      });
+      console.log("[AutonomousPaperEngine] Entry rejected (planning)", {
+        symbol: input.risk.candidate.symbol,
+        reasonCodes: planningResult.reasonCodes,
+      });
+      return { outcome: "PLANNING_REJECTED", reasonCodes: planningResult.reasonCodes };
     }
 
-  await journalTradePlanned({
+    const plan = planningResult.plan;
+    orderKey = plan.entry.idempotencyKey;
+    const committed = await prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT "id" FROM "Account" WHERE "id" = $1 FOR UPDATE', input.accountId);
+      const heldReservation = await tx.riskReservation.findUnique({ where: { id: reservation.reservation.id } });
+      if (!heldReservation || heldReservation.status !== "ACTIVE" || heldReservation.accountId !== input.accountId ||
+          heldReservation.riskDecisionId !== riskDecisionRecord.id || heldReservation.symbol !== input.risk.candidate.symbol) return null;
+      const persistedPlan = await persistTradePlanRecord({ accountId: input.accountId, riskDecisionRecordId: riskDecisionRecord.id, plan }, tx);
+      // RiskReservation owns autonomous pending cash; do not fabricate an
+      // order-local cash hold that fills could debit from unrelated account holds.
+      const order = await createPaperOrder({ accountId: input.accountId, symbol: plan.symbol, order: plan.entry, clientOrderId: plan.entry.idempotencyKey }, tx);
+      const episode = await tx.tradeEpisode.upsert({
+        where: { planId: persistedPlan.id },
+        create: { accountId: input.accountId, planId: persistedPlan.id, symbol: plan.symbol, status: "OPEN", plannedRiskAmount: decimal(riskDecision.riskAmount), observationDeadline: new Date(plan.observationDeadline) },
+        update: {},
+      });
+      for (const leg of [plan.entry, plan.protectiveStop, plan.target, { ...plan.entry, role: "TIME_EXIT" as const }]) {
+        await tx.tradeOrderLeg.upsert({
+          where: { tradeId_role: { tradeId: episode.id, role: leg.role } },
+          create: { tradeId: episode.id, planId: persistedPlan.id, role: leg.role, orderId: leg.role === "ENTRY" ? order.id : null, intendedQty: decimal(leg.quantity) },
+          update: leg.role === "ENTRY" ? { orderId: order.id } : {},
+        });
+      }
+      await tx.tradePlanRecord.updateMany({ where: { id: persistedPlan.id, status: "PLANNED" }, data: { status: "ACTIVE" } });
+      return { persistedPlan, order, episode };
+    });
+    if (!committed) return { outcome: "BLOCKED", reasonCodes: ["RISK_RESERVATION_NOT_ACTIVE"], reservationId: reservation.reservation.id };
+    planRecord = committed.persistedPlan;
+    entryOrder = committed.order;
+    trade = committed.episode;
+  } catch (error) {
+    // An order write can commit before its response fails. Only compensate when
+    // there is no order; an unreadable outcome must retain capacity for recovery.
+    if (orderKey) {
+      try {
+        const committedOrder = await prisma.order.findUnique({ where: { clientOrderId: orderKey } });
+        if (committedOrder && (committedOrder.accountId !== input.accountId || committedOrder.symbol !== input.risk.candidate.symbol)) {
+          console.error("[AutonomousPaperEngine] Recovered order identity mismatch; reservation retained", { entryOrderId: committedOrder.id, accountId: input.accountId });
+          return { outcome: "BLOCKED", reasonCodes: ["PERSISTED_ENTRY_STATE_INVALID"], planId: planRecord?.id, reservationId: reservation.reservation.id };
+        }
+        entryOrder = committedOrder ?? undefined;
+        if (committedOrder) {
+          const recovered = await recoverPersistedAutonomousEntry({ accountId: input.accountId, signalId: input.planning.signal.signalId, qualityDecisionId: input.planning.qualityDecisionId, profileVersionId: input.planning.signal.profileVersionId, strategyVersionId: input.strategyVersionId, symbol: input.risk.candidate.symbol, asOf: input.asOf });
+          return recovered ?? { outcome: "BLOCKED", reasonCodes: ["ENTRY_PERSISTENCE_OUTCOME_UNKNOWN"], entryOrderId: committedOrder.id, reservationId: reservation.reservation.id };
+        }
+      } catch (lookupError) {
+        console.error("[AutonomousPaperEngine] Entry persistence outcome unknown; reservation retained", {
+          reservationId: reservation.reservation.id, planId: planRecord?.id,
+          error: error instanceof Error ? error.message : String(error),
+          lookupError: lookupError instanceof Error ? lookupError.message : String(lookupError),
+        });
+        return { outcome: "BLOCKED", reasonCodes: ["ENTRY_PERSISTENCE_OUTCOME_UNKNOWN"], reservationId: reservation.reservation.id, planId: planRecord?.id };
+      }
+    }
+    if (!entryOrder) {
+      if (!compensationAttempted) await releaseRiskReservation({
+        reservationId: reservation.reservation.id, accountId: input.accountId, sessionId: input.sessionId,
+        riskAmount: riskDecision.riskAmount, cashAmount: riskDecision.buyingPowerRequired,
+        reason: "ENTRY_CREATION_FAILED", now: input.asOf,
+      });
+      throw error;
+    }
+    console.error("[AutonomousPaperEngine] Recovered committed entry after order-write failure", {
+      entryOrderId: entryOrder.id, error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  if (!planRecord || !entryOrder || !planningResult || planningResult.outcome !== "PLANNED") {
+    throw new Error("ENTRY_CREATION_STATE_INVALID");
+  }
+  // The executable order and all lifecycle links become visible at the same commit.
+  if (!trade) return {
+    outcome: "BLOCKED", reasonCodes: ["ENTRY_ORDER_CREATED_LINK_PENDING"],
+    planId: planRecord.id, entryOrderId: entryOrder.id, reservationId: reservation.reservation.id,
+  };
+
+  const journalResults = await Promise.allSettled([
+    journalTradePlanned({
     userId: input.risk.candidate.userId,
     accountId: input.accountId,
     planId: planRecord.id,
@@ -583,8 +775,8 @@ export async function createAutonomousPaperEntry(input: {
     riskDecision,
     plan: planningResult.plan,
     occurredAt: input.asOf,
-  });
-  await journalOrderEvent({
+  }),
+  journalOrderEvent({
     userId: input.risk.candidate.userId,
     accountId: input.accountId,
     eventType: "ORDER_SUBMITTED",
@@ -594,7 +786,17 @@ export async function createAutonomousPaperEntry(input: {
     symbol: planningResult.plan.symbol,
     order: planningResult.plan.entry,
     occurredAt: input.asOf,
-  });
+  }),
+  ]);
+  for (const [index, result] of journalResults.entries()) {
+    if (result.status === "rejected") {
+      console.error("[AutonomousPaperEngine] Entry audit persistence failed after order creation", {
+        event: index === 0 ? "TRADE_PLANNED" : "ORDER_SUBMITTED",
+        accountId: input.accountId, planId: planRecord.id, tradeId: trade.id, entryOrderId: entryOrder.id,
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+      });
+    }
+  }
 
   console.log("[AutonomousPaperEngine] Entry plan created", {
     symbol: planningResult.plan.symbol,
@@ -663,21 +865,23 @@ export async function attachProtectionForEntryFill(input: {
     });
   }
 
-  const protectiveStopOrder = protectiveQty.gt(0)
+  const protectiveStopOrder = await prisma.$transaction(async (tx) => {
+    const order = protectiveQty.gt(0)
     ? await createPaperOrder({
       accountId: input.accountId,
       symbol: input.symbol,
       order: { ...input.protectiveStop, quantity: cumulativeProtectiveQty.toFixed(8) },
       clientOrderId: input.protectiveStop.idempotencyKey,
       reservedQty: cumulativeProtectiveQty,
-    })
+    }, tx)
     : null;
-
-  await createOrLinkTradeEpisodeForPlan({
-    planId: input.planId,
-    protectiveStopOrderId: protectiveStopOrder?.id ?? undefined,
-    targetOrderId: undefined,
-    observationDeadline: input.observationDeadline ?? null,
+    if (order) await tx.tradeOrderLeg.upsert({
+      where: { tradeId_role: { tradeId: input.tradeId, role: "PROTECTIVE_STOP" } },
+      create: { tradeId: input.tradeId, planId: input.planId, orderId: order.id, role: "PROTECTIVE_STOP", intendedQty: cumulativeProtectiveQty },
+      update: { orderId: order.id, intendedQty: cumulativeProtectiveQty },
+    });
+    if (input.observationDeadline) await tx.tradeEpisode.update({ where: { id: input.tradeId }, data: { observationDeadline: input.observationDeadline } });
+    return order;
   });
 
   const now = new Date();
@@ -802,8 +1006,9 @@ type PreparedAutonomousEntryInput = {
   bars: Bar[];
   dailyBars?: Bar[];
   averageDailyVolumeShares?: number;
-  tradingProfile: TradingProfileSnapshot;
-  riskProfile?: TradingProfileSnapshot;
+  tradingProfile: RuntimeTradingProfileSnapshot;
+  riskProfile?: RuntimeTradingProfileSnapshot;
+  planMetadata?: Pick<TradePlanningInput, "regime" | "gapBand" | "exitModel">;
   asOf: Date;
   sessionId?: string;
   enabled?: boolean;
@@ -820,10 +1025,10 @@ type PreparedAutonomousEntryInput = {
 async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntryInput): Promise<AutonomousPaperLifecycleResult> {
   const account = await prisma.account.findUnique({
     where: { id: input.accountId },
-    select: { id: true, currency: true, cashBalance: true, initialBalance: true },
+    select: { id: true, userId: true, mode: true, currency: true, cashBalance: true, reservedCash: true, initialBalance: true },
   });
   const accountCurrency = account?.currency?.trim().toUpperCase() ?? null;
-  if (!account || accountCurrency !== "CAD") {
+  if (!account || account.userId !== input.userId || account.mode !== "SANDBOX" || accountCurrency !== "CAD") {
     console.warn("[AutonomousPaperEngine] Account blocked for autonomous CAD entry", {
       accountId: input.accountId,
       foundAccount: Boolean(account),
@@ -838,16 +1043,30 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     accountId: input.accountId,
     tradingProfile: input.tradingProfile,
   });
-  const riskProfile = input.riskProfile && input.riskProfile.profileVersionId === input.tradingProfile.profileVersionId
+  const riskProfile: RuntimeTradingProfileSnapshot = input.riskProfile && input.riskProfile.profileVersionId === input.tradingProfile.profileVersionId
     ? { ...input.riskProfile, profileId: tradingProfile.profileId, profileVersionId: tradingProfile.profileVersionId }
     : input.riskProfile ?? tradingProfile;
 
+  const expiresAt = new Date(input.asOf.getTime() + 10 * 60 * 1000);
+  const barTime = input.barTime ?? input.asOf;
+  const decisionRecords = await ensureAutonomousDecisionRecords({
+    analysisId: input.analysisId, profile: tradingProfile, strategyVersionKey: input.strategyVersionId,
+    symbol: input.symbol, setup: input.setup, barTime,
+    entryPrice: input.entryPrice, stopPrice: input.stopPrice, targetPrice: input.targetPrice,
+    expiresAt, evidence: input.evidence, score: input.score, scoreFactors: input.scoreFactors,
+  });
+  const existingEntry = await recoverPersistedAutonomousEntry({
+    accountId: input.accountId, signalId: decisionRecords.signalId, qualityDecisionId: decisionRecords.qualityDecisionId,
+    profileVersionId: tradingProfile.profileVersionId, strategyVersionId: decisionRecords.strategyVersionId,
+    symbol: input.symbol, asOf: input.asOf,
+  });
+  if (existingEntry) return existingEntry;
   await expireRiskReservations({ accountId: input.accountId, now: input.asOf });
 
   const [positions, activeReservations, dailyRiskState] = await Promise.all([
     prisma.position.findMany({ where: { accountId: input.accountId } }),
     (prisma as unknown as { riskReservation: { aggregate(args: unknown): Promise<{ _sum: { riskAmount: Decimal | null } }> } }).riskReservation.aggregate({
-      where: { accountId: input.accountId, status: "ACTIVE" },
+      where: { accountId: input.accountId, status: { in: ["ACTIVE", "CONSUMED"] } },
       _sum: { riskAmount: true },
     }),
     (prisma as unknown as { dailyRiskState: { findFirst(args: unknown): Promise<{ realizedPnl: Decimal; consecutiveLosses: number; currentDrawdownPct: number } | null> } }).dailyRiskState.findFirst({
@@ -858,12 +1077,12 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
 
   const openPositions = positions.filter((p) => Number(p.quantity) > 0);
   const grossExposure = positions.reduce(
-    (sum, p) => sum + Number(p.marketValue ?? Number(p.quantity) * Number(p.averageCost)),
+    (sum, p) => sum + Number(p.quantity) * Number(p.currentPrice ?? p.averageCost),
     0,
   );
   const symbolPos = positions.find((p) => p.symbol === input.symbol);
   const symbolExposure = symbolPos
-    ? Number(symbolPos.marketValue ?? Number(symbolPos.quantity) * Number(symbolPos.averageCost))
+    ? Number(symbolPos.quantity) * Number(symbolPos.currentPrice ?? symbolPos.averageCost)
     : 0;
   const equity = Number(account.cashBalance) + grossExposure;
   const openRisk = Number(activeReservations?._sum?.riskAmount ?? 0);
@@ -873,23 +1092,6 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     ? dailyBars.slice(-20).reduce((sum, bar) => sum + bar.volume, 0) / Math.min(dailyBars.length, 20)
     : input.quote.volume || 1_000_000);
 
-  const expiresAt = new Date(input.asOf.getTime() + 10 * 60 * 1000);
-  const barTime = input.barTime ?? input.asOf;
-  const decisionRecords = await ensureAutonomousDecisionRecords({
-    analysisId: input.analysisId,
-    profile: tradingProfile,
-    strategyVersionKey: input.strategyVersionId,
-    symbol: input.symbol,
-    setup: input.setup,
-    barTime,
-    entryPrice: input.entryPrice,
-    stopPrice: input.stopPrice,
-    targetPrice: input.targetPrice,
-    expiresAt,
-    evidence: input.evidence,
-    score: input.score,
-    scoreFactors: input.scoreFactors,
-  });
 
   const riskInput: RiskEvaluationInput = {
     candidate: {
@@ -907,7 +1109,7 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
       id: input.accountId,
       currency: "CAD",
       equity: equity.toFixed(4),
-      cashAvailable: Number(account.cashBalance).toFixed(4),
+      cashAvailable: Math.max(0, Number(account.cashBalance) - Number(account.reservedCash ?? 0)).toFixed(4),
     },
     proposedTrade: {
       symbol: input.symbol,
@@ -923,7 +1125,7 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
       openRiskAmount: openRisk.toFixed(4),
       grossExposureAmount: grossExposure.toFixed(4),
       symbolExposureAmount: symbolExposure.toFixed(4),
-      sectorExposureAmount: "0.0000",
+      sectorExposureAmount: grossExposure.toFixed(4),
       dayRealizedPnl: (Number(dailyRiskState?.realizedPnl ?? 0)).toFixed(4),
       currentDrawdownPct: dailyRiskState?.currentDrawdownPct ?? 0,
       consecutiveLosses: dailyRiskState?.consecutiveLosses ?? 0,
@@ -966,6 +1168,10 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
   const planningInput: Omit<TradePlanningInput, "riskDecision" | "profile" | "asOf"> = {
     signal: signalContract,
     qualityDecisionId: decisionRecords.qualityDecisionId,
+    strategyVersionId: decisionRecords.strategyVersionId,
+    gapBand: "NORMAL",
+    exitModel: "FIXED_2R",
+    ...input.planMetadata,
     market: {
       currentPrice: input.quote.price.toFixed(4),
     },
@@ -1018,16 +1224,40 @@ function finiteEvidenceNumber(signal: TradeCandidateSignal, keys: string[]): num
 }
 
 
-function deriveChartSignalPrices(input: {
+export function deriveChartSignalPrices(input: {
   signal: TradeCandidateSignal;
   quote: Quote;
   bars: Bar[];
   planner?: EntryPlannerInput;
-  profile: TradingProfileSnapshot;
-}): { entryPrice: number; stopPrice: number; targetPrice: number } {
+  profile: RuntimeTradingProfileSnapshot;
+}): { entryPrice: number; stopPrice: number; targetPrice: number } | null {
   const latestBar = input.bars.at(-1);
   const entryPrice = input.planner?.entryPrice ?? (input.quote.price > 0 ? input.quote.price : latestBar?.close ?? 0);
   const atr14 = calculateAtr14(input.bars);
+  if (input.profile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION) {
+    const structuralStop = input.planner?.stopLossPrice ??
+      finiteEvidenceNumber(input.signal, ["invalidationPrice", "compressedLow", "support", "sma", "vwap", "low"]);
+    if (!atr14 || !structuralStop || !Number.isFinite(entryPrice) || entryPrice <= 0 ||
+        !Number.isFinite(Number(structuralStop)) || Number(structuralStop) >= entryPrice) return null;
+    const tick = new Decimal("0.01");
+    const entry = new Decimal(String(entryPrice)).div(tick).ceil().mul(tick);
+    const distance = Decimal.max(
+      entry.minus(String(structuralStop)),
+      entry.mul(String(input.profile.quality.minStopBps)).div(10_000),
+      new Decimal(String(atr14)).mul(String(input.profile.quality.minStopAtrMultiple)),
+    );
+    const stop = entry.minus(distance).div(tick).floor().mul(tick);
+    if (stop.lte(0)) return null;
+    // Explicit targets/resistance are constraints, not permission to invent headroom.
+    const explicitTarget = input.planner?.targetPrice ?? finiteEvidenceNumber(input.signal, ["targetPrice"]);
+    const resistance = finiteEvidenceNumber(input.signal, ["resistance", "nextResistance"]);
+    const rawTarget = explicitTarget != null
+      ? new Decimal(String(explicitTarget))
+      : entry.plus(entry.minus(stop).mul(2));
+    const target = (resistance ? Decimal.min(rawTarget, resistance) : rawTarget).div(tick).floor().mul(tick);
+    if (target.lte(entry)) return null;
+    return { entryPrice: entry.toNumber(), stopPrice: stop.toNumber(), targetPrice: target.toNumber() };
+  }
   const minimumStopDistance = Math.max(
     entryPrice * input.profile.quality.minStopBps / 10_000,
     atr14 && atr14 > 0 ? atr14 * input.profile.quality.minStopAtrMultiple : 0,
@@ -1056,37 +1286,43 @@ export async function executeAutonomousPaperExitFromChartSignal(input: {
     return { outcome: "BLOCKED", reasonCodes: ["EXIT_SIGNAL_REQUIRED"] };
   }
 
-  const [position, trade] = await Promise.all([
-    prisma.position.findUnique({
+  const account = await prisma.account.findUnique({ where: { id: input.accountId }, select: { userId: true, mode: true } });
+  if (!account || account.userId !== input.userId || account.mode !== "SANDBOX") {
+    return { outcome: "BLOCKED", reasonCodes: ["ACCOUNT_UNSUPPORTED_OR_MISSING"] };
+  }
+  const candidateTrade = await prisma.tradeEpisode.findFirst({
+    where: { accountId: input.accountId, symbol, status: "OPEN" },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!candidateTrade) return { outcome: "BLOCKED", reasonCodes: ["NO_OPEN_POSITION_FOR_EXIT"] };
+
+  const persisted = await prisma.$transaction(async (tx) => {
+    // Use the same row lock as OCO fill processing. Marker keys alone do not
+    // serialize exits: competing markers must recheck the leg after this lock.
+    await tx.$queryRawUnsafe('SELECT "id" FROM "trade_episodes" WHERE "id" = $1 FOR UPDATE', candidateTrade.id);
+    const trade = await tx.tradeEpisode.findUnique({
+      where: { id: candidateTrade.id },
+      include: { orderLegs: { include: { order: true } } },
+    });
+    const position = await tx.position.findUnique({
       where: { accountId_symbol: { accountId: input.accountId, symbol } },
       select: { quantity: true },
-    }),
-    prisma.tradeEpisode.findFirst({
-      where: { accountId: input.accountId, symbol, status: "OPEN" },
-      include: { orderLegs: { include: { order: true } } },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
-
-  const quantity = new Decimal(position?.quantity ?? 0).toDecimalPlaces(8);
-  if (!trade || quantity.lte(0)) {
-    return { outcome: "BLOCKED", reasonCodes: ["NO_OPEN_POSITION_FOR_EXIT"] };
-  }
-
-  const existingExit = trade.orderLegs.find((leg) => {
-    if (leg.role !== "EMERGENCY_EXIT" || !leg.order) return false;
-    return ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"].includes(leg.order.status);
-  });
-  if (existingExit?.orderId) {
-    return {
-      outcome: "EXIT_CREATED",
-      tradeId: trade.id,
-      exitOrderId: existingExit.orderId,
-      reasonCodes: ["EXIT_ALREADY_PENDING"],
+    });
+    const quantity = new Decimal(position?.quantity ?? 0).toDecimalPlaces(8);
+    if (!trade || trade.status !== "OPEN" || trade.accountId !== input.accountId || trade.symbol !== symbol || quantity.lte(0)) {
+      return { outcome: "BLOCKED" as const, reasonCodes: ["NO_OPEN_POSITION_FOR_EXIT"] };
+    }
+    const existingExit = trade.orderLegs.find((leg) => leg.role === "EMERGENCY_EXIT" && leg.order &&
+      ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"].includes(leg.order.status));
+    if (existingExit?.orderId) return {
+      outcome: "EXIT_CREATED" as const, tradeId: trade.id, exitOrderId: existingExit.orderId, reasonCodes: ["EXIT_ALREADY_PENDING"],
     };
-  }
-
-  const exitOrder = await createPaperOrder({
+    const pendingExits = await tx.order.findMany({
+      where: { accountId: input.accountId, symbol, side: "SELL", orderType: "MARKET", status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] } },
+    });
+    const unlinkedExit = pendingExits.find((order) => order.clientOrderId?.startsWith(`chart-exit:${trade.id}:`));
+    const order = unlinkedExit ?? await createPaperOrder({
     accountId: input.accountId,
     symbol,
     order: {
@@ -1099,23 +1335,29 @@ export async function executeAutonomousPaperExitFromChartSignal(input: {
     },
     clientOrderId: `chart-exit:${trade.id}:${input.signal.id}:${input.signal.time}`,
     reservedQty: quantity,
-  });
+  }, tx);
 
-  await prisma.tradeOrderLeg.upsert({
+  await tx.tradeOrderLeg.upsert({
     where: { tradeId_role: { tradeId: trade.id, role: "EMERGENCY_EXIT" } },
     create: {
       tradeId: trade.id,
       planId: trade.planId,
-      orderId: exitOrder.id,
+      orderId: order.id,
       role: "EMERGENCY_EXIT",
       intendedQty: quantity,
     },
     update: {
-      orderId: exitOrder.id,
+      orderId: order.id,
       intendedQty: quantity,
     },
   });
 
+    return { outcome: "PERSISTED" as const, trade, quantity, exitOrder: order };
+  });
+  if (persisted.outcome !== "PERSISTED") return persisted;
+  const { trade, quantity, exitOrder } = persisted;
+
+  try {
   await journalOrderEvent({
     userId: input.userId,
     accountId: input.accountId,
@@ -1134,6 +1376,11 @@ export async function executeAutonomousPaperExitFromChartSignal(input: {
     },
     occurredAt: asOf,
   });
+  } catch (error) {
+    console.error("[AutonomousPaperEngine] Exit audit persistence failed after order creation", {
+      tradeId: trade.id, exitOrderId: exitOrder.id, error: error instanceof Error ? error.message : String(error),
+    });
+  }
 
   console.log("[AutonomousPaperEngine] Chart exit order created", {
     symbol,
@@ -1158,7 +1405,9 @@ export async function executeAutonomousPaperEntryFromChartSignal(input: {
   bars: Bar[];
   dailyBars?: Bar[];
   planner?: EntryPlannerInput;
-  tradingProfile: TradingProfileSnapshot;
+  prices?: { entryPrice: number; stopPrice: number; targetPrice: number };
+  planMetadata?: Pick<TradePlanningInput, "regime" | "gapBand" | "exitModel">;
+  tradingProfile: RuntimeTradingProfileSnapshot;
   asOf?: Date;
   sessionId?: string;
   enabled?: boolean;
@@ -1170,16 +1419,20 @@ export async function executeAutonomousPaperEntryFromChartSignal(input: {
   const dailyLiquidity = evaluateChartDailyLiquidity({
     dailyBars: input.dailyBars,
     asOf,
-    profile: input.tradingProfile,
+    // This helper only consumes mandate; project that shared policy rather than
+    // casting a v2 snapshot through its legacy v1-only type boundary.
+    profile: { ...DEFAULT_TRADING_PROFILE, mandate: input.tradingProfile.mandate },
   });
   if (!dailyLiquidity.passed || dailyLiquidity.evidence.advShares === null) return null;
-  const { entryPrice, stopPrice, targetPrice } = deriveChartSignalPrices({
+  const prices = input.prices ?? deriveChartSignalPrices({
     signal: input.signal,
     quote: input.quote,
     bars: input.bars,
     planner: input.planner,
     profile: input.tradingProfile,
   });
+  if (!prices) return { outcome: "PLANNING_REJECTED", reasonCodes: ["PLAN_INPUT_UNAVAILABLE"] };
+  const { entryPrice, stopPrice, targetPrice } = prices;
   const evidence = {
     markerId: input.signal.id,
     markerDirection: input.signal.direction,
@@ -1195,7 +1448,8 @@ export async function executeAutonomousPaperEntryFromChartSignal(input: {
     accountId: input.accountId,
     symbol: input.symbol,
     analysisId: input.analysisId,
-    strategyVersionId: "chart-signal-v1",
+    strategyVersionId: input.tradingProfile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION ? STRATEGY_V2_ID : "chart-signal-v1",
+    planMetadata: input.planMetadata,
     setup,
     quote: input.quote,
     bars: input.bars,
@@ -1226,7 +1480,7 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
   bars: Bar[];
   dailyBars?: Bar[];
   planner?: EntryPlannerInput;
-  tradingProfile: TradingProfileSnapshot;
+  tradingProfile: RuntimeTradingProfileSnapshot;
   asOf?: Date;
   sessionId?: string;
   enabled?: boolean;
@@ -1252,15 +1506,9 @@ export async function executeAutonomousPaperEntryFromAnalysis(input: {
   const entryPrice = input.planner?.entryPrice ?? latestClose;
   const stopPrice = input.planner?.stopLossPrice ?? Math.max(0.01, entryPrice - atr);
   const targetPrice = input.planner?.targetPrice ?? (entryPrice + (entryPrice - stopPrice) * 2);
-  const riskProfile = earlyEntry.allowed && earlyEntry.riskMultiplier !== 1
-    ? {
-      ...input.tradingProfile,
-      risk: {
-        ...input.tradingProfile.risk,
-        riskPerTradePct: input.tradingProfile.risk.riskPerTradePct * earlyEntry.riskMultiplier,
-      },
-    }
-    : input.tradingProfile;
+  const riskProfile: RuntimeTradingProfileSnapshot = { ...input.tradingProfile };
+  riskProfile.risk = { ...riskProfile.risk };
+  if (earlyEntry.allowed) riskProfile.risk.riskPerTradePct *= earlyEntry.riskMultiplier;
 
   return executePreparedAutonomousPaperEntry({
     userId: input.userId,

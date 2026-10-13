@@ -6,7 +6,7 @@ import {
 } from "./trade-candidate-markers";
 import { evaluateRiskDecision } from "./risk-evaluation";
 import { type RiskEvaluationInput } from "./risk-policy";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
+import { DEFAULT_TRADING_PROFILE, type RuntimeTradingProfileSnapshot } from "./trading-profile";
 import { getXtseSession, getZonedPartsForTimeZone, isXtseEntryWindowOpen, XTSE_TIMEZONE } from "./xtse-calendar";
 import { validateChartMarketSnapshot, type ChartMarketDataReason } from "./chart-market-snapshot";
 import { calculateChartAtr14, CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
@@ -185,7 +185,7 @@ export type ChartSignalQualityInput = {
   stopPrice: number;
   targetPrice: number;
   asOf?: Date;
-  profile?: TradingProfileSnapshot;
+  profile?: RuntimeTradingProfileSnapshot;
   minConfidence?: number;
   minStrength?: Exclude<TradeCandidateStrength, "watch">;
   minBars?: number;
@@ -330,7 +330,7 @@ function torontoMinutesAfterMidnight(date: Date): number {
   return parts.hour * 60 + parts.minute;
 }
 
-function isWithinConfiguredEntrySession(date: Date, profile: TradingProfileSnapshot): boolean {
+function isWithinConfiguredEntrySession(date: Date, profile: RuntimeTradingProfileSnapshot): boolean {
   return isXtseEntryWindowOpen({ now: () => date }, profile.session);
 }
 
@@ -341,7 +341,7 @@ function isLateEntrySession(date: Date): boolean {
 function minimumLateVwapReclaimDistance(input: {
   entryPrice: number;
   atr14: number | null;
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
 }): number {
   return Math.max(
     input.entryPrice * input.profile.quality.minStopBps / 10_000,

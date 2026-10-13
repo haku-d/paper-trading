@@ -98,7 +98,14 @@ export const taskHandlers: Record<ScheduledTaskType, ScheduledTaskHandler> = {
     const deferral = deferScannerUntilMarketOpen(task.payload, now, marketSession);
     if (deferral) return deferral;
 
-    await runWatchlistScannerTick({ userId, accountId, autonomousPaperEngine });
+    // Missing opt-in uses gate-safe dispatch; explicit false is the v1 override.
+    const useV2Strategy = payloadFlag(task.payload, "useV2Strategy");
+    await runWatchlistScannerTick({
+      userId,
+      accountId,
+      autonomousPaperEngine,
+      ...(useV2Strategy === undefined ? {} : { useV2Strategy }),
+    });
   },
   "system.news-crawl.tick": async (task) => {
     await runNewsCrawlerTick({ payload: task.payload });

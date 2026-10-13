@@ -1,5 +1,5 @@
 import type { Bar, Quote } from "@/lib/market-data/types";
-import type { TradingProfileSnapshot } from "./trading-profile";
+import type { RuntimeTradingProfileSnapshot } from "./trading-profile";
 
 // Providers can timestamp a response just after the caller captured its decision clock.
 export const CHART_QUOTE_FUTURE_TOLERANCE_MS = 5_000;
@@ -25,7 +25,7 @@ export function validateChartMarketSnapshot(input: {
   dailyBars?: readonly Bar[];
   intervalMs: number;
   asOf: Date;
-  profile: TradingProfileSnapshot;
+  profile: RuntimeTradingProfileSnapshot;
 }) {
   const reasons: ChartMarketDataReason[] = [];
   const asOfMs = input.asOf.getTime();

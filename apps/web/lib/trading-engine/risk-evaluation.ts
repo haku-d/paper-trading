@@ -7,7 +7,7 @@ import {
   RiskEvaluationInputSchema,
   RiskRejectionReasonCode,
 } from "./risk-policy";
-import { DEFAULT_TRADING_PROFILE_VERSION_ID } from "./trading-profile";
+import { DEFAULT_TRADING_PROFILE_VERSION_ID, TRADING_PROFILE_V2_SCHEMA_VERSION } from "./trading-profile";
 
 export const RISK_POLICY_VERSION_ID = "risk-policy.v1";
 
@@ -36,7 +36,9 @@ function toWholeShareString(value: Decimal): string {
   return value.floor().toFixed(0);
 }
 
-export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): RiskDecision {
+// Reservation-time validation must reject lost capacity, not resize an approval
+// whose quantity is already persisted and used in deterministic order identities.
+export function evaluateRiskDecision(input: RiskEvaluationInput | unknown, fixedApprovedQty?: string): RiskDecision {
   const parsed = RiskEvaluationInputSchema.safeParse(input);
   if (!parsed.success) {
     return RiskDecisionSchema.parse({
@@ -116,7 +118,10 @@ export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): Risk
     addReason(reasons, RISK_REJECTION_REASON_CODES.consecutiveLossLimitExceeded);
   }
 
-  const riskBudget = pctOf(equity, profile.risk.riskPerTradePct);
+  const percentRiskBudget = pctOf(equity, profile.risk.riskPerTradePct);
+  const riskBudget = profile.schemaVersion === TRADING_PROFILE_V2_SCHEMA_VERSION
+    ? Decimal.min(percentRiskBudget, decimal(profile.risk.absoluteRiskPerTradeCad))
+    : percentRiskBudget;
   const maxOpenRiskAmount = pctOf(equity, profile.risk.maxOpenRiskPct);
   const maxGrossExposureAmount = pctOf(equity, profile.risk.maxGrossExposurePct);
   const maxSymbolExposureAmount = pctOf(equity, profile.risk.maxSymbolExposurePct);
@@ -141,7 +146,21 @@ export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): Risk
     entryPrice.gt(0) ? Decimal.max(remainingSectorExposure, 0).div(entryPrice).floor() : decimal(0),
     maxLiquidityQty,
   ];
-  approvedQty = quantityCaps.reduce((smallest, cap) => Decimal.min(smallest, cap), approvedQty);
+  if (fixedApprovedQty !== undefined) {
+    const fixedQty = decimal(fixedApprovedQty);
+    if (!fixedQty.isFinite() || fixedQty.lte(0) || !fixedQty.isInteger()) {
+      addReason(reasons, RISK_REJECTION_REASON_CODES.proposedTradeInvalid);
+    }
+    approvedQty = fixedQty;
+    const requiredCash = approvedQty.mul(entryPrice);
+    if (requiredCash.gt(cashAvailable)) addReason(reasons, RISK_REJECTION_REASON_CODES.cashUnavailable);
+    if (requiredCash.gt(remainingGrossExposure)) addReason(reasons, RISK_REJECTION_REASON_CODES.grossExposureLimitExceeded);
+    if (requiredCash.gt(remainingSymbolExposure)) addReason(reasons, RISK_REJECTION_REASON_CODES.symbolExposureLimitExceeded);
+    if (requiredCash.gt(remainingSectorExposure)) addReason(reasons, RISK_REJECTION_REASON_CODES.sectorExposureLimitExceeded);
+    if (approvedQty.gt(maxLiquidityQty)) addReason(reasons, RISK_REJECTION_REASON_CODES.liquidityParticipationExceeded);
+  } else {
+    approvedQty = quantityCaps.reduce((smallest, cap) => Decimal.min(smallest, cap), approvedQty);
+  }
 
   if (approvedQty.lte(0)) {
     if (cashAvailable.lt(entryPrice)) addReason(reasons, RISK_REJECTION_REASON_CODES.cashUnavailable);

@@ -8,10 +8,22 @@ import {
   QUALITY_REJECTION_REASONS,
   runMomentumScanner,
 } from "@/lib/trading-engine/rules-analysis";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, DEFAULT_TRADING_PROFILE_V2, type TradingProfileSnapshot } from "@/lib/trading-engine/trading-profile";
 import { type Bar, type Quote } from "@/lib/market-data/types";
 
 const now = new Date("2026-08-31T14:05:00.000Z");
+
+it("derives a planner from full v2 quality thresholds without falling back to v1", () => {
+  const profile = { ...DEFAULT_TRADING_PROFILE_V2, quality: { ...DEFAULT_TRADING_PROFILE_V2.quality, minRewardRisk: 3 } };
+  expect(deriveDefaultEntryPlanner(makeMomentumBars(), quote, profile)?.riskRewardRatio).toBe(3);
+});
+
+it("rejects malformed v2 in shared rules analysis instead of defaulting to v1", () => {
+  expect(() => generateRulesBasedStockAnalysisWithEvidence({
+    symbol: quote.symbol, quote, bars: makeMomentumBars(), news: [], now,
+    tradingProfile: { ...DEFAULT_TRADING_PROFILE_V2, risk: { ...DEFAULT_TRADING_PROFILE_V2.risk, absoluteRiskPerTradeCad: 0 } },
+  })).toThrow();
+});
 
 const quote: Quote = {
   symbol: "SHOP.TO",
