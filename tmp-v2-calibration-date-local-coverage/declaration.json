@@ -1,0 +1,128 @@
+{
+  "classification": "DATE_LOCAL_COVERAGE_DIAGNOSTIC_NOT_REPLAY_AUTHORIZATION",
+  "sweepAllowed": false,
+  "replayAllowed": false,
+  "declaredAt": "2026-10-13T14:16:07.088Z",
+  "inputs": [
+    {
+      "file": "tmp-v2-calibration-development-data/manifest.json",
+      "sha256": "dd55519f6de93c4b16ef6104d38348a074eb049e6ae33a77d312ea409362be2f"
+    },
+    {
+      "file": "tmp-v2-calibration-prior-liquidity-sample/manifest.json",
+      "sha256": "0cd2b2d5cbf3fa35fefdb0aea1c3999d79a8fce4ad973badf912ccb968045a97"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/protocol.json",
+      "sha256": "90be0dfb0cb52f4f94c61928ae55b6c5c2f67a91184a19a0f6847bc2284a802a"
+    },
+    {
+      "file": "tmp-v2-calibration-prior-liquidity-sample/sample-protocol.json",
+      "sha256": "842d719aa4c0216a2d7cd7c1a9df753f8a12b5518ba39538d471d5c75620d010"
+    },
+    {
+      "file": "tmp-v2-calibration-prior-liquidity-sample/selection.json",
+      "sha256": "2477c1447a775c88f443133d3540829b2dad95db941e38614247f26f03c3eccd"
+    },
+    {
+      "file": "tmp-v2-calibration-prior-liquidity-sample/declaration.json",
+      "sha256": "00327d3c8823568dc059f859faa40b0a3c0568d1c14224c17cf489faa05fab6a"
+    },
+    {
+      "file": "tmp-v2-calibration-development-data/base-profile.json",
+      "sha256": "a4c410786f1d1624f90fbf65ee8c4986cfacef0b0f258dcc27334e3ffc8cfabd"
+    }
+  ],
+  "sources": [
+    {
+      "file": "apps/web/scripts/audit-v2-calibration-date-coverage.ts",
+      "sha256": "a189dd22bd4a6435baf52069981f71737a456217999e6fb530cbf4fcac8807b3"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-calibration-date-coverage.ts",
+      "sha256": "ce43303e799054d0407c898d46b0578248582ebb8528374fa7dccb3f6ad914ef"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/v2-replay-data-contracts.ts",
+      "sha256": "f5b13df71badf07211fc7f9ec6276374b7fab521cd23096ad8247ee7a7969460"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/chart-market-snapshot.ts",
+      "sha256": "0d72061b60a2980ba29a9a86099bc77b15e3dd93bdfbd345f6d24b3449b78021"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/xtse-calendar.ts",
+      "sha256": "2d10640225ed2546f017f78061198f9d98b787198df8ceb70feb575b7fada6de"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile.ts",
+      "sha256": "90abedf2bbc46722969a7da4a68138810a3f931921194cefb9f399e1941d310f"
+    },
+    {
+      "file": "apps/web/lib/trading-engine/trading-profile-identity.ts",
+      "sha256": "54d16b5c94e3512637f61495bde88628aa6cbbdbcedef80018f7181ba33073d8"
+    }
+  ],
+  "selectedSymbols": [
+    "CVE.TO",
+    "BCE.TO",
+    "K.TO",
+    "T.TO",
+    "FM.TO",
+    "RCI-B.TO",
+    "HBM.TO",
+    "LUN.TO",
+    "WCP.TO",
+    "EQX.TO",
+    "AC.TO",
+    "IVN.TO",
+    "CS.TO",
+    "AG.TO",
+    "OTEX.TO",
+    "IMG.TO",
+    "OGC.TO",
+    "TA.TO",
+    "BB.TO",
+    "BTO.TO"
+  ],
+  "scheduledDates": [
+    "2026-08-24",
+    "2026-08-25",
+    "2026-08-26",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-31",
+    "2026-09-01",
+    "2026-09-02",
+    "2026-09-03",
+    "2026-09-04",
+    "2026-09-08",
+    "2026-09-09",
+    "2026-09-10",
+    "2026-09-11",
+    "2026-09-14",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-17",
+    "2026-09-18",
+    "2026-09-21",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-05",
+    "2026-10-06"
+  ],
+  "benchmarkSymbol": "XIU.TO",
+  "profileIdentity": {
+    "profileId": "cmtx2b6tj0003f0v8up0qbea4",
+    "profileVersionId": "v39-research-fixed-2r",
+    "sha256": "a4c410786f1d1624f90fbf65ee8c4986cfacef0b0f258dcc27334e3ffc8cfabd"
+  },
+  "policy": "Fixed selected20 and original31 XTSE dates; full actual 5m grid and immediately preceding 20/50 daily sessions. No repair, imputation, smaller universe, ranking, replay, original coverage override or future permission. Archive validationError may be diagnostically reevaluated only with error:null and a raw bars array; provider errors never bypassed."
+}
