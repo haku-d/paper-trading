@@ -88,6 +88,7 @@ function sampleResult(overrides: Partial<ReplayTradingDayCliResult> = {}): Repla
       rejectedEntries: 1,
       verdict: "INCONCLUSIVE_SAMPLE",
     },
+    paeResearch: { status: "PROVISIONAL_OHLC_PROXY", variants: [] },
     report: {
       totalTrades: 0,
       wins: 0,
@@ -219,6 +220,11 @@ describe("runReplayTradingDayFromCli", () => {
     expect(result).not.toHaveProperty("outcome");
     expect((result as ReplayTradingDayCliResult).run).toMatchObject({ symbol: "SHOP.TO", date: "2026-09-15", interval: "5m" });
     expect((result as ReplayTradingDayCliResult).summary.barsProcessed).toBe(3);
+    expect((result as ReplayTradingDayCliResult).paeResearch).toMatchObject({
+      status: "INELIGIBLE_UNIVERSE",
+      reason: "PAE_UNIVERSE_REQUIRES_20_PRIOR_DAILY_BARS",
+      variants: [{ variant: "R/IMMEDIATE", state: "INELIGIBLE" }, { variant: "R/DELAYED", state: "INELIGIBLE" }, { variant: "B/IMMEDIATE", state: "INELIGIBLE" }, { variant: "B/DELAYED", state: "INELIGIBLE" }],
+    });
   });
 
   it("rejects incomplete sessions", async () => {
@@ -350,6 +356,7 @@ describe("replay efficiency report formatting", () => {
     const json = formatReplayTradingDayJson(result);
 
     expect(pretty).toContain("Trading day replay — SHOP.TO 2026-09-15 (5m)");
+    expect(pretty).toContain("PAE v1.2 research (PROVISIONAL_OHLC_PROXY)");
     expect(pretty).toContain("No trades opened — dominant blockers");
     expect(pretty).toContain("Rejected entries by reason");
     expect(JSON.parse(json).run.symbol).toBe("SHOP.TO");

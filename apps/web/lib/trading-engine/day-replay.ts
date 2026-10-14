@@ -138,6 +138,7 @@ interface SimulatedReplayTrade {
   buyingPowerRequired: string;
   plan?: TradePlanContract;
   entrySignalAt?: string;
+  entryExpiresAt?: string;
   entryFillAt?: string;
   entryFillPrice?: string;
   filledQty?: string;
@@ -354,6 +355,38 @@ function sellFillPrice(midPrice: Decimal, model: BacktestFillModel): Decimal {
   return midPrice.mul(decimal(1).minus(halfSpreadBps.plus(model.slippageBps).div(10_000))).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
 }
 
+function sizeWithinModeledStopRisk(input: {
+  maxQuantity: string;
+  entryPrice: Decimal;
+  stopPrice: Decimal;
+  equity: string;
+  riskPerTradePct: number;
+  model: BacktestFillModel;
+}): { quantity: Decimal; riskAmount: Decimal; buyingPowerRequired: Decimal } | null {
+  const effectiveEntry = input.entryPrice;
+  const effectiveStop = sellFillPrice(input.stopPrice, input.model);
+  const lossPerShare = effectiveEntry.minus(effectiveStop);
+  const riskBudget = decimal(input.equity).mul(input.riskPerTradePct).div(100);
+  if (lossPerShare.lte(0) || riskBudget.lte(0)) return null;
+
+  let low = decimal(0);
+  let high = decimal(input.maxQuantity).toDecimalPlaces(0, Decimal.ROUND_DOWN);
+  while (low.lt(high)) {
+    const mid = low.plus(high).plus(1).div(2).floor();
+    const modeledLoss = mid.mul(lossPerShare).plus(commission(mid, input.model).mul(2));
+    if (modeledLoss.lte(riskBudget)) low = mid;
+    else high = mid.minus(1);
+  }
+  if (low.lte(0)) return null;
+
+  const fees = commission(low, input.model);
+  return {
+    quantity: low,
+    riskAmount: low.mul(lossPerShare).plus(fees.mul(2)),
+    buyingPowerRequired: low.mul(effectiveEntry).plus(fees),
+  };
+}
+
 function isReplaySignalInCooldown(signalTimes: Set<number>, currentTimeMs: number): boolean {
   for (const signalTimeMs of signalTimes) {
     if (signalTimeMs !== currentTimeMs && signalTimeMs <= currentTimeMs && signalTimeMs >= currentTimeMs - REPLAY_SIGNAL_COOLDOWN_MS) {
@@ -551,6 +584,7 @@ function unfilledEntryOrder(input: {
   fillBar: Bar;
   fillAt: string;
   model: BacktestFillModel;
+  reason: "REPLAY_NO_VOLUME_AVAILABLE" | "REPLAY_LIMIT_PRICE_EXCEEDED";
 }): Record<string, string> {
   return {
     role: "ENTRY",
@@ -561,7 +595,7 @@ function unfilledEntryOrder(input: {
     attemptedFillPrice: money(buyFillPrice(decimal(input.fillBar.open), input.model)),
     availableVolume: String(input.fillBar.volume),
     maxParticipationPct: String(input.model.maxParticipationPct),
-    reason: "REPLAY_NO_VOLUME_AVAILABLE",
+    reason: input.reason,
     attemptedAt: input.fillAt,
   };
 }
@@ -573,9 +607,15 @@ function fillPendingEntry(input: {
   model: BacktestFillModel;
 }): { trade: SimulatedReplayTrade; cashDebit: Decimal; order: Record<string, string> } | { unfilledOrder: Record<string, string> } {
   const filledQty = volumeConstrainedQty(decimal(input.pendingEntry.quantity), input.fillBar.volume, input.model);
-  if (filledQty.lte(0)) return { unfilledOrder: unfilledEntryOrder(input) };
+  if (filledQty.lte(0)) {
+    return { unfilledOrder: unfilledEntryOrder({ ...input, reason: "REPLAY_NO_VOLUME_AVAILABLE" }) };
+  }
 
   const entryFillPrice = buyFillPrice(decimal(input.fillBar.open), input.model);
+  const entryLimit = decimal(input.pendingEntry.plan?.entry.limitPrice ?? input.pendingEntry.entryPrice);
+  if (entryFillPrice.gt(entryLimit)) {
+    return { unfilledOrder: unfilledEntryOrder({ ...input, reason: "REPLAY_LIMIT_PRICE_EXCEEDED" }) };
+  }
   const entryCommission = commission(filledQty, input.model);
 
   return {
@@ -693,7 +733,7 @@ function buildSimulatedEntryTrade(input: {
     }
     : input.replay.profile;
 
-  const riskDecision = evaluateRiskDecision({
+  const evaluatedRiskDecision = evaluateRiskDecision({
     candidate: {
       analysisId: `replay-analysis-${input.context.symbol}-${input.context.decisionBar.time}`,
       userId: "day-replay-user",
@@ -741,10 +781,27 @@ function buildSimulatedEntryTrade(input: {
     asOf: input.context.decisionBarTime,
   });
 
-  if (riskDecision.outcome !== "APPROVE") return { rejectedReasonCodes: riskDecision.reasonCodes };
+  if (evaluatedRiskDecision.outcome !== "APPROVE") return { rejectedReasonCodes: evaluatedRiskDecision.reasonCodes };
+
+  const costAwareSizing = sizeWithinModeledStopRisk({
+    maxQuantity: evaluatedRiskDecision.approvedQty,
+    entryPrice: entry,
+    stopPrice: stop,
+    equity: input.replay.initialBalance,
+    riskPerTradePct: riskProfile.risk.riskPerTradePct,
+    model: input.replay.fillModel,
+  });
+  if (!costAwareSizing) return { rejectedReasonCodes: ["REPLAY_EXECUTION_COSTS_EXCEED_RISK_BUDGET"] };
+  const riskDecision = {
+    ...evaluatedRiskDecision,
+    approvedQty: costAwareSizing.quantity.toFixed(0),
+    riskAmount: money(costAwareSizing.riskAmount),
+    buyingPowerRequired: money(costAwareSizing.buyingPowerRequired),
+  };
 
   const setup = setupContractName(triggered.setup);
   const signalId = `replay-signal-${input.context.symbol}-${input.context.decisionBar.time}`;
+  const signalExpiresAt = new Date(new Date(input.context.decisionBarTime).getTime() + 10 * 60 * 1000).toISOString();
   const qualityDecisionId = `replay-quality-${input.context.symbol}-${input.context.decisionBar.time}`;
   const planning = buildDeterministicTradePlan({
     signal: {
@@ -760,7 +817,7 @@ function buildSimulatedEntryTrade(input: {
       triggerPrice: money(entry),
       invalidationPrice: money(stop),
       targetPrice: money(target),
-      expiresAt: new Date(new Date(input.context.decisionBarTime).getTime() + 10 * 60 * 1000).toISOString(),
+      expiresAt: signalExpiresAt,
       evidence: [{
         code: `SETUP_${setup}_TRIGGERED`,
         passed: true,
@@ -783,6 +840,7 @@ function buildSimulatedEntryTrade(input: {
       id: `replay-trade-${input.context.symbol}-${input.context.decisionBar.time}`,
       symbol: input.context.symbol,
       entryAt: input.context.decisionBarTime,
+      entryExpiresAt: planning.plan.timeExitAt,
       entryPrice: planning.plan.entry.limitPrice ?? money(entry),
       quantity: wholeQty(planning.plan.entry.quantity),
       stopPrice: planning.plan.protectiveStop.stopPrice ?? money(stop),
@@ -821,24 +879,42 @@ export function buildDayReplayTimelineFromRules(
     let filledEntryThisBar: SimulatedReplayTrade | null = null;
     let entryFillOrder: Record<string, string> | null = null;
     let unfilledEntryThisBar = false;
+    let expiredEntryThisBar = false;
     if (pendingEntry) {
-      const fill = fillPendingEntry({
-        pendingEntry,
-        fillBar: context.decisionBar,
-        fillAt: context.decisionBarTime,
-        model: input.fillModel,
-      });
-      if ("unfilledOrder" in fill) {
-        entryFillOrder = fill.unfilledOrder;
-        unfilledEntryThisBar = true;
-      } else {
-        filledEntryThisBar = fill.trade;
-        entryFillOrder = fill.order;
-        openTrade = fill.trade;
+      const entryExpiresAt = pendingEntry.entryExpiresAt;
+      if (entryExpiresAt && new Date(context.decisionBarTime).getTime() >= new Date(entryExpiresAt).getTime()) {
+        entryFillOrder = {
+          role: "ENTRY",
+          side: "BUY",
+          orderType: "LIMIT",
+          status: "EXPIRED",
+          quantity: pendingEntry.quantity,
+          limitPrice: pendingEntry.plan?.entry.limitPrice ?? pendingEntry.entryPrice,
+          reason: "PLAN_ENTRY_ORDER_EXPIRED",
+          expiredAt: context.decisionBarTime,
+        };
         pendingEntry = null;
-        positionState = "OPEN";
-        openPositionCount = 1;
-        cashAvailable = Decimal.max(decimal(0), cashAvailable.sub(fill.cashDebit));
+        positionState = "FLAT";
+        expiredEntryThisBar = true;
+      } else {
+        const fill = fillPendingEntry({
+          pendingEntry,
+          fillBar: context.decisionBar,
+          fillAt: context.decisionBarTime,
+          model: input.fillModel,
+        });
+        if ("unfilledOrder" in fill) {
+          entryFillOrder = fill.unfilledOrder;
+          unfilledEntryThisBar = true;
+        } else {
+          filledEntryThisBar = fill.trade;
+          entryFillOrder = fill.order;
+          openTrade = fill.trade;
+          pendingEntry = null;
+          positionState = "OPEN";
+          openPositionCount = 1;
+          cashAvailable = Decimal.max(decimal(0), cashAvailable.sub(fill.cashDebit));
+        }
       }
     }
 
@@ -871,13 +947,15 @@ export function buildDayReplayTimelineFromRules(
     if (classification.decision === "ENTER" && !hasOpenPosition && !hasDuplicateSignal && !isInCooldown) {
       qualityPassedSignalTimes.add(decisionTimeMs);
     }
-    let rowDecision: DayReplayDecision = hasOpenPosition ? "HOLD" : classification.decision;
+    let rowDecision: DayReplayDecision = hasOpenPosition ? "HOLD" : expiredEntryThisBar ? "REJECT" : classification.decision;
     let rowPositionState: DayReplayTimelineRow["positionState"] = hasOpenPosition
       ? positionState
       : rowDecision === "ENTER"
         ? "PENDING_ENTRY"
         : "FLAT";
-    let rowReasons = hasOpenPosition
+    let rowReasons = expiredEntryThisBar
+      ? ["PLAN_ENTRY_ORDER_EXPIRED"]
+      : hasOpenPosition
       ? [
         filledEntryThisBar
           ? "Pending entry filled on this bar; holding simulated position"
@@ -930,40 +1008,49 @@ export function buildDayReplayTimelineFromRules(
       rowUnrealizedPnl = marked.unrealizedPnl;
       rowEquity = cashAvailable.plus(marked.marketValue);
 
-      if (!filledEntryThisBar) {
-        const exitDecision = buildExitDecision({
-          trade: openTrade,
-          bar: context.decisionBar,
-          barTime: context.decisionBarTime,
-          visibleBars: context.visibleIntradayBars,
-          profile: input.profile,
-        });
-        if (exitDecision?.trade) {
-          openTrade = exitDecision.trade;
-          simulatedTrade = exitDecision.trade;
-          rowReasons = [exitDecision.detail, ...classification.reasons];
-        } else if (exitDecision) {
-          const closed = closeOpenTrade({
-            trade: openTrade,
-            exitAt: context.decisionBarTime,
-            exitReason: exitDecision.exitReason,
-            exitDetail: exitDecision.detail,
-            priceBasis: exitDecision.priceBasis,
-            model: input.fillModel,
-          });
-          cashAvailable = cashAvailable.plus(closed.cashCredit);
-          openTrade = null;
-          openPositionCount = 0;
-          positionState = "CLOSED";
-          rowDecision = exitDecision.decision;
-          rowPositionState = "CLOSED";
-          rowReasons = [exitDecision.detail, ...classification.reasons];
-          simulatedTrade = closed.trade;
-          simulatedOrder = closed.order;
-          rowRealizedPnl = closed.realizedPnl;
-          rowUnrealizedPnl = decimal(0);
-          rowEquity = cashAvailable;
+      const stopAlreadyBreachedAtFill = filledEntryThisBar
+        && decimal(openTrade.stopPrice).gte(decimal(filledEntryThisBar.entryFillPrice ?? filledEntryThisBar.entryPrice));
+      const exitDecision = stopAlreadyBreachedAtFill
+        ? {
+          decision: "EXIT_STOP" as const,
+          exitReason: "stop" as const,
+          priceBasis: decimal(context.decisionBar.open),
+          detail: "Protective stop was already breached at entry fill; replay exits at bar open",
         }
+        : !filledEntryThisBar
+          ? buildExitDecision({
+            trade: openTrade,
+            bar: context.decisionBar,
+            barTime: context.decisionBarTime,
+            visibleBars: context.visibleIntradayBars,
+            profile: input.profile,
+          })
+          : null;
+      if (exitDecision?.trade) {
+        openTrade = exitDecision.trade;
+        simulatedTrade = exitDecision.trade;
+        rowReasons = [exitDecision.detail, ...classification.reasons];
+      } else if (exitDecision) {
+        const closed = closeOpenTrade({
+          trade: openTrade,
+          exitAt: context.decisionBarTime,
+          exitReason: exitDecision.exitReason,
+          exitDetail: exitDecision.detail,
+          priceBasis: exitDecision.priceBasis,
+          model: input.fillModel,
+        });
+        cashAvailable = cashAvailable.plus(closed.cashCredit);
+        openTrade = null;
+        openPositionCount = 0;
+        positionState = "CLOSED";
+        rowDecision = exitDecision.decision;
+        rowPositionState = "CLOSED";
+        rowReasons = [exitDecision.detail, ...classification.reasons];
+        simulatedTrade = closed.trade;
+        simulatedOrder = closed.order;
+        rowRealizedPnl = closed.realizedPnl;
+        rowUnrealizedPnl = decimal(0);
+        rowEquity = cashAvailable;
       }
     }
 

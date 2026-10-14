@@ -365,7 +365,7 @@ describe("buildDayReplayTimelineFromRules", () => {
       date: "2026-09-15",
       interval: "5m",
       initialBalance: "100000.0000",
-      intradayBars: makeBars(1_789_479_000, [10, 10.1, 10.2]),
+      intradayBars: makeBars(1_789_479_000, [10, 10.1, 10.2]).map((bar, index) => index === 1 ? { ...bar, open: 9.98 } : bar),
     }, { analyze: analyze as never });
 
     expect(analyze.mock.calls.map(([input]) => input.hardGateContext?.hasOpenPosition)).toEqual([false, true, true]);
@@ -395,7 +395,7 @@ describe("buildDayReplayTimelineFromRules", () => {
     expect(timeline[0].order).toMatchObject(plannedTrade.plan.entry);
     expect(timeline[0].cash).toBe("100000.0000");
     expect(timeline[1].trade).toMatchObject({ symbol: "SHOP.TO", entrySignalAt: timeline[0].barTime, entryFillAt: timeline[1].barTime });
-    expect(Number((timeline[1].trade as { entryFillPrice: string }).entryFillPrice)).toBeGreaterThan(10.1);
+    expect(Number((timeline[1].trade as { entryFillPrice: string }).entryFillPrice)).toBeGreaterThan(9.98);
     expect(Number(timeline[1].cash)).toBeLessThan(100000);
     expect(timeline[1].reasons[0]).toContain("filled");
     expect(timeline[1].quality).toEqual({ passed: false, rejectedReasons: [QUALITY_REJECTION_REASONS.openPositionExists], scoreCard: null });
@@ -466,7 +466,7 @@ describe("buildDayReplayTimelineFromRules", () => {
     expect(timeline[2].quality).toMatchObject({ rejectedReasons: expect.arrayContaining([QUALITY_REJECTION_REASONS.signalCooldownActive]) });
   });
 
-  it("fills a pending entry on the next bar using the fill model", () => {
+  it("leaves a marketable limit entry unfilled when costs put it above its limit", () => {
     const analyze = vi.fn((input) => ({
       analysis: {
         symbol: input.symbol,
@@ -514,10 +514,117 @@ describe("buildDayReplayTimelineFromRules", () => {
 
     expect(timeline[0]).toMatchObject({ decision: "ENTER", positionState: "PENDING_ENTRY", cash: "100000.0000" });
     expect(timeline[0].trade).not.toHaveProperty("entryFillPrice");
-    expect(timeline[1]).toMatchObject({ decision: "HOLD", positionState: "OPEN" });
-    expect(timeline[1].trade).toMatchObject({ entryPrice: "10.0000", entryFillPrice: "11.2200", entryFillAt: timeline[1].barTime });
-    expect(timeline[1].order).toMatchObject({ role: "ENTRY", side: "BUY", orderType: "MARKETABLE_LIMIT", fillPrice: "11.2200" });
-    expect(Number(timeline[1].cash)).toBeLessThan(Number(timeline[0].cash));
+    expect(timeline[1]).toMatchObject({ decision: "HOLD", positionState: "PENDING_ENTRY" });
+    expect(timeline[1].trade).toMatchObject({ entryPrice: "10.0000" });
+    expect(timeline[1].trade).not.toHaveProperty("entryFillPrice");
+    expect(timeline[1].order).toMatchObject({ role: "ENTRY", status: "UNFILLED", reason: "REPLAY_LIMIT_PRICE_EXCEEDED", attemptedFillPrice: "11.2200" });
+    expect(timeline[1].cash).toBe(timeline[0].cash);
+  });
+
+  it("keeps a submitted DAY limit order active after signal expiry until session expiry", () => {
+    const fillModel = {
+      spreadBps: 200,
+      slippageBps: 100,
+      latencyMs: 0,
+      maxParticipationPct: 2,
+      commissionPerShare: "0.00",
+      minimumCommission: "0.00",
+    };
+    const profile = DEFAULT_TRADING_PROFILE;
+    const firstBar = makeBars(1_789_479_000, [10]);
+    const firstPlan = buildDayReplayTimelineFromRules({
+      profile,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      interval: "5m",
+      initialBalance: "100000.0000",
+      fillModel,
+      intradayBars: firstBar,
+    }, { analyze: alwaysTriggeringAnalyze() as never })[0].trade as { plan: { timeExitAt: string } };
+    const bars = makeBars(1_789_479_000, [10, 10, 10]);
+    bars[2] = { ...bars[2], time: Math.floor(new Date(firstPlan.plan.timeExitAt).getTime() / 1000) };
+
+    const timeline = buildDayReplayTimelineFromRules({
+      profile,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      interval: "5m",
+      initialBalance: "100000.0000",
+      fillModel,
+      intradayBars: bars,
+    }, { analyze: alwaysTriggeringAnalyze() as never });
+
+    expect(timeline[0]).toMatchObject({ decision: "ENTER", positionState: "PENDING_ENTRY" });
+    expect(timeline[1]).toMatchObject({ decision: "HOLD", positionState: "PENDING_ENTRY" });
+    expect(timeline[2]).toMatchObject({ decision: "REJECT", positionState: "FLAT" });
+    expect(timeline[2].order).toMatchObject({ role: "ENTRY", status: "EXPIRED", reason: "PLAN_ENTRY_ORDER_EXPIRED" });
+    expect(timeline[2].cash).toBe("100000.0000");
+  });
+
+  it("exits immediately when a favorable entry gap leaves the stop above the fill", () => {
+    const bars = makeBars(1_789_479_000, [10, 10, 10]);
+    bars[1] = { ...bars[1], open: 9.7, high: 10, low: 9.6, close: 9.8 };
+
+    const timeline = buildDayReplayTimelineFromRules({
+      profile: DEFAULT_TRADING_PROFILE,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      interval: "5m",
+      initialBalance: "100000.0000",
+      intradayBars: bars,
+    }, { analyze: alwaysTriggeringAnalyze() as never });
+    const plannedTrade = timeline[0].trade as { stopPrice: string };
+
+    expect(Number(plannedTrade.stopPrice)).toBeGreaterThan(Number((timeline[1].trade as { entryFillPrice: string }).entryFillPrice));
+    expect(timeline[1]).toMatchObject({ decision: "EXIT_STOP", positionState: "CLOSED" });
+    expect(timeline[1].trade).toMatchObject({ exitReason: "stop" });
+    expect(Number((timeline[1].trade as { realizedPnl: string }).realizedPnl)).toBeLessThan(0);
+  });
+
+  it("sizes positions to keep modeled stop loss within risk budget after execution costs", () => {
+    const analyze = alwaysTriggeringAnalyze();
+    const bars = makeBars(1_789_479_000, [10, 10, 10]);
+    bars[1] = { ...bars[1], open: 9.9 };
+    bars[2] = { ...bars[2], open: 9.9, high: 10, low: 9.7, close: 9.8 };
+
+    const timeline = buildDayReplayTimelineFromRules({
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        risk: {
+          ...DEFAULT_TRADING_PROFILE.risk,
+          maxSlippageBps: 150,
+          maxSymbolExposurePct: 100,
+          maxGrossExposurePct: 100,
+          maxLiquidityParticipationPct: 100,
+          maxSectorExposurePct: 100,
+        },
+      },
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      interval: "5m",
+      initialBalance: "100000.0000",
+      fillModel: {
+        spreadBps: 100,
+        slippageBps: 50,
+        latencyMs: 0,
+        maxParticipationPct: 100,
+        commissionPerShare: "0.01",
+        minimumCommission: "0.00",
+      },
+      intradayBars: bars,
+    }, { analyze: analyze as never });
+
+    const entry = timeline[0].trade as {
+      quantity: string;
+      plan: { riskDecision: { approvedQty: string; riskAmount: string } };
+    };
+    const exit = timeline[2].trade as { realizedPnl: string; exitReason: string };
+
+    expect(entry.quantity).toBe("786.00000000");
+    expect(entry.plan.riskDecision.approvedQty).toBe("786");
+    expect(Number(entry.plan.riskDecision.riskAmount)).toBeLessThanOrEqual(250);
+    expect(timeline[2].decision).toBe("EXIT_STOP");
+    expect(Number(exit.realizedPnl)).toBeGreaterThanOrEqual(-250);
   });
 
   it("caps entry fills by next-bar volume participation", () => {
@@ -547,7 +654,7 @@ describe("buildDayReplayTimelineFromRules", () => {
         }),
     }));
     const bars = makeBars(1_789_479_000, [10, 10.5]);
-    bars[1] = { ...bars[1], volume: 10 };
+    bars[1] = { ...bars[1], open: 9.9, volume: 10 };
 
     const timeline = buildDayReplayTimelineFromRules({
       profile: DEFAULT_TRADING_PROFILE,
@@ -861,7 +968,7 @@ describe("buildDayReplayTimelineFromRules", () => {
       },
     };
     const bars = makeBars(1_789_479_000, [10, 10.1, 10.2, 10.3, 10.15]);
-    bars[1] = { ...bars[1], open: 10.1, high: 10.2, low: 10.05, close: 10.1 };
+    bars[1] = { ...bars[1], open: 10, high: 10.2, low: 10.05, close: 10.1 };
     bars[2] = { ...bars[2], high: 10.25, low: 10.1, close: 10.2 };
     bars[3] = { ...bars[3], high: 10.35, low: 10.2, close: 10.3 };
     bars[4] = { ...bars[4], high: 10.2, low: 10.1, close: 10.15 };

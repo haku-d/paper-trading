@@ -17,6 +17,7 @@ import {
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import type { Bar } from "@/lib/market-data/types";
+import { replayPaeSession, type PaeReplayVariantResult } from "./pae-replay";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 const positiveBalance = z.number().finite().positive();
@@ -78,9 +79,27 @@ export interface ReplayEfficiencyReport {
 
 export type ReplayTradingDayCliResult = DayReplayResult & {
   report: ReplayEfficiencyReport;
+  paeResearch: {
+    status: "PROVISIONAL_OHLC_PROXY" | "UNAVAILABLE_INTERVAL" | "INELIGIBLE_UNIVERSE";
+    reason?: string;
+    variants: PaeReplayVariantResult[];
+  };
 };
 
+export interface PaeVariantAggregate {
+  signalsSelected: number;
+  completedTrades: number;
+  wins: number;
+  losses: number;
+  realizedPnl: string;
+  expectancy: string;
+  profitFactor: string;
+  stateCounts: Record<string, number>;
+  executionOutcomes: Record<string, number>;
+}
+
 export interface ReplayBatchAggregate {
+  paeVariants: Record<string, PaeVariantAggregate>;
   totalRuns: number;
   symbols: string[];
   dates: string[];
@@ -256,6 +275,71 @@ export function filterBarsToTorontoSession(bars: ReadonlyArray<Bar>, date: strin
     .map((bar) => ({ ...bar }));
 }
 
+function torontoDateAndSlot(time: number): { date: string; slot: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(time * 1000));
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return {
+    date: `${fields.year}-${fields.month}-${fields.day}`,
+    slot: `${fields.hour}:${fields.minute}`,
+  };
+}
+
+function evaluatePaeUniverseEligibility(symbol: string, dailyBars: ReadonlyArray<Bar>, date: string): { passed: boolean; reason: string } {
+  const normalizedSymbol = symbol.toUpperCase();
+  if (!normalizedSymbol.endsWith(".TO") || normalizedSymbol.endsWith(".V")) {
+    return { passed: false, reason: "PAE_UNIVERSE_REQUIRES_TSX_COMMON_SHARE" };
+  }
+  const priorSessions = [...dailyBars]
+    .filter((bar) => torontoDateAndSlot(bar.time).date < date)
+    .sort((left, right) => left.time - right.time);
+  if (priorSessions.length < 20) return { passed: false, reason: "PAE_UNIVERSE_REQUIRES_20_PRIOR_DAILY_BARS" };
+  const lastClose = priorSessions.at(-1)!.close;
+  if (lastClose < 5 || lastClose > 50) return { passed: false, reason: "PAE_LAST_PRIOR_CLOSE_OUTSIDE_CAD_5_TO_50" };
+  const lastTwenty = priorSessions.slice(-20);
+  if (lastTwenty.some((bar) => !(bar.close > 0 && bar.volume > 0))) {
+    return { passed: false, reason: "PAE_UNIVERSE_INVALID_PRIOR_DAILY_VOLUME" };
+  }
+  const averageDollarVolume = lastTwenty.reduce((sum, bar) => sum + bar.close * bar.volume, 0) / 20;
+  if (averageDollarVolume < 5_000_000) return { passed: false, reason: "PAE_ADV20_DOLLAR_VOLUME_BELOW_CAD_5M" };
+  return { passed: true, reason: "PAE_TSX_UNIVERSE_ELIGIBLE" };
+}
+
+function priorSameSlotVolumes(
+  allBars: ReadonlyArray<Bar>,
+  sessionBars: ReadonlyArray<Bar>,
+  date: string,
+): Record<string, number[]> {
+  const byDateAndSlot = new Map<string, Map<string, number>>();
+  const priorDates = new Set<string>();
+  for (const bar of allBars) {
+    const { date: barDate, slot } = torontoDateAndSlot(bar.time + 300);
+    if (barDate >= date) continue;
+    priorDates.add(barDate);
+    const slots = byDateAndSlot.get(barDate) ?? new Map<string, number>();
+    slots.set(slot, bar.volume);
+    byDateAndSlot.set(barDate, slots);
+  }
+  const dates = [...priorDates].sort().slice(-20);
+  const result: Record<string, number[]> = {};
+  for (const bar of sessionBars) {
+    const { slot } = torontoDateAndSlot(bar.time + 300);
+    if (result[slot]) continue;
+    const volumes = dates.map((priorDate) => byDateAndSlot.get(priorDate)?.get(slot));
+    if (volumes.length === 20 && volumes.every((volume): volume is number => Number.isFinite(volume) && (volume ?? 0) > 0)) {
+      result[slot] = volumes;
+    }
+  }
+  return result;
+}
+
 function pad(value: string | number, width: number): string {
   return String(value).padStart(width);
 }
@@ -381,6 +465,7 @@ function buildResult(input: {
   startedAt: Date;
   completedAt: Date;
   timeline: DayReplayTimelineRow[];
+  paeResearch: ReplayTradingDayCliResult["paeResearch"];
 }): ReplayTradingDayCliResult {
   const trades = deriveTrades(input.timeline);
   const report = buildReplayEfficiencyReport(input.timeline, trades, input.interval);
@@ -398,6 +483,7 @@ function buildResult(input: {
     },
     timeline: input.timeline,
     trades,
+    paeResearch: input.paeResearch,
     summary: {
       barsProcessed: input.timeline.length,
       trades: trades.length,
@@ -476,6 +562,23 @@ async function runSingleReplay(
       dailyBars: daily.bars,
     });
     const timeline = buildDayReplayTimelineFromRules(replayInput);
+    const paeUniverse = evaluatePaeUniverseEligibility(symbol, daily.bars, date);
+    const paeResearch = args.interval !== "5m"
+      ? { status: "UNAVAILABLE_INTERVAL" as const, variants: [] }
+      : {
+        status: paeUniverse.passed ? "PROVISIONAL_OHLC_PROXY" as const : "INELIGIBLE_UNIVERSE" as const,
+        reason: paeUniverse.reason,
+        variants: replayPaeSession({
+          symbol: symbol.toUpperCase(),
+          // Provider bars are start-labeled; PAE decisions require completed end-labeled bars.
+          bars: intradayBars.map((bar) => ({ ...bar, time: bar.time + 300 })),
+          sessionOpen: intradayBars[0].open,
+          priorSameSlotVolumes: priorSameSlotVolumes(intraday.bars, intradayBars, date),
+          initialEquity: args.balance,
+          fillModel: replayInput.fillModel,
+          universeEligibility: paeUniverse,
+        }),
+      };
     return buildResult({
       profile,
       symbol,
@@ -485,6 +588,7 @@ async function runSingleReplay(
       startedAt,
       completedAt: new Date(),
       timeline,
+      paeResearch,
     });
   } catch (error) {
     return errorFromUnknown(error);
@@ -503,6 +607,34 @@ function sortedCounts(counts: Record<string, number>): Array<{ reason: string; c
 
 export function buildReplayBatchAggregate(runs: ReplayTradingDayCliResult[]): ReplayBatchAggregate {
   const rejectedEntriesByReason: Record<string, number> = {};
+  const paeTotals = new Map<string, { signals: number; trades: number; wins: number; losses: number; pnl: number; grossProfit: number; grossLoss: number; states: Record<string, number>; outcomes: Record<string, number> }>();
+  for (const run of runs) {
+    for (const variant of run.paeResearch.variants) {
+      const total = paeTotals.get(variant.variant) ?? { signals: 0, trades: 0, wins: 0, losses: 0, pnl: 0, grossProfit: 0, grossLoss: 0, states: {}, outcomes: {} };
+      total.states[variant.state] = (total.states[variant.state] ?? 0) + 1;
+      total.outcomes[variant.executionOutcome] = (total.outcomes[variant.executionOutcome] ?? 0) + 1;
+      if (variant.state === "SIGNAL_SELECTED") total.signals += 1;
+      if (variant.executionOutcome === "COMPLETED") {
+        const pnl = variant.realizedPnl ?? 0;
+        total.trades += 1;
+        total.pnl += pnl;
+        if (pnl > 0) { total.wins += 1; total.grossProfit += pnl; }
+        else if (pnl < 0) { total.losses += 1; total.grossLoss += Math.abs(pnl); }
+      }
+      paeTotals.set(variant.variant, total);
+    }
+  }
+  const paeVariants: Record<string, PaeVariantAggregate> = Object.fromEntries([...paeTotals].map(([variant, total]) => [variant, {
+    signalsSelected: total.signals,
+    completedTrades: total.trades,
+    wins: total.wins,
+    losses: total.losses,
+    realizedPnl: money(total.pnl),
+    expectancy: money(total.trades ? total.pnl / total.trades : 0),
+    profitFactor: total.grossLoss > 0 ? (total.grossProfit / total.grossLoss).toFixed(4) : total.grossProfit > 0 ? "9999.0000" : "0.0000",
+    stateCounts: total.states,
+    executionOutcomes: total.outcomes,
+  }]));
   const blockerCounts: Record<string, number> = {};
   const verdicts: Record<ReplayEfficiencyReport["verdict"], number> = {
     GOOD_DAY: 0,
@@ -521,6 +653,7 @@ export function buildReplayBatchAggregate(runs: ReplayTradingDayCliResult[]): Re
   }
 
   return {
+    paeVariants,
     totalRuns: runs.length,
     symbols: [...new Set(runs.map((run) => run.run.symbol))].sort(),
     dates: [...new Set(runs.map((run) => run.run.date))].sort(),
@@ -660,6 +793,13 @@ function appendAggregate(lines: string[], title: string, batch: ReplayProfileBat
   lines.push(`  Max drawdown:   $${money(batch.aggregate.maxDrawdown)}`);
   lines.push(`  MAE / MFE:      $${money(batch.aggregate.maxAdverseExcursion)} / $${money(batch.aggregate.maxFavorableExcursion)}`);
   lines.push(`  Verdicts:       GOOD_DAY=${batch.aggregate.verdicts.GOOD_DAY} BAD_DAY=${batch.aggregate.verdicts.BAD_DAY} INCONCLUSIVE_SAMPLE=${batch.aggregate.verdicts.INCONCLUSIVE_SAMPLE}`);
+  lines.push("  PAE event study (OHLC proxy; independent variants):");
+  for (const [variant, metrics] of Object.entries(batch.aggregate.paeVariants).sort(([a], [b]) => a.localeCompare(b))) {
+    const states = Object.entries(metrics.stateCounts).map(([state, count]) => `${state}=${count}`).join(",");
+    const outcomes = Object.entries(metrics.executionOutcomes).map(([outcome, count]) => `${outcome}=${count}`).join(",");
+    lines.push(`    ${variant}: signals=${metrics.signalsSelected} fills=${metrics.completedTrades} wins=${metrics.wins} losses=${metrics.losses} net=$${metrics.realizedPnl} expectancy=$${metrics.expectancy} PF=${metrics.profitFactor}`);
+    lines.push(`      states: ${states}; execution: ${outcomes}`);
+  }
 }
 
 function formatReplayTradingDayBatchPretty(result: ReplayTradingDayBatchResult): string {
@@ -740,6 +880,20 @@ export function formatReplayTradingDayPretty(result: ReplayTradingDayCliOutput):
   lines.push(`  Max drawdown:   $${money(result.report.maxDrawdown)}`);
   lines.push(`  MAE / MFE:      $${money(result.report.maxAdverseExcursion)} / $${money(result.report.maxFavorableExcursion)}`);
   lines.push(`  Time waiting:   ${result.report.timeSpent.waitingSeconds}s    watching: ${result.report.timeSpent.watchingSeconds}s    holding: ${result.report.timeSpent.holdingSeconds}s`);
+
+  lines.push("");
+  lines.push(`PAE v1.2 research (${result.paeResearch.status})`);
+  lines.push("-----------------------------");
+  if (result.paeResearch.reason) lines.push(`  Eligibility: ${result.paeResearch.reason}`);
+  for (const variant of result.paeResearch.variants) {
+    const summary = variant.executionOutcome === "COMPLETED"
+      ? `qty=${variant.quantity} pnl=$${money(variant.realizedPnl ?? 0)} R=${(variant.rMultiple ?? 0).toFixed(2)} ${variant.exitReason}`
+      : variant.executionOutcome;
+    lines.push(`  ${pad(variant.variant, 13)} ${pad(variant.state, 16)} ${pad(summary, 52)} ${variant.reason}`);
+  }
+  if (result.paeResearch.status === "PROVISIONAL_OHLC_PROXY") {
+    lines.push("  Provisional only: bar-open quote proxy, synthetic costs, stop-first OHLC exits; not quote-level PAE evidence.");
+  }
 
   if (Object.keys(result.report.rejectedEntriesByReason).length > 0) {
     lines.push("");
