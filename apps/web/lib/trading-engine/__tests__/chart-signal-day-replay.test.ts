@@ -53,7 +53,7 @@ function signalForLatest(inputBars: Bar[]): TradeCandidateSignal {
   const latest = inputBars.at(-1);
   if (!latest) throw new Error("missing latest bar");
   return {
-    id: "momentum_breakout",
+    id: "liquidity_sweep_displacement_bullish",
     direction: "in",
     time: latest.time,
     barIndex: inputBars.length - 1,
@@ -147,7 +147,7 @@ describe("buildChartSignalDayReplay", () => {
     expect(result.summary.trades).toBeGreaterThan(0);
     expect(result.timeline.some((row) => row.decision === "ENTER")).toBe(true);
     expect(result.timeline.find((row) => row.decision === "ENTER")?.signal).toMatchObject({
-      id: "momentum_breakout",
+      id: "liquidity_sweep_displacement_bullish",
       direction: "in",
     });
     expect(result.timeline.find((row) => row.decision === "ENTER")?.allocationPreview).toMatchObject({

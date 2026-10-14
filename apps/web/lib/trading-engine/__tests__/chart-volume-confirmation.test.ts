@@ -35,10 +35,10 @@ function priorSessionSlot(index: number, volumes = [100, 100, 100]): Bar[] {
 
 describe("evaluateCompletedCandleVolume", () => {
   it("uses interval-specific thresholds and marker-specific participation rules", () => {
-    expect(resolveCompletedCandleVolumePolicy("momentum_breakout", "2m")).toMatchObject({
+    expect(resolveCompletedCandleVolumePolicy("liquidity_sweep_displacement_bullish", "2m")).toMatchObject({
       interval: "2m", minExpansionRatio: 1.6, minElevatedBars: 2,
     });
-    expect(resolveCompletedCandleVolumePolicy("vwap_reclaim", "5m")).toMatchObject({
+    expect(resolveCompletedCandleVolumePolicy("fvg_retrace_bullish", "5m")).toMatchObject({
       interval: "5m", minExpansionRatio: 1.5, minElevatedBars: 1,
     });
   });

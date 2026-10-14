@@ -259,7 +259,7 @@ describe("loadAutonomousChartSignalData", () => {
 
 function entrySignal(overrides: Record<string, unknown> = {}) {
   return {
-    id: "momentum_breakout" as const,
+    id: "liquidity_sweep_displacement_bullish" as const,
     direction: "in" as const,
     time: bar(29).time,
     barIndex: 29,
@@ -292,7 +292,7 @@ describe("executeAutonomousChartSignalEntryWithDailyLossGuard", () => {
     symbol: "SHOP.TO",
     analysisId: "chart-analysis-1",
     signal: {
-      id: "momentum_breakout" as const,
+      id: "liquidity_sweep_displacement_bullish" as const,
       direction: "in" as const,
       time: Date.parse("2026-01-15T15:00:00.000Z") / 1000,
       barIndex: 10,
@@ -431,7 +431,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
       accountId: "account-1",
       symbol: "SHOP.TO",
       analysisId: `chart-signal:SHOP.TO:${bar(29).time}`,
-      signal: expect.objectContaining({ id: "momentum_breakout" }),
+      signal: expect.objectContaining({ id: "liquidity_sweep_displacement_bullish" }),
       quality: expect.objectContaining({ passed: true }),
       tradingProfile: expect.objectContaining({
         profileId: "profile-1",
@@ -606,7 +606,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Signal selected", expect.objectContaining({
       symbol: "SHOP.TO",
-      markerId: "momentum_breakout",
+      markerId: "liquidity_sweep_displacement_bullish",
       direction: "in",
       confidence: 85,
       markerTime: bar(29).time,
@@ -614,7 +614,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     }));
     expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Sequence ignored", expect.objectContaining({
       symbol: "SHOP.TO",
-      markerId: "momentum_breakout",
+      markerId: "liquidity_sweep_displacement_bullish",
       direction: "in",
       sequenceOutcome: "PYRAMIDING_DISABLED",
     }));
@@ -622,7 +622,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
 
   it("creates an exit order when an out signal appears for an open trade", async () => {
     const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
-    const outSignal = entrySignal({ id: "candle_pattern_exit", direction: "out", confidence: 80 });
+    const outSignal = entrySignal({ id: "fvg_retrace_bearish", direction: "out", confidence: 80 });
     mocks.detectTradeCandidateSignals.mockReturnValueOnce([outSignal]);
 
     const result = await runAutonomousChartSignalForSymbol({
@@ -645,7 +645,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith("[AutonomousChartSignalRunner] Exit signal selected", expect.objectContaining({
       symbol: "SHOP.TO",
-      markerId: "candle_pattern_exit",
+      markerId: "fvg_retrace_bearish",
       direction: "out",
     }));
   });

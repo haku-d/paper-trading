@@ -13,13 +13,10 @@ import { calculateChartAtr14, CHART_ATR_MIN_BARS } from "./chart-entry-volatilit
 import { evaluateChartDailyLiquidity, type ChartDailyLiquidityReason } from "./chart-daily-liquidity";
 
 const ENTRY_MARKER_PRIORITY: readonly TradeCandidateMarkerId[] = [
-  "momentum_breakout",
-  "breakout_candidate",
-  "range_expansion",
-  "vwap_reclaim",
-  "sma_reclaim",
-  "candle_pattern_entry",
-  "volume_expansion",
+  "liquidity_sweep_fvg_bullish",
+  "liquidity_sweep_displacement_bullish",
+  "fvg_retrace_bullish",
+  "liquidity_sweep_bullish",
 ];
 
 const STRENGTH_PRIORITY: Record<TradeCandidateStrength, number> = {
@@ -521,7 +518,7 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     }
   }
   const lateVwapReclaimDistance = geometryValid ? minimumLateVwapReclaimDistance({ entryPrice: input.entryPrice, atr14, profile }) : null;
-  if (lateVwapReclaimDistance !== null && input.signal.id === "vwap_reclaim" && isLateEntrySession(asOf) &&
+  if (lateVwapReclaimDistance !== null && input.signal.id === "fvg_retrace_bullish" && isLateEntrySession(asOf) &&
     (riskDistance + tolerance < lateVwapReclaimDistance || rewardDistance + tolerance < lateVwapReclaimDistance * profile.quality.minRewardRisk)) {
     bracketReasons.push("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
   }

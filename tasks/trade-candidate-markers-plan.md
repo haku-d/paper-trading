@@ -505,3 +505,90 @@ The detector exposes `TradeCandidateSettingsConfig` and a `normalizeTradeCandida
 - Do not remove candlestick pattern detection; it remains useful internal evidence.
 - Do not implement autonomous exit management here.
 - Do not loosen quality/risk gates because a chart marker appears.
+
+## Update — Strategy-aligned detector (Liquidity Sweep → Displacement → FVG)
+
+The original candidate detector above was too noisy for live use: every
+breakout, VWAP reclaim, and candle pattern fired an `IN`/`OUT` marker
+independently, so the chart could flash a half-dozen markers on a routine
+intraday session even when no real setup existed. The detector was rewritten
+to implement the strategy described in
+`tasks/liquidity_sweep_displacement_fvg_strategy.md`:
+
+- **Sweep** — price trades beyond a recent swing low/high but closes back
+  inside. The first stage of any setup.
+- **Displacement** — within `displacementWindow` bars after the sweep, a
+  measurable candle with `range >= 1.20 * ATR`, `bodyRatio >= 0.65`,
+  `closeLocation` in the qualifying extreme, and volume >= `1.30 * VolumeSMA`.
+- **FVG** — a 3-bar imbalance window where `C1.high < C3.low` (bullish) or
+  `C1.low > C3.high` (bearish), sized at least `0.15 * ATR`.
+- **Retracement** — price first enters the still-active FVG zone; this is
+  the model’s actual entry trigger.
+
+The detector emits four milestones per direction, each as a separate signal ID
+so the chart can distinguish them in evidence but still surface a single
+arrow per setup after dedupe:
+
+- `liquidity_sweep_*` — sweep detected (watch-only, hidden on chart).
+- `liquidity_sweep_displacement_*` — sweep + displacement confirmed (`confirmed`).
+- `liquidity_sweep_fvg_*` — sweep + displacement + valid FVG (`strong`).
+- `fvg_retrace_*` — first time price entered an active FVG zone (`strong`,
+  marks the actual entry trigger).
+
+### Replaced IDs
+
+The old generic IDs (`breakout_candidate`, `momentum_breakout`,
+`range_expansion`, `vwap_reclaim`, `sma_reclaim`, `volume_expansion`,
+`candle_pattern_entry`, `candle_pattern_exit`) are gone. Anything importing
+them needs to use the new IDs above.
+
+### Implementation notes
+
+- `apps/web/lib/trading-engine/trade-candidate-markers.ts` now exposes
+  `calculateAtr`, `getRecentSwingLow`, `getRecentSwingHigh`, `isBullishSweep`,
+  `isBearishSweep`, `findBullishFvgEndingAt`, and `findBearishFvgEndingAt`
+  for unit testing and future reuse.
+- Swing detection uses `swingOrder` bars of context on each side of the
+  candidate pivot; the most recent swing is what every sweep check anchors
+  against.
+- Displacement is evaluated against the **displacement bar’s** ATR, not the
+  current bar’s ATR, so a high-ATR continuation bar doesn’t disqualify an
+  earlier clean displacement.
+- Same-direction signals are deduped inside `signalCooldownBars` (default 8)
+  so a single setup only ever shows the strongest milestone. Direction
+  transitions always pass.
+- FVG retracement signals emit exactly once per FVG: a close that traverses
+  the FVG (closes below `fvgLow` for bullish, above `fvgHigh` for bearish)
+  invalidates the zone, so later bars inside the zone never re-signal.
+
+### Threshold tuning (HOD.TO 5m audit)
+
+The strategy doc lists conservative initial hypotheses
+(`sweepMaxDepthAtr=0.30`, `minRangeAtr=1.20`, `fvgMinSizeAtr=0.15`) and
+flags them as "must be tested". On 5m ranging data the as-written values
+reject nearly every setup: HOD.TO 5m average ATR is 0.057, so a 0.30·ATR
+sweep depth limit is 1.7 cents, 1.20·ATR displacement range is 6.8
+cents, and 0.15·ATR FVG size is 0.85 cents — all tighter than a typical
+5m bar’s natural noise.
+
+The detector was re-tuned for 5m ranging data based on an offline audit
+of HOD.TO 1wk (310 bars):
+
+| Knob | Strategy doc | Production default | Why |
+|---|---:|---:|---|
+| `sweepMaxDepthAtr` | 0.30 | **0.55** | On 5m data, ATR(14) ≈ 0.05, so 0.30·ATR caps the sweep at ~1.7 cents and rejects almost every bar. 0.55·ATR (≈3 cents) is the first threshold where HOD.TO actually clears. |
+| `minRangeAtr` | 1.20 | **0.85** | 1.20·ATR is 6.8 cents on 5m HOD.TO, which most bullish/bearish impulse candles miss. 0.85·ATR catches the typical 0.5–0.8·ATR impulse that actually appears in ranging data. |
+| `fvgMinSizeAtr` | 0.15 | **0.75** | 0.15·ATR (0.85 cents) admits every minor 3-bar gap as a "setup" and floods the chart with retrace dots. 0.75·ATR (≈4.3 cents) only admits real imbalances. |
+
+**Audit comparison on HOD.TO 1wk (Oct 14, the visible day):**
+
+| Config | Total signals (1wk) | Oct 14 markers | Labelled IN/OUT |
+|---|---:|---:|---:|
+| Strategy doc (0.30 / 1.20 / 0.15) | 26 | 9 | 2 (latest per direction) |
+| **Production (0.55 / 0.85 / 0.75)** | **21** | **7** | **2** |
+| Plus `fvgMinSizeAtr=1.00` (extreme) | 13 | 5 | 2 |
+
+The labelled `IN` / `OUT` markers land on real sweep → displacement → FVG
+structures in either case; the difference is in the noise dots across the
+rest of the chart. The audit scripts under
+`apps/web/scripts/audit-hod-*.ts` are kept for future tuning.

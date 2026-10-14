@@ -8,6 +8,14 @@ const IN_FADED_COLOR = "#22c55e80";
 const OUT_FULL_COLOR = "#ef4444";
 const OUT_FADED_COLOR = "#ef444480";
 
+/**
+ * How many recent signals per direction the chart renders. The most recent
+ * gets the full "IN" / "OUT" label and a full-size arrow; the rest are
+ * demoted to small dots so the user can still see prior setups without the
+ * chart becoming a wall of markers.
+ */
+const RECENT_PER_DIRECTION = 3;
+
 function getSignalPriority(signal: TradeCandidateSignal): number {
   const strengthPriority: Record<TradeCandidateStrength, number> = { strong: 3, confirmed: 2, watch: 1 };
   const directionPriority = signal.direction === "out" ? 2 : 1;
@@ -40,64 +48,63 @@ function getMarkerText(signal: TradeCandidateSignal): string {
   return "";
 }
 
-/**
- * Returns true for the most recent IN signal and the most recent OUT signal in
- * the list. Older markers should be rendered as small dots so the chart stays
- * readable when many signals fire on consecutive bars.
- */
-function isMostRecentByDirection(
-  signal: TradeCandidateSignal,
-  signals: TradeCandidateSignal[],
-): boolean {
-  for (let index = signals.length - 1; index >= 0; index -= 1) {
-    const candidate = signals[index];
-    if (candidate.direction === signal.direction) {
-      return candidate === signal;
-    }
-  }
-  return false;
-}
-
 export function createTradeCandidateChartMarkers(
   signals: readonly TradeCandidateSignal[],
 ): TradeCandidateChartMarker[] {
   const candidateSignals = signals.filter((signal) => signal.strength !== "watch");
   const collapsed = collapseSignalsByTime(candidateSignals);
 
-  return collapsed.map((signal) => {
-    const id = `${signal.id}:${signal.time}`;
-    const time = signal.time as UTCTimestamp;
-    const prominent = isMostRecentByDirection(signal, collapsed);
-    const text = prominent ? getMarkerText(signal) : "";
+  // Group by direction and keep the N most recent per direction. The most
+  // recent one is rendered at full size with the "IN" / "OUT" label; older
+  // ones are rendered as small dots so the user can see prior setups
+  // without the chart becoming a wall of markers.
+  const recentByDirection = new Map<"in" | "out", TradeCandidateSignal[]>();
+  for (const signal of collapsed) {
+    const list = recentByDirection.get(signal.direction) ?? [];
+    list.push(signal);
+    list.sort((a, b) => b.barIndex - a.barIndex);
+    if (list.length > RECENT_PER_DIRECTION) list.length = RECENT_PER_DIRECTION;
+    recentByDirection.set(signal.direction, list);
+  }
 
-    if (signal.direction === "in") {
-      return {
-        id,
-        time,
-        position: "belowBar",
-        shape: "arrowUp",
-        color: prominent ? IN_FULL_COLOR : IN_FADED_COLOR,
-        text,
-        size: !prominent
-          ? 0.6
-          : signal.strength === "strong"
-            ? 1.25
-            : 1,
-      };
-    }
+  const rendered: TradeCandidateChartMarker[] = [];
+  for (const list of recentByDirection.values()) {
+    list.forEach((signal, indexInDirection) => {
+      const prominent = indexInDirection === 0;
+      const id = `${signal.id}:${signal.time}`;
+      const time = signal.time as UTCTimestamp;
+      const text = prominent ? getMarkerText(signal) : "";
 
-    return {
-      id,
-      time,
-      position: "aboveBar",
-      shape: "arrowDown",
-      color: prominent ? OUT_FULL_COLOR : OUT_FADED_COLOR,
-      text,
-      size: !prominent
-        ? 0.6
-        : signal.strength === "strong"
-          ? 1.25
-          : 1,
-    };
-  });
+      if (signal.direction === "in") {
+        rendered.push({
+          id,
+          time,
+          position: "belowBar",
+          shape: "arrowUp",
+          color: prominent ? IN_FULL_COLOR : IN_FADED_COLOR,
+          text,
+          size: !prominent
+            ? 0.6
+            : signal.strength === "strong"
+              ? 1.25
+              : 1,
+        });
+      } else {
+        rendered.push({
+          id,
+          time,
+          position: "aboveBar",
+          shape: "arrowDown",
+          color: prominent ? OUT_FULL_COLOR : OUT_FADED_COLOR,
+          text,
+          size: !prominent
+            ? 0.6
+            : signal.strength === "strong"
+              ? 1.25
+              : 1,
+        });
+      }
+    });
+  }
+  return rendered;
 }

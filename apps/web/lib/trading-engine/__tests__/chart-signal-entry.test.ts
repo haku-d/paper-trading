@@ -62,7 +62,7 @@ function quietBars(count: number, close = 12.69): Bar[] {
 
 function signal(overrides: Partial<TradeCandidateSignal> = {}): TradeCandidateSignal {
   return {
-    id: "momentum_breakout",
+    id: "liquidity_sweep_displacement_bullish",
     direction: "in",
     time: bar(2).time,
     barIndex: 2,
@@ -82,7 +82,7 @@ describe("selectChartEntrySignal", () => {
   });
 
   it("skips out-only signals", () => {
-    const out = signal({ direction: "out", id: "candle_pattern_exit" });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish" });
 
     expect(selectChartEntrySignal([out], bars)).toEqual({ action: "SKIPPED", reason: "OUT_ONLY", signal: out });
   });
@@ -101,22 +101,22 @@ describe("selectChartEntrySignal", () => {
 
   it("fails closed when an out signal appears on the same bar", () => {
     const entry = signal();
-    const exit = signal({ direction: "out", id: "candle_pattern_exit", confidence: 60 });
+    const exit = signal({ direction: "out", id: "fvg_retrace_bearish", confidence: 60 });
 
     expect(selectChartEntrySignal([entry, exit], bars)).toEqual({ action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: exit });
   });
 
   it("suppresses entry when a newer out signal exists", () => {
     const entry = signal({ time: bar(1).time, barIndex: 1 });
-    const exit = signal({ direction: "out", id: "candle_pattern_exit", time: bar(2).time, barIndex: 2 });
+    const exit = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(2).time, barIndex: 2 });
 
     expect(selectChartEntrySignal([entry, exit], bars)).toEqual({ action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: exit });
   });
 
   it("selects the strongest latest-bar entry signal deterministically", () => {
-    const lowerPriority = signal({ id: "vwap_reclaim", strength: "strong", confidence: 70 });
-    const higherPriority = signal({ id: "momentum_breakout", strength: "strong", confidence: 70 });
-    const weaker = signal({ id: "breakout_candidate", strength: "confirmed", confidence: 99 });
+    const lowerPriority = signal({ id: "fvg_retrace_bullish", strength: "strong", confidence: 70 });
+    const higherPriority = signal({ id: "liquidity_sweep_displacement_bullish", strength: "strong", confidence: 70 });
+    const weaker = signal({ id: "liquidity_sweep_fvg_bullish", strength: "confirmed", confidence: 99 });
 
     expect(selectChartEntrySignal([lowerPriority, weaker, higherPriority], bars)).toEqual({
       action: "SELECTED",
@@ -125,9 +125,9 @@ describe("selectChartEntrySignal", () => {
   });
 
   it("skips latest-bar entry signals that are disabled", () => {
-    const disabled = signal({ id: "volume_expansion" });
+    const disabled = signal({ id: "liquidity_sweep_fvg_bullish" });
 
-    expect(selectChartEntrySignal([disabled], bars, { enabledEntrySignalIds: ["momentum_breakout"] })).toEqual({
+    expect(selectChartEntrySignal([disabled], bars, { enabledEntrySignalIds: ["liquidity_sweep_displacement_bullish"] })).toEqual({
       action: "SKIPPED",
       reason: "UNMAPPED_SIGNAL",
       signal: disabled,
@@ -280,7 +280,7 @@ describe("evaluateChartSignalQuality", () => {
     const asOf = new Date("2026-09-30T18:05:00Z");
     const bars = qualityInput.bars.map((item, index) => ({ ...item, time: asOf.getTime() / 1000 - (35 - index) * 300, open: price, high: price + atr / 2, low: price - atr / 2, close: price }));
     const decision = evaluateChartSignalQuality({
-      ...qualityInput, signal: signal({ id: "vwap_reclaim", strength: "strong", confidence: 80 }), bars,
+      ...qualityInput, signal: signal({ id: "fvg_retrace_bullish", strength: "strong", confidence: 80 }), bars,
       quote: quote({ price, bidPrice: price - 0.01, askPrice: price + 0.01, updatedAt: asOf.toISOString() }),
       asOf, entryPrice: price, stopPrice: price - risk, targetPrice: price + reward,
       profile: { ...DEFAULT_TRADING_PROFILE, mandate: { ...DEFAULT_TRADING_PROFILE.mandate, maxPriceCad: 1000 }, quality: { ...DEFAULT_TRADING_PROFILE.quality, maxStopAtrMultiple: 100 } },
@@ -293,7 +293,7 @@ describe("evaluateChartSignalQuality", () => {
   it("rejects late VWAP reclaims whose stop and target are too small for price and ATR", () => {
     const decision = evaluateChartSignalQuality({
       ...qualityInput,
-      signal: signal({ id: "vwap_reclaim", strength: "confirmed", confidence: 80 }),
+      signal: signal({ id: "fvg_retrace_bullish", strength: "confirmed", confidence: 80 }),
       bars: quietBars(35, 12.69),
       quote: quote({ price: 12.69, bidPrice: 12.68, askPrice: 12.70, updatedAt: "2026-09-30T18:55:00.000Z" }),
       entryPrice: 12.69,
@@ -313,7 +313,7 @@ describe("evaluateChartSignalQuality", () => {
   it("scales late VWAP reclaim distance checks by symbol price instead of raw cents", () => {
     const decision = evaluateChartSignalQuality({
       ...qualityInput,
-      signal: signal({ id: "vwap_reclaim", strength: "confirmed", confidence: 80 }),
+      signal: signal({ id: "fvg_retrace_bullish", strength: "confirmed", confidence: 80 }),
       bars: quietBars(35, 500),
       quote: quote({ price: 500, bidPrice: 499.99, askPrice: 500.01, updatedAt: "2026-09-30T18:05:00.000Z" }),
       entryPrice: 500,

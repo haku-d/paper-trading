@@ -47,7 +47,7 @@ function qualityInput(at: string, entryStartMinutes = 9 * 60 + 40, entryEndMinut
     bars,
     dailyBars,
     signal: {
-      id: "momentum_breakout",
+      id: "liquidity_sweep_displacement_bullish",
       direction: "in",
       time: latestBarTime,
       barIndex: bars.length - 1,
@@ -152,7 +152,7 @@ describe("chart entry session quality gate", () => {
     ["November after DST, exact 14:00", "2026-11-02T19:00:00.000Z", true],
   ])("preserves the late VWAP guard with cached zoned parts: %s", (_, at, late) => {
     const input = qualityInput(at as string);
-    input.signal = { ...input.signal, id: "vwap_reclaim" };
+    input.signal = { ...input.signal, id: "fvg_retrace_bullish" };
     const result = evaluateChartSignalQuality(input);
     expect(result.rejectedReasons).toEqual(late ? ["LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL"] : []);
     expect(result.passed).toBe(!late);

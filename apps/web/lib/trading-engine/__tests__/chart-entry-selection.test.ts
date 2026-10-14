@@ -9,7 +9,7 @@ function bar(index: number): Bar {
 
 function signal(overrides: Partial<TradeCandidateSignal> = {}): TradeCandidateSignal {
   return {
-    id: "momentum_breakout", direction: "in", time: bar(2).time, barIndex: 2,
+    id: "liquidity_sweep_displacement_bullish", direction: "in", time: bar(2).time, barIndex: 2,
     strength: "confirmed", confidence: 75, reasons: ["test signal"], evidence: { close: 10 },
     ...overrides,
   };
@@ -88,7 +88,7 @@ describe("chart entry selection: exact supplied-bar matching", () => {
       preferred,
       signal({ strength: "confirmed", confidence: 99 }),
       signal({ strength: "strong", confidence: 70 }),
-      signal({ id: "vwap_reclaim", strength: "strong", confidence: 80 }),
+      signal({ id: "fvg_retrace_bullish", strength: "strong", confidence: 80 }),
     ], { action: "SELECTED", signal: preferred });
   });
 
@@ -96,15 +96,15 @@ describe("chart entry selection: exact supplied-bar matching", () => {
     const entry = signal();
     expectEveryPermutation([
       entry,
-      signal({ direction: "out", id: "candle_pattern_exit", time: bar(1).time }),
-      signal({ direction: "out", id: "candle_pattern_exit", barIndex: 1 }),
-      signal({ direction: "out", id: "candle_pattern_exit", time: bar(3).time, barIndex: 3 }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(1).time }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", barIndex: 1 }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(3).time, barIndex: 3 }),
     ], { action: "SELECTED", signal: entry });
   });
 
   it("allows an explicit same-bar veto opt-out", () => {
     const entry = signal();
-    const out = signal({ direction: "out", id: "candle_pattern_exit" });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish" });
     expectEveryPermutation([entry, out], { action: "SELECTED", signal: entry }, { vetoSameBarOutSignal: false });
   });
 });
@@ -126,8 +126,8 @@ describe("chart entry selection: historical opt-out", () => {
     expectEveryPermutation([
       entry,
       signal({ strength: "watch" }),
-      signal({ id: "volume_expansion", strength: "strong" }),
-    ], { action: "SELECTED", signal: entry }, { ...options, enabledEntrySignalIds: ["momentum_breakout"] });
+      signal({ id: "liquidity_sweep_fvg_bullish", strength: "strong" }),
+    ], { action: "SELECTED", signal: entry }, { ...options, enabledEntrySignalIds: ["liquidity_sweep_displacement_bullish"] });
   });
 
   it("applies the configured strength threshold before historical ordering", () => {
@@ -145,7 +145,7 @@ describe("chart entry selection: historical opt-out", () => {
 
   it("does not let a newer watch entry conceal an exit after the selected historical entry", () => {
     const entry = signal({ time: bar(0).time, barIndex: 0 });
-    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(1).time, barIndex: 1 });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(1).time, barIndex: 1 });
     expectEveryPermutation([entry, out, signal({ strength: "watch" })], {
       action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
     }, { ...options, vetoSameBarOutSignal: false });
@@ -154,11 +154,11 @@ describe("chart entry selection: historical opt-out", () => {
 
 describe("chart entry selection: deterministic skipped representatives", () => {
   it("chooses the newest out-only representative with deterministic same-time ties", () => {
-    const preferred = signal({ direction: "out", id: "candle_pattern_exit", confidence: 90 });
+    const preferred = signal({ direction: "out", id: "fvg_retrace_bearish", confidence: 90 });
     expectEveryPermutation([
       preferred,
-      signal({ direction: "out", id: "candle_pattern_exit", confidence: 70 }),
-      signal({ direction: "out", id: "candle_pattern_exit", time: bar(1).time, barIndex: 1, strength: "strong" }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", confidence: 70 }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(1).time, barIndex: 1, strength: "strong" }),
     ], { action: "SKIPPED", reason: "OUT_ONLY", signal: preferred });
   });
 
@@ -171,10 +171,10 @@ describe("chart entry selection: deterministic skipped representatives", () => {
   });
 
   it("chooses disabled and watch representatives deterministically", () => {
-    const disabled = signal({ id: "volume_expansion", confidence: 90 });
-    expectEveryPermutation([disabled, signal({ id: "vwap_reclaim", confidence: 70 })], {
+    const disabled = signal({ id: "liquidity_sweep_fvg_bullish", confidence: 90 });
+    expectEveryPermutation([disabled, signal({ id: "fvg_retrace_bullish", confidence: 70 })], {
       action: "SKIPPED", reason: "UNMAPPED_SIGNAL", signal: disabled,
-    }, { enabledEntrySignalIds: ["momentum_breakout"] });
+    }, { enabledEntrySignalIds: ["liquidity_sweep_displacement_bullish"] });
     const watch = signal({ strength: "watch", confidence: 90 });
     expectEveryPermutation([watch, signal({ strength: "watch", confidence: 70 })], {
       action: "SKIPPED", reason: "WATCH_ONLY", signal: watch,
@@ -183,10 +183,10 @@ describe("chart entry selection: deterministic skipped representatives", () => {
 
   it.each([false, true])("chooses an out-veto representative deterministically (same bar: %s)", (sameBar) => {
     const entry = signal({ time: bar(sameBar ? 2 : 0).time, barIndex: sameBar ? 2 : 0 });
-    const preferred = signal({ direction: "out", id: "candle_pattern_exit", confidence: 90 });
+    const preferred = signal({ direction: "out", id: "fvg_retrace_bearish", confidence: 90 });
     expectEveryPermutation([
       entry, preferred,
-      signal({ direction: "out", id: "candle_pattern_exit", confidence: 70 }),
+      signal({ direction: "out", id: "fvg_retrace_bearish", confidence: 70 }),
     ], { action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: preferred });
   });
 
@@ -195,8 +195,8 @@ describe("chart entry selection: deterministic skipped representatives", () => {
     expectEveryPermutation([preferred, signal({ strength: "watch", reasons: ["z"] })], {
       action: "SKIPPED", reason: "WATCH_ONLY", signal: preferred,
     });
-    const out = signal({ direction: "out", id: "candle_pattern_exit", evidence: { close: 10 } });
-    expectEveryPermutation([out, signal({ direction: "out", id: "candle_pattern_exit", evidence: { close: 11 } })], {
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish", evidence: { close: 10 } });
+    expectEveryPermutation([out, signal({ direction: "out", id: "fvg_retrace_bearish", evidence: { close: 11 } })], {
       action: "SKIPPED", reason: "OUT_ONLY", signal: out,
     });
   });
@@ -207,7 +207,7 @@ describe("chart entry selection: future out-signal recency window", () => {
 
   it("vetoes an out-signal one bar after the reference by default", () => {
     const entry = signal({ time: bar(0).time, barIndex: 0 });
-    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(1).time, barIndex: 1 });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(1).time, barIndex: 1 });
     expect(selectChartEntrySignal([entry, out], bars)).toEqual({
       action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
     });
@@ -215,7 +215,7 @@ describe("chart entry selection: future out-signal recency window", () => {
 
   it("vetoes an out-signal multiple bars after the reference by default", () => {
     const entry = signal({ time: bar(0).time, barIndex: 0 });
-    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(2).time, barIndex: 2 });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(2).time, barIndex: 2 });
     expect(selectChartEntrySignal([entry, out], bars)).toEqual({
       action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
     });
@@ -223,13 +223,13 @@ describe("chart entry selection: future out-signal recency window", () => {
 
   it("allows entry when the future out-signal is beyond the ahead-window", () => {
     const entry = signal({ time: bar(0).time, barIndex: 0 });
-    const out = signal({ direction: "out", id: "candle_pattern_exit", time: bar(2).time, barIndex: 2 });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(2).time, barIndex: 2 });
     expectEveryPermutation([entry, out], { action: "SELECTED", signal: entry }, { ...historicalOptions, vetoOutSignalBarsAhead: 1 });
   });
 
   it("treats vetoOutSignalBarsAhead=0 as future-bar disabled but same-bar still vetoed by default", () => {
     const entry = signal();
-    const out = signal({ direction: "out", id: "candle_pattern_exit" });
+    const out = signal({ direction: "out", id: "fvg_retrace_bearish" });
     // Same-bar veto is still controlled by vetoSameBarOutSignal (default true) → veto.
     expect(selectChartEntrySignal([entry, out], bars, { ...historicalOptions, vetoOutSignalBarsAhead: 0 })).toEqual({
       action: "SKIPPED", reason: "OUT_SIGNAL_VETO", signal: out,
@@ -244,7 +244,7 @@ describe("chart entry selection: future out-signal recency window", () => {
 
   it("does not let past-bar out-signals veto even with a small ahead-window", () => {
     const entry = signal({ time: bar(2).time, barIndex: 2 });
-    const past = signal({ direction: "out", id: "candle_pattern_exit", time: bar(0).time, barIndex: 0 });
+    const past = signal({ direction: "out", id: "fvg_retrace_bearish", time: bar(0).time, barIndex: 0 });
     expectEveryPermutation([entry, past], { action: "SELECTED", signal: entry }, { ...historicalOptions, vetoOutSignalBarsAhead: 0 });
   });
 });

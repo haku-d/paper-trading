@@ -992,18 +992,13 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
 function chartSignalSetup(signal: TradeCandidateSignal): AutonomousEntrySetup | null {
   if (signal.direction !== "in" || signal.strength === "watch") return null;
   switch (signal.id) {
-    case "momentum_breakout":
-    case "breakout_candidate":
-    case "volume_expansion":
+    case "liquidity_sweep_displacement_bullish":
+    case "liquidity_sweep_fvg_bullish":
       return "BREAKOUT";
-    case "range_expansion":
-      return "RANGE_BREAK";
-    case "vwap_reclaim":
-      return "VWAP_RECLAIM";
-    case "sma_reclaim":
-      return "TREND_PULLBACK";
-    case "candle_pattern_entry":
+    case "fvg_retrace_bullish":
       return "BREAKOUT_RETEST";
+    case "liquidity_sweep_bullish":
+      return "TREND_PULLBACK";
     default:
       return null;
   }

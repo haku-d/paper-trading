@@ -414,10 +414,8 @@ function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars:
 
 function setupForMarker(signal: TradeCandidateSignal): "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK" {
   switch (signal.id) {
-    case "range_expansion": return "RANGE_BREAK";
-    case "vwap_reclaim": return "VWAP_RECLAIM";
-    case "sma_reclaim": return "TREND_PULLBACK";
-    case "candle_pattern_entry": return "BREAKOUT_RETEST";
+    case "fvg_retrace_bullish": return "BREAKOUT_RETEST";
+    case "liquidity_sweep_bullish": return "TREND_PULLBACK";
     default: return "BREAKOUT";
   }
 }

@@ -78,7 +78,7 @@ const volumeEvidence: CompletedCandleVolumeEvidence = {
 function proposalInput(profile = DEFAULT_TRADING_PROFILE) {
   const inputBars = bars();
   const signal = {
-    id: "momentum_breakout" as const,
+    id: "liquidity_sweep_displacement_bullish" as const,
     direction: "in" as const,
     time: inputBars.at(-1)!.time,
     barIndex: inputBars.length - 1,

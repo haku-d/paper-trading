@@ -1,15 +1,36 @@
 import { type Bar } from "@/lib/market-data/types";
-import { detectCandlestickPatterns, type CandlePatternSignal } from "./candlestick-patterns";
+
+/**
+ * Trade candidate IN/OUT marker detector.
+ *
+ * Implements the Liquidity Sweep -> Displacement -> Fair Value Gap strategy
+ * from `tasks/liquidity_sweep_displacement_fvg_strategy.md`.
+ *
+ * The chart only ever displays two labels: `IN` (bullish setup) and `OUT`
+ * (bearish setup). This module is responsible for picking the **highest-quality**
+ * setups so the chart stays readable. Each chart marker reflects a complete
+ * stage of the strategy:
+ *
+ *   1. `liquidity_sweep_*`           — sweep of a recent swing low/high (watch)
+ *   2. `liquidity_sweep_displacement_*` — sweep + measurable displacement (confirmed)
+ *   3. `liquidity_sweep_fvg_*`        — sweep + displacement + valid FVG (strong)
+ *   4. `fvg_retrace_*`                — price first entered an active FVG (strong)
+ *
+ * Stage 1 is intentionally hidden on the chart. Stages 2-4 surface as `IN` /
+ * `OUT` markers. The deduper collapses consecutive same-direction signals
+ * inside `signalCooldownBars` so a single setup only ever shows the strongest
+ * milestone.
+ */
 
 export type TradeCandidateMarkerId =
-  | "breakout_candidate"
-  | "momentum_breakout"
-  | "range_expansion"
-  | "vwap_reclaim"
-  | "sma_reclaim"
-  | "volume_expansion"
-  | "candle_pattern_entry"
-  | "candle_pattern_exit";
+  | "liquidity_sweep_bullish"
+  | "liquidity_sweep_bearish"
+  | "liquidity_sweep_displacement_bullish"
+  | "liquidity_sweep_displacement_bearish"
+  | "liquidity_sweep_fvg_bullish"
+  | "liquidity_sweep_fvg_bearish"
+  | "fvg_retrace_bullish"
+  | "fvg_retrace_bearish";
 
 export type TradeCandidateDirection = "in" | "out";
 export type TradeCandidateStrength = "watch" | "confirmed" | "strong";
@@ -27,42 +48,76 @@ export interface TradeCandidateSignal {
 }
 
 export interface DetectTradeCandidateSignalsOptions {
+  /** Treat the last supplied bar as still forming; signals anchored on it become watch-only. */
   activeLastBar?: boolean;
-  lookback?: number;
-  compressionLookback?: number;
-  minCloseLocation?: number;
-  minRangeExpansionRatio?: number;
-  minVolumeExpansionRatio?: number;
-  minRvol?: number;
-  smaPeriod?: number;
-  enabledSignalIds?: readonly TradeCandidateMarkerId[];
+  /** Bars to scan back from the current bar to locate a swing reference level. */
+  swingLookback?: number;
+  /** Bars required on each side of a candidate swing before it counts as a swing. */
+  swingOrder?: number;
+  /** Maximum sweep depth as a fraction of ATR — deeper sweeps are treated as breakouts, not grabs. */
+  sweepMaxDepthAtr?: number;
+  /** Maximum bars between a sweep and its displacement confirmation. */
+  displacementWindow?: number;
+  /** Minimum displacement range as a multiple of ATR. */
+  minRangeAtr?: number;
+  /** Minimum body/range ratio for displacement. */
+  minBodyRatio?: number;
+  /** Minimum close-location (within the bar range) for bullish displacement. */
+  minBullCloseLocation?: number;
+  /** Maximum close-location for bearish displacement. */
+  maxBearCloseLocation?: number;
+  /** Minimum displacement volume vs the recent volume SMA. */
+  minVolumeVsSma?: number;
+  /** Period for the volume SMA used by the volume-confirmation gate. */
+  volumeSmaPeriod?: number;
+  /** Period for the ATR used throughout the detector. */
+  atrPeriod?: number;
+  /** Minimum FVG size as a multiple of ATR. */
+  fvgMinSizeAtr?: number;
+  /** Bars after FVG formation during which a retracement entry is valid. */
+  retracementWindow?: number;
   /**
-   * Minimum bars that must pass between same-direction signals before a new
-   * one is emitted. Direction transitions (in -> out, out -> in) always pass.
-   * Set to 0 to disable deduplication.
+   * Minimum bars between same-direction signals before a new one is emitted.
+   * Direction transitions always pass. Set to 0 to disable deduplication.
    */
   signalCooldownBars?: number;
+  /** Restrict which milestone IDs are emitted. Defaults to every ID. */
+  enabledSignalIds?: readonly TradeCandidateMarkerId[];
 }
 
 export const DEFAULT_TRADE_CANDIDATE_OPTIONS = {
   activeLastBar: false,
-  lookback: 8,
-  compressionLookback: 6,
-  minCloseLocation: 0.65,
-  minRangeExpansionRatio: 1.5,
-  minVolumeExpansionRatio: 1.5,
-  minRvol: 1.5,
-  smaPeriod: 20,
-  signalCooldownBars: 5,
+  swingLookback: 10,
+  swingOrder: 2,
+  // Strategy doc lists 0.30 as the initial hypothesis, but on 5m ranging
+  // data it rejects nearly every sweep. Raised to 0.55 so a single, not
+  // necessarily marginal bar can clear a swing.
+  sweepMaxDepthAtr: 0.55,
+  displacementWindow: 3,
+  // Strategy doc uses 1.20. Lowered to 0.85 to catch the typical 0.5–0.8·ATR
+  // impulse candles that show up in 5m ranging data.
+  minRangeAtr: 0.85,
+  minBodyRatio: 0.65,
+  minBullCloseLocation: 0.75,
+  maxBearCloseLocation: 0.25,
+  minVolumeVsSma: 1.30,
+  volumeSmaPeriod: 20,
+  atrPeriod: 14,
+  // Strategy doc uses 0.15. Raised to 0.75 for 5m ranging data so only
+  // "real" imbalances (≈4–5 cents on a $15 stock) trigger a retrace.
+  // Half-cent noise gaps no longer count.
+  fvgMinSizeAtr: 0.75,
+  retracementWindow: 5,
+  signalCooldownBars: 8,
   enabledSignalIds: [
-    "breakout_candidate",
-    "momentum_breakout",
-    "range_expansion",
-    "vwap_reclaim",
-    "sma_reclaim",
-    "volume_expansion",
-    "candle_pattern_entry",
-    "candle_pattern_exit",
+    "liquidity_sweep_bullish",
+    "liquidity_sweep_bearish",
+    "liquidity_sweep_displacement_bullish",
+    "liquidity_sweep_displacement_bearish",
+    "liquidity_sweep_fvg_bullish",
+    "liquidity_sweep_fvg_bearish",
+    "fvg_retrace_bullish",
+    "fvg_retrace_bearish",
   ] as readonly TradeCandidateMarkerId[],
 } satisfies Required<DetectTradeCandidateSignalsOptions>;
 
@@ -73,9 +128,14 @@ export interface CandidateRangeWindow {
   low: number;
 }
 
-export interface CompressionEvidence extends CandidateRangeWindow {
-  averageRange: number;
-  compressionPercent: number;
+export interface FvgZone {
+  startIndex: number;
+  endIndex: number;
+  /** Lower boundary of the imbalance zone. */
+  fvgLow: number;
+  /** Upper boundary of the imbalance zone. */
+  fvgHigh: number;
+  fvgSize: number;
 }
 
 function round(value: number, decimals = 4): number {
@@ -109,10 +169,6 @@ export function closeLocation(bar: Bar): number {
   return range > 0 ? (bar.close - bar.low) / range : 0;
 }
 
-function closeNearLowLocation(bar: Bar): number {
-  return 1 - closeLocation(bar);
-}
-
 export function isBullishCandle(bar: Bar): boolean {
   return bar.close > bar.open;
 }
@@ -121,143 +177,307 @@ export function isBearishCandle(bar: Bar): boolean {
   return bar.close < bar.open;
 }
 
-export function getLocalRange(barsInput: Bar[], endExclusiveIndex: number, lookback: number): CandidateRangeWindow | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  const endIndex = Math.min(endExclusiveIndex, bars.length);
-  const startIndex = Math.max(0, endIndex - lookback);
-  const window = bars.slice(startIndex, endIndex);
-  if (window.length === 0 || window.some((bar) => candleRange(bar) <= 0)) return null;
-
-  return {
-    startIndex,
-    endIndex: endIndex - 1,
-    high: Math.max(...window.map((bar) => bar.high)),
-    low: Math.min(...window.map((bar) => bar.low)),
-  };
-}
-
-export function getRecentSwingLow(barsInput: Bar[], endInclusiveIndex: number, lookback: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  if (endInclusiveIndex < 0 || endInclusiveIndex >= bars.length) return null;
-  const startIndex = Math.max(0, endInclusiveIndex - lookback);
-  const window = bars.slice(startIndex, endInclusiveIndex + 1);
-  const lows = window.map((bar) => bar.low).filter((value) => Number.isFinite(value));
-  return lows.length > 0 ? Math.min(...lows) : null;
-}
-
 export function average(values: number[]): number | null {
   const valid = values.filter((value) => Number.isFinite(value));
   if (valid.length === 0) return null;
   return valid.reduce((sum, value) => sum + value, 0) / valid.length;
 }
 
-export function averageRange(barsInput: Bar[], endExclusiveIndex: number, lookback: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  const endIndex = Math.min(endExclusiveIndex, bars.length);
-  const startIndex = Math.max(0, endIndex - lookback);
-  return average(bars.slice(startIndex, endIndex).map(candleRange).filter((range) => range > 0));
-}
-
-export function rangeExpansionRatio(barsInput: Bar[], index: number, lookback: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
+/**
+ * True range of bar at `index`. Uses the previous bar's close when available.
+ */
+export function trueRange(bars: Bar[], index: number): number | null {
+  if (index < 0 || index >= bars.length) return null;
   const bar = bars[index];
-  if (!bar) return null;
-  const baseline = averageRange(bars, index, lookback);
-  return baseline && baseline > 0 ? candleRange(bar) / baseline : null;
+  const range = candleRange(bar);
+  if (index === 0) return range;
+  const prevClose = bars[index - 1].close;
+  if (!Number.isFinite(prevClose)) return range;
+  return Math.max(range, Math.abs(bar.high - prevClose), Math.abs(bar.low - prevClose));
 }
 
-export function averageVolume(barsInput: Bar[], endExclusiveIndex: number, lookback: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
+/**
+ * Simple ATR over the trailing `period` bars ending at `endIndex` (inclusive).
+ * Returns null when there is not enough history.
+ */
+export function calculateAtr(bars: Bar[], endIndex: number, period: number): number | null {
+  if (period <= 0 || endIndex < period - 1) return null;
+  let sum = 0;
+  for (let index = endIndex - period + 1; index <= endIndex; index += 1) {
+    const tr = trueRange(bars, index);
+    if (tr === null) return null;
+    sum += tr;
+  }
+  return sum / period;
+}
+
+export function averageVolume(bars: Bar[], endExclusiveIndex: number, lookback: number): number | null {
+  if (lookback <= 0 || endExclusiveIndex <= 0) return null;
   const endIndex = Math.min(endExclusiveIndex, bars.length);
   const startIndex = Math.max(0, endIndex - lookback);
   return average(bars.slice(startIndex, endIndex).map((bar) => bar.volume));
 }
 
-export function volumeExpansionRatio(barsInput: Bar[], index: number, lookback: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
+export function volumeExpansionRatio(bars: Bar[], index: number, lookback: number): number | null {
   const bar = bars[index];
   if (!bar) return null;
   const baseline = averageVolume(bars, index, lookback);
   return baseline && baseline > 0 ? bar.volume / baseline : null;
 }
 
-export function calculateCandidateVwap(barsInput: Bar[]): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  let volumeTotal = 0;
-  let weightedTotal = 0;
-
-  for (const bar of bars) {
-    if (bar.volume <= 0) continue;
-    const typicalPrice = (bar.high + bar.low + bar.close) / 3;
-    weightedTotal += typicalPrice * bar.volume;
-    volumeTotal += bar.volume;
-  }
-
-  return volumeTotal > 0 ? weightedTotal / volumeTotal : null;
-}
-
-function calculateVwapAtIndex(bars: Bar[], index: number): number | null {
-  if (index < 0 || index >= bars.length) return null;
-  return calculateCandidateVwap(bars.slice(0, index + 1));
-}
-
-function isAboveVwapBias(bars: Bar[], index: number): boolean {
-  const vwap = calculateVwapAtIndex(bars, index);
-  return vwap !== null && bars[index].close >= vwap;
-}
-
-export function calculateSma(values: number[], period: number): number | null {
-  if (period <= 0 || values.length < period) return null;
-  const window = values.slice(-period);
-  return average(window) ?? null;
-}
-
-export function calculateBarSma(barsInput: Bar[], endInclusiveIndex: number, period: number): number | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  if (endInclusiveIndex < 0 || endInclusiveIndex >= bars.length) return null;
-  return calculateSma(bars.slice(0, endInclusiveIndex + 1).map((bar) => bar.close), period);
-}
-
-export function calculateSmaSlope(barsInput: Bar[], endInclusiveIndex: number, period: number): number | null {
-  const current = calculateBarSma(barsInput, endInclusiveIndex, period);
-  const previous = calculateBarSma(barsInput, endInclusiveIndex - 1, period);
-  if (current === null || previous === null) return null;
-  return current - previous;
-}
-
-export function getCompressionEvidence(
-  barsInput: Bar[],
-  endExclusiveIndex: number,
+/**
+ * Most recent confirmed swing low whose pivot index sits strictly before
+ * `endIndex`. The swing is valid when its low is strictly lower than the lows
+ * of the `swingOrder` bars on either side. Returns null when no swing fits
+ * inside the lookback window.
+ */
+export function getRecentSwingLow(
+  bars: Bar[],
+  endIndex: number,
   lookback: number,
-): CompressionEvidence | null {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  const range = getLocalRange(bars, endExclusiveIndex, lookback);
-  if (!range) return null;
+  swingOrder: number,
+): { level: number; index: number } | null {
+  if (swingOrder <= 0 || endIndex <= swingOrder) return null;
+  const minSwingIndex = swingOrder;
+  const searchEnd = Math.max(minSwingIndex, endIndex - 0); // current bar excluded below
+  const searchStart = Math.max(minSwingIndex, searchEnd - lookback);
 
-  const window = bars.slice(range.startIndex, range.endIndex + 1);
-  const averagePriorRange = average(window.map(candleRange).filter((value) => value > 0));
-  if (!averagePriorRange || averagePriorRange <= 0) return null;
+  for (let j = searchEnd - 1; j >= searchStart; j -= 1) {
+    const candidate = bars[j];
+    if (!Number.isFinite(candidate.low)) continue;
+    let isSwing = true;
+    for (let k = 1; k <= swingOrder; k += 1) {
+      const left = bars[j - k];
+      const right = bars[j + k];
+      if (!left || !right) {
+        isSwing = false;
+        break;
+      }
+      if (candidate.low >= left.low || candidate.low >= right.low) {
+        isSwing = false;
+        break;
+      }
+    }
+    if (isSwing) return { level: candidate.low, index: j };
+  }
+  return null;
+}
 
-  const midpoint = (range.high + range.low) / 2;
-  const compressionPercent = midpoint > 0 ? ((range.high - range.low) / midpoint) * 100 : 0;
+/**
+ * Mirror of {@link getRecentSwingLow} for swing highs.
+ */
+export function getRecentSwingHigh(
+  bars: Bar[],
+  endIndex: number,
+  lookback: number,
+  swingOrder: number,
+): { level: number; index: number } | null {
+  if (swingOrder <= 0 || endIndex <= swingOrder) return null;
+  const minSwingIndex = swingOrder;
+  const searchEnd = Math.max(minSwingIndex, endIndex - 0);
+  const searchStart = Math.max(minSwingIndex, searchEnd - lookback);
 
-  return {
-    ...range,
-    averageRange: round(averagePriorRange),
-    compressionPercent: round(compressionPercent, 2),
-  };
+  for (let j = searchEnd - 1; j >= searchStart; j -= 1) {
+    const candidate = bars[j];
+    if (!Number.isFinite(candidate.high)) continue;
+    let isSwing = true;
+    for (let k = 1; k <= swingOrder; k += 1) {
+      const left = bars[j - k];
+      const right = bars[j + k];
+      if (!left || !right) {
+        isSwing = false;
+        break;
+      }
+      if (candidate.high <= left.high || candidate.high <= right.high) {
+        isSwing = false;
+        break;
+      }
+    }
+    if (isSwing) return { level: candidate.high, index: j };
+  }
+  return null;
+}
+
+export interface SweepEvidence {
+  referenceLevel: number;
+  sweepDepth: number;
+  maxDepthAtr: number;
+  atr: number;
+}
+
+export function isBullishSweep(
+  bar: Bar,
+  referenceLevel: number,
+  atr: number,
+  maxDepthAtr: number,
+): SweepEvidence | null {
+  if (atr <= 0) return null;
+  const sweepDepth = referenceLevel - bar.low;
+  if (sweepDepth <= 0) return null;
+  if (bar.close <= referenceLevel) return null;
+  // Use a small epsilon so floating-point subtractions (e.g. `10 - 9.7`) do not
+  // trip the limit at exactly `maxDepthAtr * atr`.
+  if (sweepDepth - maxDepthAtr * atr > 1e-9) return null;
+  return { referenceLevel, sweepDepth, maxDepthAtr, atr };
+}
+
+export function isBearishSweep(
+  bar: Bar,
+  referenceLevel: number,
+  atr: number,
+  maxDepthAtr: number,
+): SweepEvidence | null {
+  if (atr <= 0) return null;
+  const sweepDepth = bar.high - referenceLevel;
+  if (sweepDepth <= 0) return null;
+  if (bar.close >= referenceLevel) return null;
+  if (sweepDepth - maxDepthAtr * atr > 1e-9) return null;
+  return { referenceLevel, sweepDepth, maxDepthAtr, atr };
+}
+
+export interface DisplacementEvidence {
+  range: number;
+  body: number;
+  bodyRatio: number;
+  closeLocation: number;
+  volumeRatio: number | null;
+  atr: number;
+}
+
+/**
+ * Bullish displacement check with access to the prior volume history.
+ * Returns null when the bar does not meet the displacement thresholds.
+ */
+function checkBullishDisplacement(
+  bar: Bar,
+  priorBars: Bar[],
+  atr: number,
+  options: Required<DetectTradeCandidateSignalsOptions>,
+): DisplacementEvidence | null {
+  if (atr <= 0) return null;
+  const range = candleRange(bar);
+  if (range < options.minRangeAtr * atr) return null;
+  const body = candleBody(bar);
+  const bodyRatio = range > 0 ? body / range : 0;
+  if (bodyRatio < options.minBodyRatio) return null;
+  const loc = closeLocation(bar);
+  if (loc < options.minBullCloseLocation) return null;
+  if (bar.close <= bar.open) return null;
+
+  const baseline = average(priorBars.slice(-options.volumeSmaPeriod).map((b) => b.volume));
+  const volumeRatio = baseline && baseline > 0 ? bar.volume / baseline : null;
+  if (volumeRatio !== null && volumeRatio < options.minVolumeVsSma) return null;
+
+  return { range, body, bodyRatio, closeLocation: loc, volumeRatio, atr };
+}
+
+function checkBearishDisplacement(
+  bar: Bar,
+  priorBars: Bar[],
+  atr: number,
+  options: Required<DetectTradeCandidateSignalsOptions>,
+): DisplacementEvidence | null {
+  if (atr <= 0) return null;
+  const range = candleRange(bar);
+  if (range < options.minRangeAtr * atr) return null;
+  const body = candleBody(bar);
+  const bodyRatio = range > 0 ? body / range : 0;
+  if (bodyRatio < options.minBodyRatio) return null;
+  const loc = closeLocation(bar);
+  if (loc > options.maxBearCloseLocation) return null;
+  if (bar.close >= bar.open) return null;
+
+  const baseline = average(priorBars.slice(-options.volumeSmaPeriod).map((b) => b.volume));
+  const volumeRatio = baseline && baseline > 0 ? bar.volume / baseline : null;
+  if (volumeRatio !== null && volumeRatio < options.minVolumeVsSma) return null;
+
+  return { range, body, bodyRatio, closeLocation: loc, volumeRatio, atr };
+}
+
+/**
+ * Scan the 3-bar window `(endIndex - 2, endIndex - 1, endIndex)` for a bullish FVG.
+ * Bullish FVG: C1.high < C3.low. Zone is `[C1.high, C3.low]`.
+ * Returns the FVG or null.
+ */
+export function findBullishFvgEndingAt(
+  bars: Bar[],
+  endIndex: number,
+  atr: number,
+  minSizeAtr: number,
+): FvgZone | null {
+  if (endIndex < 2 || atr <= 0) return null;
+  const c1 = endIndex - 2;
+  const c3 = endIndex;
+  const first = bars[c1];
+  const third = bars[c3];
+  if (first.high >= third.low) return null;
+  const fvgLow = first.high;
+  const fvgHigh = third.low;
+  const fvgSize = fvgHigh - fvgLow;
+  if (fvgSize < minSizeAtr * atr) return null;
+  return { startIndex: c1, endIndex: c3, fvgLow, fvgHigh, fvgSize };
+}
+
+/**
+ * Bearish FVG: C1.low > C3.high. Zone is `[C3.high, C1.low]`.
+ */
+export function findBearishFvgEndingAt(
+  bars: Bar[],
+  endIndex: number,
+  atr: number,
+  minSizeAtr: number,
+): FvgZone | null {
+  if (endIndex < 2 || atr <= 0) return null;
+  const c1 = endIndex - 2;
+  const c3 = endIndex;
+  const first = bars[c1];
+  const third = bars[c3];
+  if (first.low <= third.high) return null;
+  const fvgLow = third.high;
+  const fvgHigh = first.low;
+  const fvgSize = fvgHigh - fvgLow;
+  if (fvgSize < minSizeAtr * atr) return null;
+  return { startIndex: c1, endIndex: c3, fvgLow, fvgHigh, fvgSize };
+}
+
+interface ActiveFvg {
+  zone: FvgZone;
+  formationIndex: number;
+  entered: boolean;
+  invalidated: boolean;
+}
+
+function fvgContainsBar(zone: FvgZone, bar: Bar): boolean {
+  // Use strict inequalities so a bar that merely touches the FVG boundary
+  // does not register as an entry. Price has to travel *inside* the zone.
+  return bar.low < zone.fvgHigh && bar.high > zone.fvgLow;
+}
+
+function isFvgInvalidated(zone: FvgZone, bar: Bar, direction: TradeCandidateDirection): boolean {
+  if (direction === "in") {
+    // Bullish FVG: invalidated when price closes below fvgLow.
+    return bar.close < zone.fvgLow;
+  }
+  // Bearish FVG: invalidated when price closes above fvgHigh.
+  return bar.close > zone.fvgHigh;
 }
 
 export interface TradeCandidateSettingsConfig {
   enabledSignalIds: readonly TradeCandidateMarkerId[];
   thresholds: {
-    lookback: number;
-    compressionLookback: number;
-    minCloseLocation: number;
-    minRangeExpansionRatio: number;
-    minVolumeExpansionRatio: number;
-    minRvol: number;
-    smaPeriod: number;
+    swingLookback: number;
+    swingOrder: number;
+    sweepMaxDepthAtr: number;
+    displacementWindow: number;
+    minRangeAtr: number;
+    minBodyRatio: number;
+    minBullCloseLocation: number;
+    maxBearCloseLocation: number;
+    minVolumeVsSma: number;
+    volumeSmaPeriod: number;
+    atrPeriod: number;
+    fvgMinSizeAtr: number;
+    retracementWindow: number;
     signalCooldownBars: number;
   };
 }
@@ -265,13 +485,19 @@ export interface TradeCandidateSettingsConfig {
 export const DEFAULT_TRADE_CANDIDATE_SETTINGS: TradeCandidateSettingsConfig = {
   enabledSignalIds: DEFAULT_TRADE_CANDIDATE_OPTIONS.enabledSignalIds,
   thresholds: {
-    lookback: DEFAULT_TRADE_CANDIDATE_OPTIONS.lookback,
-    compressionLookback: DEFAULT_TRADE_CANDIDATE_OPTIONS.compressionLookback,
-    minCloseLocation: DEFAULT_TRADE_CANDIDATE_OPTIONS.minCloseLocation,
-    minRangeExpansionRatio: DEFAULT_TRADE_CANDIDATE_OPTIONS.minRangeExpansionRatio,
-    minVolumeExpansionRatio: DEFAULT_TRADE_CANDIDATE_OPTIONS.minVolumeExpansionRatio,
-    minRvol: DEFAULT_TRADE_CANDIDATE_OPTIONS.minRvol,
-    smaPeriod: DEFAULT_TRADE_CANDIDATE_OPTIONS.smaPeriod,
+    swingLookback: DEFAULT_TRADE_CANDIDATE_OPTIONS.swingLookback,
+    swingOrder: DEFAULT_TRADE_CANDIDATE_OPTIONS.swingOrder,
+    sweepMaxDepthAtr: DEFAULT_TRADE_CANDIDATE_OPTIONS.sweepMaxDepthAtr,
+    displacementWindow: DEFAULT_TRADE_CANDIDATE_OPTIONS.displacementWindow,
+    minRangeAtr: DEFAULT_TRADE_CANDIDATE_OPTIONS.minRangeAtr,
+    minBodyRatio: DEFAULT_TRADE_CANDIDATE_OPTIONS.minBodyRatio,
+    minBullCloseLocation: DEFAULT_TRADE_CANDIDATE_OPTIONS.minBullCloseLocation,
+    maxBearCloseLocation: DEFAULT_TRADE_CANDIDATE_OPTIONS.maxBearCloseLocation,
+    minVolumeVsSma: DEFAULT_TRADE_CANDIDATE_OPTIONS.minVolumeVsSma,
+    volumeSmaPeriod: DEFAULT_TRADE_CANDIDATE_OPTIONS.volumeSmaPeriod,
+    atrPeriod: DEFAULT_TRADE_CANDIDATE_OPTIONS.atrPeriod,
+    fvgMinSizeAtr: DEFAULT_TRADE_CANDIDATE_OPTIONS.fvgMinSizeAtr,
+    retracementWindow: DEFAULT_TRADE_CANDIDATE_OPTIONS.retracementWindow,
     signalCooldownBars: DEFAULT_TRADE_CANDIDATE_OPTIONS.signalCooldownBars,
   },
 };
@@ -288,13 +514,19 @@ export function normalizeTradeCandidateSettings(
   return {
     enabledSignalIds,
     thresholds: {
-      lookback: Math.max(3, Math.floor(thresholds.lookback)),
-      compressionLookback: Math.max(3, Math.floor(thresholds.compressionLookback)),
-      minCloseLocation: Math.min(1, Math.max(0, thresholds.minCloseLocation)),
-      minRangeExpansionRatio: Math.max(1, thresholds.minRangeExpansionRatio),
-      minVolumeExpansionRatio: Math.max(1, thresholds.minVolumeExpansionRatio),
-      minRvol: Math.max(0, thresholds.minRvol),
-      smaPeriod: Math.max(2, Math.floor(thresholds.smaPeriod)),
+      swingLookback: Math.max(2, Math.floor(thresholds.swingLookback)),
+      swingOrder: Math.max(1, Math.floor(thresholds.swingOrder)),
+      sweepMaxDepthAtr: Math.max(0.05, thresholds.sweepMaxDepthAtr),
+      displacementWindow: Math.max(1, Math.floor(thresholds.displacementWindow)),
+      minRangeAtr: Math.max(0.5, thresholds.minRangeAtr),
+      minBodyRatio: Math.min(1, Math.max(0.1, thresholds.minBodyRatio)),
+      minBullCloseLocation: Math.min(1, Math.max(0, thresholds.minBullCloseLocation)),
+      maxBearCloseLocation: Math.min(1, Math.max(0, thresholds.maxBearCloseLocation)),
+      minVolumeVsSma: Math.max(1, thresholds.minVolumeVsSma),
+      volumeSmaPeriod: Math.max(2, Math.floor(thresholds.volumeSmaPeriod)),
+      atrPeriod: Math.max(2, Math.floor(thresholds.atrPeriod)),
+      fvgMinSizeAtr: Math.max(0.01, thresholds.fvgMinSizeAtr),
+      retracementWindow: Math.max(1, Math.floor(thresholds.retracementWindow)),
       signalCooldownBars: Math.max(0, Math.floor(thresholds.signalCooldownBars)),
     },
   };
@@ -304,67 +536,58 @@ export function tradeCandidateSettingsToDetectorOptions(
   config: TradeCandidateSettingsConfig,
 ): Required<DetectTradeCandidateSignalsOptions> {
   return {
-    ...DEFAULT_TRADE_CANDIDATE_OPTIONS,
+    activeLastBar: DEFAULT_TRADE_CANDIDATE_OPTIONS.activeLastBar,
     enabledSignalIds: config.enabledSignalIds,
-    lookback: config.thresholds.lookback,
-    compressionLookback: config.thresholds.compressionLookback,
-    minCloseLocation: config.thresholds.minCloseLocation,
-    minRangeExpansionRatio: config.thresholds.minRangeExpansionRatio,
-    minVolumeExpansionRatio: config.thresholds.minVolumeExpansionRatio,
-    minRvol: config.thresholds.minRvol,
-    smaPeriod: config.thresholds.smaPeriod,
+    swingLookback: config.thresholds.swingLookback,
+    swingOrder: config.thresholds.swingOrder,
+    sweepMaxDepthAtr: config.thresholds.sweepMaxDepthAtr,
+    displacementWindow: config.thresholds.displacementWindow,
+    minRangeAtr: config.thresholds.minRangeAtr,
+    minBodyRatio: config.thresholds.minBodyRatio,
+    minBullCloseLocation: config.thresholds.minBullCloseLocation,
+    maxBearCloseLocation: config.thresholds.maxBearCloseLocation,
+    minVolumeVsSma: config.thresholds.minVolumeVsSma,
+    volumeSmaPeriod: config.thresholds.volumeSmaPeriod,
+    atrPeriod: config.thresholds.atrPeriod,
+    fvgMinSizeAtr: config.thresholds.fvgMinSizeAtr,
+    retracementWindow: config.thresholds.retracementWindow,
     signalCooldownBars: config.thresholds.signalCooldownBars,
   };
 }
 
-export function detectTradeCandidateSignals(
-  barsInput: Bar[],
-  optionsInput?: DetectTradeCandidateSignalsOptions,
-): TradeCandidateSignal[] {
-  const bars = normalizeTradeCandidateBars(barsInput);
-  const options: Required<DetectTradeCandidateSignalsOptions> = {
-    ...DEFAULT_TRADE_CANDIDATE_OPTIONS,
-    ...optionsInput,
-  };
+function addSignal(
+  signals: TradeCandidateSignal[],
+  enabled: Set<TradeCandidateMarkerId>,
+  signal: TradeCandidateSignal,
+): void {
+  if (!enabled.has(signal.id)) return;
+  signals.push(signal);
+}
 
-  const signals: TradeCandidateSignal[] = [];
-  const enabled = new Set<TradeCandidateMarkerId>(options.enabledSignalIds);
+function strengthPriority(strength: TradeCandidateStrength): number {
+  return strength === "strong" ? 3 : strength === "confirmed" ? 2 : 1;
+}
 
-  for (let index = 0; index < bars.length; index += 1) {
-    const isLatestActive = options.activeLastBar && index === bars.length - 1;
-    detectBreakoutCandidate(bars, index, options, enabled, signals, isLatestActive);
-    detectMomentumBreakout(bars, index, options, enabled, signals, isLatestActive);
-    detectRangeExpansion(bars, index, options, enabled, signals, isLatestActive);
-    detectVwapReclaim(bars, index, options, enabled, signals, isLatestActive);
-    detectSmaReclaim(bars, index, options, enabled, signals, isLatestActive);
-    detectVolumeExpansionEvidence(bars, index, options, enabled, signals, isLatestActive);
-    detectFailedBreakoutOut(bars, index, options, enabled, signals, isLatestActive);
-    detectVwapLossOut(bars, index, options, enabled, signals, isLatestActive);
-    detectSmaLossOut(bars, index, options, enabled, signals, isLatestActive);
-  }
-
-  if (enabled.has("candle_pattern_entry") || enabled.has("candle_pattern_exit")) {
-    bridgeCandlePatternSignals(barsInput, options, enabled, signals);
-  }
-
-  const sorted = signals.sort((left, right) =>
-    left.time - right.time ||
-    strengthPriority(right.strength) - strengthPriority(left.strength) ||
-    right.confidence - left.confidence ||
-    left.id.localeCompare(right.id)
-  );
-
-  return dedupeByDirectionTransition(sorted, options.signalCooldownBars);
+/**
+ * Returns true when `signal` outranks `anchor` for the purpose of replacing it
+ * inside a same-direction cooldown wave. Strong beats confirmed beats watch;
+ * higher confidence wins ties; later bars win ties on both.
+ */
+function isSignalHigherPriority(
+  signal: TradeCandidateSignal,
+  anchor: TradeCandidateSignal,
+): boolean {
+  const strengthDiff = strengthPriority(signal.strength) - strengthPriority(anchor.strength);
+  if (strengthDiff !== 0) return strengthDiff > 0;
+  if (signal.confidence !== anchor.confidence) return signal.confidence > anchor.confidence;
+  return signal.barIndex > anchor.barIndex;
 }
 
 /**
  * Within a same-direction wave (consecutive signals whose bar indices fall
  * inside `cooldownBars` of the wave's anchor), only the highest-priority
  * signal survives. A strictly higher-priority later signal replaces the
- * current anchor. Direction transitions always produce a new wave. The input
- * must already be sorted by `time` ascending.
- *
- * Exported for unit testing; not part of the stable detector API.
+ * current anchor. Direction transitions always produce a new wave.
  */
 export function dedupeByDirectionTransition(
   signals: TradeCandidateSignal[],
@@ -407,508 +630,402 @@ export function dedupeByDirectionTransition(
   return result;
 }
 
-/**
- * Returns true when `signal` outranks `anchor` for the purpose of replacing
- * it inside a cooldown wave. Strong beats confirmed beats watch; higher
- * confidence wins ties; later bars win ties on both.
- */
-function isSignalHigherPriority(
-  signal: TradeCandidateSignal,
-  anchor: TradeCandidateSignal,
-): boolean {
-  const strengthDiff = strengthPriority(signal.strength) - strengthPriority(anchor.strength);
-  if (strengthDiff !== 0) return strengthDiff > 0;
-  if (signal.confidence !== anchor.confidence) return signal.confidence > anchor.confidence;
-  return signal.barIndex > anchor.barIndex;
+interface SetupState {
+  /** Whether a signal of this setup has already been emitted at its current bar. */
+  bullSetupEmitted: boolean;
+  bearSetupEmitted: boolean;
 }
 
-function strengthPriority(strength: TradeCandidateStrength): number {
-  return strength === "strong" ? 3 : strength === "confirmed" ? 2 : 1;
-}
-
-function addSignal(
-  signals: TradeCandidateSignal[],
-  enabled: Set<TradeCandidateMarkerId>,
-  signal: TradeCandidateSignal,
-): void {
-  if (!enabled.has(signal.id)) return;
-  signals.push(signal);
-}
-
-function detectBreakoutCandidate(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  const latest = bars[index];
-  const priorWindow = getLocalRange(bars, index, options.lookback);
-  if (!priorWindow || priorWindow.endIndex < 0) return;
-
-  const priorHigh = priorWindow.high;
-  if (!isBullishCandle(latest)) return;
-  if (latest.close <= priorHigh) return;
-
-  const loc = closeLocation(latest);
-  const rangeRatio = rangeExpansionRatio(bars, index, options.lookback);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
-  if (loc < options.minCloseLocation) return;
-  if (!isAboveVwapBias(bars, index)) return;
-
-  const vwap = calculateVwapAtIndex(bars, index);
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
-  const rangeConfirmed = rangeRatio !== null && rangeRatio >= options.minRangeExpansionRatio;
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : volumeConfirmed && rangeConfirmed
-      ? "strong"
-      : "confirmed";
-
-  const evidence: Record<string, number | string | boolean | null> = {
-    close: round(latest.close),
-    priorHigh: round(priorHigh),
-    closeLocation: round(loc, 4),
-    vwap: vwap === null ? null : round(vwap),
-    lookback: options.lookback,
-    rangeExpansionRatio: rangeRatio === null ? null : round(rangeRatio, 4),
-    volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
+export function detectTradeCandidateSignals(
+  barsInput: Bar[],
+  optionsInput?: DetectTradeCandidateSignalsOptions,
+): TradeCandidateSignal[] {
+  const bars = normalizeTradeCandidateBars(barsInput);
+  const options: Required<DetectTradeCandidateSignalsOptions> = {
+    ...DEFAULT_TRADE_CANDIDATE_OPTIONS,
+    ...optionsInput,
   };
 
-  addSignal(signals, enabled, {
-    id: "breakout_candidate",
-    direction: "in",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "strong" ? 78 : strength === "confirmed" ? 70 : 60,
-    reasons: ["Close broke above the prior local range high with bullish candle and strong close"],
-    evidence,
-  });
-}
+  const signals: TradeCandidateSignal[] = [];
+  const enabled = new Set<TradeCandidateMarkerId>(options.enabledSignalIds);
 
-function detectMomentumBreakout(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  const latest = bars[index];
-  const lookbackWindow = Math.max(3, Math.min(options.lookback, 4));
-  if (index < lookbackWindow - 1) return;
+  const activeBullFvg: ActiveFvg[] = [];
+  const activeBearFvg: ActiveFvg[] = [];
 
-  const window = bars.slice(index - lookbackWindow, index + 1);
-  const bullishCount = window.filter(isBullishCandle).length;
-  const higherCloses = window.every((bar, position) => position === 0 || bar.close >= window[position - 1].close - 1e-9);
-  const priorWindow = getLocalRange(bars, index, options.lookback);
-  if (!priorWindow) return;
+  for (let i = 0; i < bars.length; i += 1) {
+    const isLatestActive = options.activeLastBar && i === bars.length - 1;
+    const atr = calculateAtr(bars, i, options.atrPeriod);
+    if (atr === null || atr <= 0) continue;
 
-  const localHighBreak = latest.close > priorWindow.high;
-  const loc = closeLocation(latest);
-  const rangeRatio = rangeExpansionRatio(bars, index, options.lookback);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
+    const priorBars = bars.slice(Math.max(0, i - options.volumeSmaPeriod - options.swingLookback), i);
+    const swingLow = getRecentSwingLow(bars, i, options.swingLookback, options.swingOrder);
+    const swingHigh = getRecentSwingHigh(bars, i, options.swingLookback, options.swingOrder);
 
-  const rangeConfirmed = rangeRatio !== null && rangeRatio >= options.minRangeExpansionRatio;
-  const closeConfirmed = loc >= options.minCloseLocation;
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
+    // ----- Stage 1: sweep on the current bar -----
+    if (swingLow) {
+      const evidence = isBullishSweep(bars[i], swingLow.level, atr, options.sweepMaxDepthAtr);
+      if (evidence) {
+        addSignal(signals, enabled, {
+          id: "liquidity_sweep_bullish",
+          direction: "in",
+          time: bars[i].time,
+          barIndex: i,
+          strength: isLatestActive ? "watch" : "confirmed",
+          confidence: 60,
+          reasons: ["Bullish liquidity sweep of recent swing low reclaimed close"],
+          evidence: {
+            swingLow: round(evidence.referenceLevel),
+            sweepDepth: round(evidence.sweepDepth),
+            sweepDepthAtr: round(evidence.sweepDepth / atr, 4),
+            maxDepthAtr: round(evidence.maxDepthAtr, 4),
+            atr: round(atr),
+            swingLookback: options.swingLookback,
+          },
+        });
+      }
+    }
+    if (swingHigh) {
+      const evidence = isBearishSweep(bars[i], swingHigh.level, atr, options.sweepMaxDepthAtr);
+      if (evidence) {
+        addSignal(signals, enabled, {
+          id: "liquidity_sweep_bearish",
+          direction: "out",
+          time: bars[i].time,
+          barIndex: i,
+          strength: isLatestActive ? "watch" : "confirmed",
+          confidence: 60,
+          reasons: ["Bearish liquidity sweep of recent swing high lost close"],
+          evidence: {
+            swingHigh: round(evidence.referenceLevel),
+            sweepDepth: round(evidence.sweepDepth),
+            sweepDepthAtr: round(evidence.sweepDepth / atr, 4),
+            maxDepthAtr: round(evidence.maxDepthAtr, 4),
+            atr: round(atr),
+            swingLookback: options.swingLookback,
+          },
+        });
+      }
+    }
 
-  if (bullishCount < Math.max(2, Math.ceil(window.length / 2))) return;
-  if (!higherCloses) return;
-  if (!localHighBreak) return;
-  if (!rangeConfirmed && !closeConfirmed) return;
-  if (!isAboveVwapBias(bars, index)) return;
+    // ----- Stage 2 + 3: sweep -> displacement -> FVG setup -----
+    if (i >= 1) {
+      const minScan = Math.max(1, i - options.displacementWindow);
+      let bullSetupDone = false;
+      let bearSetupDone = false;
 
-  const vwap = calculateVwapAtIndex(bars, index);
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : volumeConfirmed && rangeConfirmed
-      ? "strong"
-      : "confirmed";
+      for (let s = i - 1; s >= minScan && !(bullSetupDone && bearSetupDone); s -= 1) {
+        // ----- Bullish: sweep at s -> displacement anywhere in [s+1, i], FVG anywhere in [s, i] -----
+        if (!bullSetupDone) {
+          const swingLowForS = getRecentSwingLow(bars, s, options.swingLookback, options.swingOrder);
+          if (swingLowForS) {
+            const sweepEvidence = isBullishSweep(
+              bars[s],
+              swingLowForS.level,
+              atr,
+              options.sweepMaxDepthAtr,
+            );
+            if (sweepEvidence) {
+              let displacementBar = -1;
+              let displacementEvidence: DisplacementEvidence | null = null;
+              for (let d = s + 1; d <= i; d += 1) {
+                // Use the ATR at the displacement bar (d), not the current bar (i).
+                const atrAtD = calculateAtr(bars, d, options.atrPeriod);
+                if (atrAtD === null || atrAtD <= 0) continue;
+                const candidate = checkBullishDisplacement(bars[d], bars.slice(0, d), atrAtD, options);
+                if (candidate) {
+                  displacementBar = d;
+                  displacementEvidence = candidate;
+                  break;
+                }
+              }
+              if (displacementBar > 0 && displacementEvidence) {
+                let bestFvg: FvgZone | null = null;
+                for (let e = displacementBar; e <= i; e += 1) {
+                  const candidate = findBullishFvgEndingAt(bars, e, atr, options.fvgMinSizeAtr);
+                  if (candidate && candidate.startIndex >= s) {
+                    if (!bestFvg || candidate.fvgSize > bestFvg.fvgSize) {
+                      bestFvg = candidate;
+                    }
+                  }
+                }
+                const strength: TradeCandidateStrength = isLatestActive
+                  ? "watch"
+                  : bestFvg
+                    ? "strong"
+                    : "confirmed";
+                const confidence = bestFvg ? 86 : 72;
+                const id: TradeCandidateMarkerId = bestFvg
+                  ? "liquidity_sweep_fvg_bullish"
+                  : "liquidity_sweep_displacement_bullish";
+                const reasons = bestFvg
+                  ? [
+                      "Bullish sweep reclaimed swing low",
+                      "Measurable bullish displacement within window",
+                      "Valid bullish FVG formed during the displacement sequence",
+                    ]
+                  : [
+                      "Bullish sweep reclaimed swing low",
+                      "Measurable bullish displacement within window",
+                      "Awaiting FVG confirmation",
+                    ];
+                addSignal(signals, enabled, {
+                  id,
+                  direction: "in",
+                  time: bars[i].time,
+                  barIndex: i,
+                  strength,
+                  confidence,
+                  reasons,
+                  evidence: {
+                    swingLow: round(swingLowForS.level),
+                    sweepBarIndex: s,
+                    sweepDepth: round(sweepEvidence.sweepDepth),
+                    displacementBarIndex: displacementBar,
+                    displacementRange: round(displacementEvidence.range),
+                    displacementRangeAtr: round(displacementEvidence.range / atr, 4),
+                    bodyRatio: round(displacementEvidence.bodyRatio, 4),
+                    closeLocation: round(displacementEvidence.closeLocation, 4),
+                    volumeRatio: displacementEvidence.volumeRatio === null
+                      ? null
+                      : round(displacementEvidence.volumeRatio, 4),
+                    atr: round(atr),
+                    ...(bestFvg
+                      ? {
+                          fvgLow: round(bestFvg.fvgLow),
+                          fvgHigh: round(bestFvg.fvgHigh),
+                          fvgSize: round(bestFvg.fvgSize),
+                          fvgSizeAtr: round(bestFvg.fvgSize / atr, 4),
+                          fvgStartIndex: bestFvg.startIndex,
+                          fvgEndIndex: bestFvg.endIndex,
+                        }
+                      : {}),
+                  },
+                });
+                bullSetupDone = true;
+              }
+            }
+          }
+        }
 
-  addSignal(signals, enabled, {
-    id: "momentum_breakout",
-    direction: "in",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "strong" ? 76 : strength === "confirmed" ? 68 : 58,
-    reasons: ["Several higher-close bullish candles pushed above the prior local high"],
-    evidence: {
-      close: round(latest.close),
-      priorHigh: round(priorWindow.high),
-      bullishCount,
-      higherCloses,
-      closeLocation: round(loc, 4),
-      vwap: vwap === null ? null : round(vwap),
-      rangeExpansionRatio: rangeRatio === null ? null : round(rangeRatio, 4),
-      volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
-    },
-  });
-}
+        // ----- Bearish: sweep at s -> displacement anywhere in [s+1, i], FVG anywhere in [s, i] -----
+        if (!bearSetupDone) {
+          const swingHighForS = getRecentSwingHigh(bars, s, options.swingLookback, options.swingOrder);
+          if (swingHighForS) {
+            const sweepEvidence = isBearishSweep(
+              bars[s],
+              swingHighForS.level,
+              atr,
+              options.sweepMaxDepthAtr,
+            );
+            if (sweepEvidence) {
+              let displacementBar = -1;
+              let displacementEvidence: DisplacementEvidence | null = null;
+              for (let d = s + 1; d <= i; d += 1) {
+                // Use the ATR at the displacement bar (d), not the current bar (i).
+                const atrAtD = calculateAtr(bars, d, options.atrPeriod);
+                if (atrAtD === null || atrAtD <= 0) continue;
+                const candidate = checkBearishDisplacement(bars[d], bars.slice(0, d), atrAtD, options);
+                if (candidate) {
+                  displacementBar = d;
+                  displacementEvidence = candidate;
+                  break;
+                }
+              }
+              if (displacementBar > 0 && displacementEvidence) {
+                let bestFvg: FvgZone | null = null;
+                for (let e = displacementBar; e <= i; e += 1) {
+                  const candidate = findBearishFvgEndingAt(bars, e, atr, options.fvgMinSizeAtr);
+                  if (candidate && candidate.startIndex >= s) {
+                    if (!bestFvg || candidate.fvgSize > bestFvg.fvgSize) {
+                      bestFvg = candidate;
+                    }
+                  }
+                }
+                const strength: TradeCandidateStrength = isLatestActive
+                  ? "watch"
+                  : bestFvg
+                    ? "strong"
+                    : "confirmed";
+                const confidence = bestFvg ? 86 : 72;
+                const id: TradeCandidateMarkerId = bestFvg
+                  ? "liquidity_sweep_fvg_bearish"
+                  : "liquidity_sweep_displacement_bearish";
+                const reasons = bestFvg
+                  ? [
+                      "Bearish sweep lost swing high",
+                      "Measurable bearish displacement within window",
+                      "Valid bearish FVG formed during the displacement sequence",
+                    ]
+                  : [
+                      "Bearish sweep lost swing high",
+                      "Measurable bearish displacement within window",
+                      "Awaiting FVG confirmation",
+                    ];
+                addSignal(signals, enabled, {
+                  id,
+                  direction: "out",
+                  time: bars[i].time,
+                  barIndex: i,
+                  strength,
+                  confidence,
+                  reasons,
+                  evidence: {
+                    swingHigh: round(swingHighForS.level),
+                    sweepBarIndex: s,
+                    sweepDepth: round(sweepEvidence.sweepDepth),
+                    displacementBarIndex: displacementBar,
+                    displacementRange: round(displacementEvidence.range),
+                    displacementRangeAtr: round(displacementEvidence.range / atr, 4),
+                    bodyRatio: round(displacementEvidence.bodyRatio, 4),
+                    closeLocation: round(displacementEvidence.closeLocation, 4),
+                    volumeRatio: displacementEvidence.volumeRatio === null
+                      ? null
+                      : round(displacementEvidence.volumeRatio, 4),
+                    atr: round(atr),
+                    ...(bestFvg
+                      ? {
+                          fvgLow: round(bestFvg.fvgLow),
+                          fvgHigh: round(bestFvg.fvgHigh),
+                          fvgSize: round(bestFvg.fvgSize),
+                          fvgSizeAtr: round(bestFvg.fvgSize / atr, 4),
+                          fvgStartIndex: bestFvg.startIndex,
+                          fvgEndIndex: bestFvg.endIndex,
+                        }
+                      : {}),
+                  },
+                });
+                bearSetupDone = true;
+              }
+            }
+          }
+        }
+      }
+    }
 
-function detectRangeExpansion(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  const latest = bars[index];
-  if (!isBullishCandle(latest)) return;
+    // ----- Track new FVGs ending at bar i for retracement detection -----
+    if (i >= 2) {
+      const bullFvg = findBullishFvgEndingAt(bars, i, atr, options.fvgMinSizeAtr);
+      if (bullFvg) {
+        // Skip if we have already tracked an FVG with this exact window.
+        const duplicate = activeBullFvg.some(
+          (active) =>
+            active.zone.startIndex === bullFvg.startIndex &&
+            active.zone.endIndex === bullFvg.endIndex,
+        );
+        if (!duplicate) {
+          activeBullFvg.push({
+            zone: bullFvg,
+            formationIndex: bullFvg.endIndex,
+            entered: false,
+            invalidated: false,
+          });
+        }
+      }
+      const bearFvg = findBearishFvgEndingAt(bars, i, atr, options.fvgMinSizeAtr);
+      if (bearFvg) {
+        const duplicate = activeBearFvg.some(
+          (active) =>
+            active.zone.startIndex === bearFvg.startIndex &&
+            active.zone.endIndex === bearFvg.endIndex,
+        );
+        if (!duplicate) {
+          activeBearFvg.push({
+            zone: bearFvg,
+            formationIndex: bearFvg.endIndex,
+            entered: false,
+            invalidated: false,
+          });
+        }
+      }
+    }
 
-  const compression = getCompressionEvidence(bars, index, options.compressionLookback);
-  if (!compression) return;
+    // ----- Stage 4: FVG retracement entry -----
+    for (const active of activeBullFvg) {
+      if (active.invalidated || active.entered) continue;
+      if (i - active.formationIndex > options.retracementWindow) continue;
+      const zone = active.zone;
+      // Invalidation check first: a close that has traversed the FVG leaves
+      // the zone dead for retracement purposes.
+      if (isFvgInvalidated(zone, bars[i], "in")) {
+        active.invalidated = true;
+        continue;
+      }
+      const prevBar = i >= 1 ? bars[i - 1] : null;
+      const prevContained = prevBar ? fvgContainsBar(zone, prevBar) : false;
+      const currContained = fvgContainsBar(zone, bars[i]);
+      if (!prevContained && currContained && enabled.has("fvg_retrace_bullish")) {
+        const strength: TradeCandidateStrength = isLatestActive ? "watch" : "strong";
+        addSignal(signals, enabled, {
+          id: "fvg_retrace_bullish",
+          direction: "in",
+          time: bars[i].time,
+          barIndex: i,
+          strength,
+          confidence: 90,
+          reasons: [
+            "Price first entered active bullish FVG zone for retracement entry",
+          ],
+          evidence: {
+            fvgLow: round(zone.fvgLow),
+            fvgHigh: round(zone.fvgHigh),
+            fvgSize: round(zone.fvgSize),
+            fvgStartIndex: zone.startIndex,
+            fvgEndIndex: zone.endIndex,
+            formationBarIndex: active.formationIndex,
+            barsSinceFormation: i - active.formationIndex,
+          },
+        });
+        active.entered = true;
+      }
+    }
 
-  const rangeRatio = rangeExpansionRatio(bars, index, options.compressionLookback);
-  if (rangeRatio === null || rangeRatio < options.minRangeExpansionRatio) return;
-
-  const loc = closeLocation(latest);
-  if (loc < options.minCloseLocation) return;
-  if (latest.close <= compression.high) return;
-  if (!isAboveVwapBias(bars, index)) return;
-
-  const vwap = calculateVwapAtIndex(bars, index);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.compressionLookback);
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : volumeConfirmed
-      ? "strong"
-      : "confirmed";
-
-  addSignal(signals, enabled, {
-    id: "range_expansion",
-    direction: "in",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "strong" ? 74 : strength === "confirmed" ? 66 : 56,
-    reasons: ["Range expansion out of a compressed base closed above the base high"],
-    evidence: {
-      close: round(latest.close),
-      compressedHigh: round(compression.high),
-      compressedLow: round(compression.low),
-      compressionPercent: compression.compressionPercent,
-      averagePriorRange: compression.averageRange,
-      currentRange: round(candleRange(latest)),
-      vwap: vwap === null ? null : round(vwap),
-      rangeExpansionRatio: round(rangeRatio, 4),
-      closeLocation: round(loc, 4),
-      volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
-    },
-  });
-}
-
-function detectVwapReclaim(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (index < 1) return;
-  const previous = bars[index - 1];
-  const latest = bars[index];
-  if (!isBullishCandle(latest)) return;
-
-  const vwap = calculateCandidateVwap(bars.slice(0, index + 1));
-  if (vwap === null) return;
-  if (previous.close > vwap) return;
-  if (latest.close <= vwap) return;
-
-  const reclaimDistancePercent = ((latest.close - vwap) / vwap) * 100;
-  const loc = closeLocation(latest);
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : loc >= options.minCloseLocation
-      ? "confirmed"
-      : "watch";
-
-  addSignal(signals, enabled, {
-    id: "vwap_reclaim",
-    direction: "in",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "confirmed" ? 66 : 56,
-    reasons: ["Previous close was below VWAP and current close reclaimed VWAP on a bullish candle"],
-    evidence: {
-      previousClose: round(previous.close),
-      close: round(latest.close),
-      vwap: round(vwap),
-      reclaimDistancePercent: round(reclaimDistancePercent, 4),
-      closeLocation: round(loc, 4),
-    },
-  });
-}
-
-function detectSmaReclaim(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (index < options.smaPeriod) return;
-  const previous = bars[index - 1];
-  const latest = bars[index];
-  if (!isBullishCandle(latest)) return;
-
-  const smaCurrent = calculateBarSma(bars, index, options.smaPeriod);
-  const smaPrevious = calculateBarSma(bars, index - 1, options.smaPeriod);
-  if (smaCurrent === null || smaPrevious === null) return;
-
-  if (previous.close > smaPrevious) return;
-  if (latest.close <= smaCurrent) return;
-
-  if (!isAboveVwapBias(bars, index)) return;
-
-  const vwap = calculateVwapAtIndex(bars, index);
-  const slope = calculateSmaSlope(bars, index, options.smaPeriod);
-  const loc = closeLocation(latest);
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : slope !== null && slope >= 0 && loc >= options.minCloseLocation
-      ? "confirmed"
-      : "watch";
-
-  addSignal(signals, enabled, {
-    id: "sma_reclaim",
-    direction: "in",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "confirmed" ? 64 : 54,
-    reasons: ["Previous close was below SMA and current close reclaimed SMA on a bullish candle"],
-    evidence: {
-      smaPeriod: options.smaPeriod,
-      previousClose: round(previous.close),
-      close: round(latest.close),
-      sma: round(smaCurrent),
-      vwap: vwap === null ? null : round(vwap),
-      smaSlope: slope === null ? null : round(slope, 4),
-      closeLocation: round(loc, 4),
-    },
-  });
-}
-
-function detectVolumeExpansionEvidence(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (!isBullishCandle(bars[index])) return;
-  const ratio = volumeExpansionRatio(bars, index, options.lookback);
-  if (ratio === null || ratio < options.minVolumeExpansionRatio) return;
-  if (!isAboveVwapBias(bars, index)) return;
-
-  const vwap = calculateVwapAtIndex(bars, index);
-  const strength: TradeCandidateStrength = isLatestActive ? "watch" : "confirmed";
-
-  addSignal(signals, enabled, {
-    id: "volume_expansion",
-    direction: "in",
-    time: bars[index].time,
-    barIndex: index,
-    strength,
-    confidence: 50,
-    reasons: ["Latest bullish candle printed on expanded volume"],
-    evidence: {
-      latestVolume: bars[index].volume,
-      vwap: vwap === null ? null : round(vwap),
-      volumeExpansionRatio: round(ratio, 4),
-      minVolumeExpansionRatio: options.minVolumeExpansionRatio,
-    },
-  });
-}
-
-function detectFailedBreakoutOut(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (index < 1) return;
-  const latest = bars[index];
-  const previous = bars[index - 1];
-  if (!isBearishCandle(latest)) return;
-
-  const priorWindow = getLocalRange(bars, index, options.lookback);
-  if (!priorWindow) return;
-
-  const priorSupport = priorWindow.low;
-  const prevAbove = previous.close > priorSupport;
-  const failed = latest.close < priorSupport;
-  if (!prevAbove || !failed) return;
-
-  const loc = closeLocation(latest);
-  const closeNearLow = closeNearLowLocation(latest);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
-
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : volumeConfirmed || closeNearLow >= options.minCloseLocation
-      ? "confirmed"
-      : "watch";
-
-  addSignal(signals, enabled, {
-    id: "candle_pattern_exit",
-    direction: "out",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "confirmed" ? 60 : 50,
-    reasons: ["Price closed back below the prior support after being above it"],
-    evidence: {
-      previousClose: round(previous.close),
-      close: round(latest.close),
-      support: round(priorSupport),
-      closeLocation: round(loc, 4),
-      closeNearLow: round(closeNearLow, 4),
-      volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
-    },
-    sourcePatternId: "failed_breakout",
-  });
-}
-
-function detectVwapLossOut(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (index < 1) return;
-  const latest = bars[index];
-  const previous = bars[index - 1];
-  if (!isBearishCandle(latest)) return;
-
-  const vwap = calculateCandidateVwap(bars.slice(0, index + 1));
-  if (vwap === null) return;
-  if (previous.close < vwap) return;
-  if (latest.close >= vwap) return;
-
-  const loc = closeLocation(latest);
-  const closeNearLow = closeNearLowLocation(latest);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : closeNearLow >= options.minCloseLocation || volumeConfirmed
-      ? "confirmed"
-      : "watch";
-
-  addSignal(signals, enabled, {
-    id: "candle_pattern_exit",
-    direction: "out",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "confirmed" ? 58 : 48,
-    reasons: ["Previous close was above VWAP and current close lost VWAP on a bearish candle"],
-    evidence: {
-      previousClose: round(previous.close),
-      close: round(latest.close),
-      vwap: round(vwap),
-      lossDistancePercent: round(((vwap - latest.close) / vwap) * 100, 4),
-      closeLocation: round(loc, 4),
-      closeNearLow: round(closeNearLow, 4),
-      volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
-    },
-    sourcePatternId: "vwap_loss",
-  });
-}
-
-function detectSmaLossOut(
-  bars: Bar[],
-  index: number,
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-  isLatestActive: boolean,
-): void {
-  if (index < options.smaPeriod) return;
-  const latest = bars[index];
-  const previous = bars[index - 1];
-  if (!isBearishCandle(latest)) return;
-
-  const smaCurrent = calculateBarSma(bars, index, options.smaPeriod);
-  const smaPrevious = calculateBarSma(bars, index - 1, options.smaPeriod);
-  if (smaCurrent === null || smaPrevious === null) return;
-  if (previous.close < smaPrevious) return;
-  if (latest.close >= smaCurrent) return;
-
-  const loc = closeLocation(latest);
-  const closeNearLow = closeNearLowLocation(latest);
-  const volumeRatio = volumeExpansionRatio(bars, index, options.lookback);
-  const volumeConfirmed = volumeRatio !== null && volumeRatio >= options.minVolumeExpansionRatio;
-  const strength: TradeCandidateStrength = isLatestActive
-    ? "watch"
-    : closeNearLow >= options.minCloseLocation || volumeConfirmed
-      ? "confirmed"
-      : "watch";
-
-  addSignal(signals, enabled, {
-    id: "candle_pattern_exit",
-    direction: "out",
-    time: latest.time,
-    barIndex: index,
-    strength,
-    confidence: strength === "confirmed" ? 56 : 46,
-    reasons: ["Previous close was above SMA and current close lost SMA on a bearish candle"],
-    evidence: {
-      smaPeriod: options.smaPeriod,
-      previousClose: round(previous.close),
-      close: round(latest.close),
-      sma: round(smaCurrent),
-      closeLocation: round(loc, 4),
-      closeNearLow: round(closeNearLow, 4),
-      volumeExpansionRatio: volumeRatio === null ? null : round(volumeRatio, 4),
-    },
-    sourcePatternId: "sma_loss",
-  });
-}
-
-function bridgeCandlePatternSignals(
-  barsInput: Bar[],
-  options: Required<DetectTradeCandidateSignalsOptions>,
-  enabled: Set<TradeCandidateMarkerId>,
-  signals: TradeCandidateSignal[],
-): void {
-  const patternSignals = detectCandlestickPatterns(barsInput, { activeLastBar: options.activeLastBar });
-  const latestBarTime = barsInput.at(-1)?.time;
-
-  for (const signal of patternSignals) {
-    if (!enabled.has("candle_pattern_entry") && !enabled.has("candle_pattern_exit")) return;
-    const candidateId = signal.role === "entry" ? "candle_pattern_entry" : "candle_pattern_exit";
-    if (!enabled.has(candidateId)) continue;
-    if (signal.strength === "watch" && signal.time !== latestBarTime) continue;
-    const isLatestActive = options.activeLastBar && signal.time === latestBarTime;
-    const strength: TradeCandidateStrength = isLatestActive && signal.strength === "confirmed" ? "watch" : signal.strength;
-
-    signals.push({
-      id: candidateId,
-      direction: signal.role === "entry" ? "in" : "out",
-      time: signal.time,
-      barIndex: signal.barIndex,
-      strength,
-      confidence: signal.confidence,
-      reasons: signal.reasons,
-      evidence: signal.evidence,
-      sourcePatternId: signal.id,
-    });
+    for (const active of activeBearFvg) {
+      if (active.invalidated || active.entered) continue;
+      if (i - active.formationIndex > options.retracementWindow) continue;
+      const zone = active.zone;
+      if (isFvgInvalidated(zone, bars[i], "out")) {
+        active.invalidated = true;
+        continue;
+      }
+      const prevBar = i >= 1 ? bars[i - 1] : null;
+      const prevContained = prevBar ? fvgContainsBar(zone, prevBar) : false;
+      const currContained = fvgContainsBar(zone, bars[i]);
+      if (!prevContained && currContained && enabled.has("fvg_retrace_bearish")) {
+        const strength: TradeCandidateStrength = isLatestActive ? "watch" : "strong";
+        addSignal(signals, enabled, {
+          id: "fvg_retrace_bearish",
+          direction: "out",
+          time: bars[i].time,
+          barIndex: i,
+          strength,
+          confidence: 90,
+          reasons: [
+            "Price first entered active bearish FVG zone for retracement entry",
+          ],
+          evidence: {
+            fvgLow: round(zone.fvgLow),
+            fvgHigh: round(zone.fvgHigh),
+            fvgSize: round(zone.fvgSize),
+            fvgStartIndex: zone.startIndex,
+            fvgEndIndex: zone.endIndex,
+            formationBarIndex: active.formationIndex,
+            barsSinceFormation: i - active.formationIndex,
+          },
+        });
+        active.entered = true;
+      }
+      if (isFvgInvalidated(zone, bars[i], "out")) {
+        active.invalidated = true;
+      }
+    }
   }
+
+  const sorted = signals.sort((left, right) =>
+    left.time - right.time ||
+    strengthPriority(right.strength) - strengthPriority(left.strength) ||
+    right.confidence - left.confidence ||
+    left.id.localeCompare(right.id)
+  );
+
+  return dedupeByDirectionTransition(sorted, options.signalCooldownBars);
 }

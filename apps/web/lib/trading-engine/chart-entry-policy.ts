@@ -4,7 +4,10 @@ import {
   type TradeCandidateStrength,
 } from "./trade-candidate-markers";
 
-export type EntryMarkerId = Exclude<TradeCandidateMarkerId, "candle_pattern_exit">;
+export type EntryMarkerId = Exclude<
+  TradeCandidateMarkerId,
+  "liquidity_sweep_bearish" | "liquidity_sweep_displacement_bearish" | "liquidity_sweep_fvg_bearish" | "fvg_retrace_bearish"
+>;
 export type EntrySignal = TradeCandidateSignal & { id: EntryMarkerId; direction: "in" };
 export type AutonomousEntrySetup = "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK";
 
@@ -24,60 +27,36 @@ export type EntryMarkerPolicy = {
 };
 
 export const ENTRY_MARKER_POLICIES = {
-  momentum_breakout: {
+  liquidity_sweep_displacement_bullish: {
     priority: 0,
     minStrength: "confirmed",
-    minConfidence: 68,
+    minConfidence: 72,
     standaloneEntryAllowed: true,
     setup: "BREAKOUT",
     qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 2 } },
   },
-  breakout_candidate: {
+  liquidity_sweep_fvg_bullish: {
     priority: 1,
-    minStrength: "confirmed",
-    minConfidence: 70,
+    minStrength: "strong",
+    minConfidence: 82,
     standaloneEntryAllowed: true,
     setup: "BREAKOUT",
     qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 2 } },
   },
-  range_expansion: {
+  fvg_retrace_bullish: {
     priority: 2,
-    minStrength: "confirmed",
-    minConfidence: 66,
-    standaloneEntryAllowed: true,
-    setup: "RANGE_BREAK",
-    qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 2 } },
-  },
-  vwap_reclaim: {
-    priority: 3,
-    minStrength: "confirmed",
-    minConfidence: 66,
-    standaloneEntryAllowed: true,
-    setup: "VWAP_RECLAIM",
-    qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 1 } },
-  },
-  sma_reclaim: {
-    priority: 4,
-    minStrength: "confirmed",
-    minConfidence: 64,
-    standaloneEntryAllowed: true,
-    setup: "TREND_PULLBACK",
-    qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 1 } },
-  },
-  candle_pattern_entry: {
-    priority: 5,
-    minStrength: "confirmed",
-    minConfidence: 60,
+    minStrength: "strong",
+    minConfidence: 85,
     standaloneEntryAllowed: true,
     setup: "BREAKOUT_RETEST",
     qualityRules: { requireCompletedCandleVolume: true, volumeConfirmation: { minElevatedBars: 1 } },
   },
-  volume_expansion: {
-    priority: 6,
-    minStrength: "strong",
-    minConfidence: 90,
+  liquidity_sweep_bullish: {
+    priority: 3,
+    minStrength: "confirmed",
+    minConfidence: 60,
     standaloneEntryAllowed: false,
-    setup: "BREAKOUT",
+    setup: "TREND_PULLBACK",
   },
 } as const satisfies Record<EntryMarkerId, EntryMarkerPolicy>;
 

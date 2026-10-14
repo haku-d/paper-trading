@@ -117,7 +117,7 @@ function chartEntryInput(): Parameters<typeof executeAutonomousPaperEntryFromCha
     symbol: "SHOP.TO",
     analysisId: "chart-analysis-1",
     signal: {
-      id: "momentum_breakout", direction: "in", time: asOf.getTime() / 1000 - 120,
+      id: "liquidity_sweep_displacement_bullish", direction: "in", time: asOf.getTime() / 1000 - 120,
       barIndex: 10, strength: "strong", confidence: 85, reasons: ["2m momentum breakout"],
       evidence: { close: 12.6, compressedLow: 12.3 },
     },
@@ -656,7 +656,7 @@ describe("autonomous paper engine checkpoint", () => {
       symbol: "SHOP.TO",
       analysisId: "chart-analysis-1",
       signal: {
-        id: "momentum_breakout",
+        id: "liquidity_sweep_displacement_bullish",
         direction: "in",
         time: Math.floor(asOf.getTime() / 1000) - 120,
         barIndex: 10,
@@ -708,7 +708,7 @@ describe("autonomous paper engine checkpoint", () => {
         strategyVersionId: "strategy-row-1",
         setup: "BREAKOUT",
         symbol: "SHOP.TO",
-        evidence: expect.objectContaining({ markerId: "momentum_breakout", markerConfidence: 85 }),
+        evidence: expect.objectContaining({ markerId: "liquidity_sweep_displacement_bullish", markerConfidence: 85 }),
       }),
     }));
     expect(mocks.riskDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
@@ -804,7 +804,7 @@ describe("autonomous paper engine checkpoint", () => {
       symbol: "SHOP.TO",
       analysisId: "chart-analysis-stale-profile",
       signal: {
-        id: "momentum_breakout",
+        id: "liquidity_sweep_displacement_bullish",
         direction: "in",
         time: Math.floor(asOf.getTime() / 1000) - 120,
         barIndex: 10,
@@ -898,17 +898,17 @@ describe("autonomous paper engine checkpoint", () => {
 
     const failedQuality = await executeAutonomousPaperEntryFromChartSignal({
       ...base,
-      signal: { id: "momentum_breakout", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
+      signal: { id: "liquidity_sweep_displacement_bullish", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
       quality: { passed: false, rejectedReasons: ["SIGNAL_BELOW_THRESHOLD"], score: 0, factors: [] },
     });
     const outSignal = await executeAutonomousPaperEntryFromChartSignal({
       ...base,
-      signal: { id: "candle_pattern_exit", direction: "out", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
+      signal: { id: "fvg_retrace_bearish", direction: "out", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "strong", confidence: 85, reasons: [], evidence: {} },
       quality: { passed: true, rejectedReasons: [], score: 80, factors: [] },
     });
     const watchSignal = await executeAutonomousPaperEntryFromChartSignal({
       ...base,
-      signal: { id: "momentum_breakout", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "watch", confidence: 85, reasons: [], evidence: {} },
+      signal: { id: "liquidity_sweep_displacement_bullish", direction: "in", time: Math.floor(asOf.getTime() / 1000), barIndex: 1, strength: "watch", confidence: 85, reasons: [], evidence: {} },
       quality: { passed: true, rejectedReasons: [], score: 80, factors: [] },
     });
 
@@ -994,7 +994,7 @@ describe("autonomous paper engine checkpoint", () => {
         earlyEntry: {
           enabled: true,
           maxScoreShortfall: 3,
-          allowedSetups: ["vwap_reclaim" as const],
+          allowedSetups: ["breakout_retest" as const],
           requireAnyScannerPassed: false,
           riskMultiplier: 0.5,
         },
@@ -1016,7 +1016,7 @@ describe("autonomous paper engine checkpoint", () => {
         scannerHits: [{ scanner: "momentum", passed: false, reasons: [], evidence: {} }],
         setupSignals: [
           {
-            setup: "vwap_reclaim",
+            setup: "breakout_retest",
             state: "triggered",
             reasons: ["Price reclaimed VWAP from below"],
             evidence: { atr14: 0.3, close: 12.6 },
