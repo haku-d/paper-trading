@@ -1,0 +1,27 @@
+{
+  "session": { "symbol": "TEST", "sessionDate": "2026-03-09", "openTime": 1773063000, "closeTime": 1773086400, "openingPrice": 105 },
+  "mode": "IMMEDIATE",
+  "variant": "PAE-R",
+  "base": { "startTime": 1773065100, "endTime": 1773066600, "decisionTime": 1773066601, "high": 100.7, "low": 100, "width": 0.7 },
+  "signal": { "barEndTime": 1773066900, "decisionTime": 1773066901, "close": 100.28, "volume": 100, "entryCeiling": 100.42, "volumeBaseline": null },
+  "quotes": [
+    { "symbol": "TEST", "eventTime": 1773066901, "receivedTime": 1773066901.1, "bid": "100.19", "ask": "100.20", "askSize": 1000, "lockedMarketConfirmed": false, "clockOffsetMs": 0 }
+  ],
+  "portfolio": {
+    "accountId": "SYNTHETIC-research-example",
+    "availableTime": 1773066901,
+    "currency": "CAD",
+    "sessionStartEquity": "7000", "markedEquity": "7000", "equityHighWater": "7000", "cashAvailable": "7000",
+    "openRisk": "0", "grossExposure": "0", "dayPnl": "0", "openAndPendingPositions": 0,
+    "symbolAlreadyOpen": false, "entryAttemptAlreadyUsed": false, "killSwitchActive": false
+  },
+  "config": {
+    "fees": {
+      "version": "pae-fees.v1", "id": "explicit-zero-fees", "currency": "CAD", "increment": "0.01",
+      "buy": { "fixed": "0", "perShare": "0", "notionalBps": "0", "minimum": "0" },
+      "sell": { "fixed": "0", "perShare": "0", "notionalBps": "0", "minimum": "0" }
+    },
+    "tickRule": { "id": "SYNTHETIC-cent-grid-not-exchange-evidence", "increment": "0.01", "minPrice": "0", "maxPriceExclusive": "1000000" }
+  },
+  "asOf": 1773066901.1
+}

@@ -1,0 +1,67 @@
+# PAE v1.2 task checklist
+
+- [x] Copy approved v1.2 specification into repository.
+- [x] Define explicit causal session/bar and detector result contracts.
+- [x] Write pressure/base tests and observe expected RED failure.
+- [x] Implement read-only IMMEDIATE and DELAYED detectors.
+- [x] Verify exact thresholds, causal prefixes and candidate rejection logs.
+- [x] Run focused tests/coverage, scoped/full type checks and full suite; record results in `pae-validation.md`.
+  - PAE: 36 passing tests, 100% measured detector coverage, scoped strict type check passed.
+  - Repository-wide checks remain blocked by unrelated failures; not marked globally green.
+- [x] File-backed historical adapter/coverage audit and deterministic detector CLI replay.
+  - Input format/runbook: `apps/web/docs/pae-history-replay.md`.
+  - Recorded or explicitly reconstructed receipts; no provider data certification.
+- [ ] Obtain suitable real data and manually audit at least 50 randomly selected symbol-sessions. Synthetic fixtures do not satisfy this gate.
+- [x] Independent R/B candle signals, invalidation, first-selection state and causal same-slot volume references.
+  - Requires explicit preceding-20-session calendar declarations for B; no older-day substitution.
+  - Replay reports remain provisional/ineligible; no quote admission or execution approval.
+- [x] Read-only quote-aware entry admission, frozen levels and fee-aware largest whole-share sizing.
+  - Explicit configurable fee schedules support zero; no missing-fee fallback.
+  - Full cash reservation is included in the capital cap; no durable attempt/reservation or order writes.
+  - Prepared-input CLI/runbook: `apps/web/docs/pae-entry-planning.md`.
+- [x] Read-only partial-fill/IOC simulation, stop/target/time exits, exact per-order fee reconciliation and isolated trade ledger/deltas.
+  - Explicit zero/nonzero fees; once-per-source-update liquidity; residual/overdue/halting exposure retained.
+  - Execution runbook/CLI: `apps/web/docs/pae-execution-simulation.md`.
+  - 819 PAE tests pass; strict scoped type check passes. No broker orders or real account updates.
+- [x] Historical end-to-end independent event-study replay: detector → signal → quote admission → execution/fees → descriptive CAD/R summaries.
+  - One R/B + IMMEDIATE/DELAYED candidate per run; isolated capital reset per opportunity, not shared-account portfolio P&L.
+  - Preregistered split consistency checks; DEVELOPMENT/VALIDATION only, FINAL outcomes withheld before adaptation.
+  - Runbook/CLI: `apps/web/docs/pae-research-replay.md`; explicit zero/nonzero fees retained.
+  - 955 PAE tests pass across 17 suites; scoped strict TypeScript check passes. No live authorization.
+- [x] Read-only shared-account chronological portfolio replay, reservations/arbitration, marked equity/high-water and account-wide loss actions.
+  - Cash/risk are shared and carried across supplied sessions; no per-opportunity capital reset.
+  - Explicit immediate reuse or declared sale-proceeds releases; missing declarations withhold cash. Actual broker settlement permission remains unverified.
+  - First valid admission freezes intent; execution uses the latest submission-time book. Source cursors/identities and unknown/stale marks fail closed without erasing prior exposure.
+  - Runbook/CLI: `apps/web/docs/pae-portfolio-replay.md`; 1,120 PAE tests pass across 22 suites, scoped strict TypeScript check passes.
+- [x] Seeded random-offset timing control on pressure-qualified frozen bases, with causal draw/evaluation audits and baseline comparison.
+  - Same downstream entry/fee/geometry rules; no rerolls after infeasibility, missing data or invalidation.
+  - Independent opportunity studies only; overall controls/final/promotion flags remain false.
+- [x] Fixed-intent independent 0/1/2-tick entry and two-tick market-exit stress matrix.
+  - Intended q/L/S/T/config/deadlines remain fixed; duplicate market observations and mixed candidates cannot inflate counts.
+  - Sparse/no execution and data-limited samples remain explicit. Runbook/CLI: `apps/web/docs/pae-experiments-replay.md`.
+  - 1,322 PAE tests pass across 28 suites; strict scoped TypeScript check passes.
+- [x] No-pressure support-rejection and ordinary-breakout controls, with explicit research-origin contracts.
+  - Earliest support base/next-six R signals; rolling preceding-six ordinary B range/first qualifying signal; no economic-driven replacement.
+  - Controlled planning/admission/execution share exact fee/risk cores without weakening baseline guards. Fees remain configurable, including zero.
+  - Matching R/B comparison only, independent level statistics, explicit NOT_APPLICABLE; software-complete, not validated comparative evidence.
+  - 1,429 PAE tests pass across 32 suites; strict scoped TypeScript check passes. Runbook: `apps/web/docs/pae-experiments-replay.md`.
+- [x] Verify and repair baseline pressure/signal/random-offset delayed-receipt prefix stability.
+  - Shared causal bar replay/validation across all five paths; ties retain publication order, late prerequisites cannot rewrite terminal decisions.
+  - 1,514 PAE tests pass across 33 suites; strict scoped TypeScript passes. Raw source audits remain visible.
+- [x] Document the real-data verification/manual-audit workflow and inventory available repository exports.
+  - Runbook: `apps/web/docs/pae-strategy-verification.md`. No suitable real PAE export found; ≥50 real-session audit remains blocked on supplied data/provenance.
+- [x] Add provisional, read-only Yahoo recent-candle replay for explicit TSX `.TO` symbols.
+  - Bounded 1–60 day/1–20 symbol request, fetch/schema audits, hashes and exact local snapshots; no trade, P&L, DB, broker or live path.
+  - Yahoo is provisional and not an order/backtest approval. Latest PAE suite: 1,649 tests passed across 37 suites.
+- [x] Add a local safe summary for Yahoo replay reports, showing per-session data status, PAE entry-signal outcomes and R/B status without raw provider payload. `ENTER_SIGNAL` means candle signal only; exits are `NOT_SIMULATED` without quote-backed entry/fill data.
+  - Command: `pnpm exec tsx scripts/summarize-pae-yahoo.ts --input=pae-yahoo-report.json` from `apps/web`. Latest saved `BB.TO` report: 40 sessions, 23 `INVALID_OHLCV` issues, 39 incomplete-session exclusions, two DELAYED R entry signals and no other selected signals. This remains diagnostic only; see `pae-validation.md`.
+- [ ] Add per-trade-date/current-session-prefix replay actions so the user can inspect `ENTER_SIGNAL`, `NO_ENTRY_SIGNAL`, `DATA_BLOCKED`, and `INCOMPLETE`; retain audit causes and distinguish signal selection from orders/fills. Replay remains read-only.
+- [ ] Add PAE intraday shadow input using raw, audit-preserving bars; enforce causal as-of prefixes and exact 20 prior same-slot sessions only for PAE-B. Yahoo remains provisional; no orders.
+- [ ] Add explicit strategy selection to the autonomous paper scanner. PAE-selected SANDBOX mode must not call legacy chart-signal entry/exit logic. Keep other configured strategies unchanged; LIVE remains disabled.
+- [ ] Resolve execution-data gate before paper orders: provider must supply usable bid/ask prices and sizes, event/receipt timestamps, update identity, and quote freshness under PAE policy. Yahoo's current app model/cache does not meet this contract; never infer missing sizes/times.
+- [ ] Implement a distinct PAE SANDBOX order bridge that uses the frozen PAE quantity/limit/protection/fees and idempotent attempt key; reconcile orders/fills/exits and fail closed on UNKNOWN/stale/missing evidence. Reject LIVE accounts at the boundary.
+- [ ] Regime/sector/liquidity stratification, shared-account stress reconciliation, statistical evidence and real-data chronological/portfolio validation.
+- [ ] Promotion evidence, ≥30-session/≥50-filled-opportunity paper evaluation, and broker failure drills.
+- [ ] Signed live manifest and explicitly approved supervised canary.
+
+Live trading is disabled. Completion of the first detector slice does not validate profitability or fulfill real-data/manual QA gates.
