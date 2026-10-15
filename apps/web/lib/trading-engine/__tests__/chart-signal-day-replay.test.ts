@@ -257,7 +257,7 @@ describe("buildChartSignalDayReplay", () => {
     const intervalSeconds = entryInterval === "2m" ? 120 : 300;
     const inputBars = bars(36).map((item, index) => ({ ...item, time: sessionOpenSeconds + index * intervalSeconds }));
     const result = buildChartSignalDayReplay({
-      profile: { ...DEFAULT_TRADING_PROFILE, autonomous: { entryInterval }, dataQuality: { ...DEFAULT_TRADING_PROFILE.dataQuality, maxQuoteAgeMs: 60_000 } },
+      profile: { ...DEFAULT_TRADING_PROFILE, autonomous: { ...DEFAULT_TRADING_PROFILE.autonomous, entryInterval }, dataQuality: { ...DEFAULT_TRADING_PROFILE.dataQuality, maxQuoteAgeMs: 60_000 } },
       symbol: "SHOP.TO", date: "2026-09-15", initialBalance: "100000", intradayBars: inputBars, dailyBars: dailyBars(),
       detectSignals: (candidateBars) => [signalForLatest(candidateBars)],
     });
@@ -266,6 +266,39 @@ describe("buildChartSignalDayReplay", () => {
     expect(entry).toBeDefined();
     expect(entry?.quality).toMatchObject({ passed: true, marketData: { evidence: { quoteAgeMs: 0, barAgeMs: intervalSeconds * 1000 } } });
     expect(entry?.trade?.entryAt).toBe(new Date((inputBars[35].time + intervalSeconds) * 1000).toISOString());
+  });
+
+  it("uses pre-session bars as detector warm-up without replaying them as session bars", () => {
+    const warmupBars = Array.from({ length: 10 }, (_, index) => bar(index - 10));
+    const sessionBars = bars(30);
+    const inputBars = [...warmupBars, ...sessionBars];
+    const signalBar = sessionBars[2];
+    const detectSignals = vi.fn((candidateBars: Bar[]) => {
+      expect(candidateBars).toHaveLength(40);
+      return signalBar ? [{
+        ...signalForLatest(candidateBars),
+        time: signalBar.time,
+        barIndex: candidateBars.findIndex((candidate) => candidate.time === signalBar.time),
+      }] : [];
+    });
+
+    const result = buildChartSignalDayReplay({
+      profile: DEFAULT_TRADING_PROFILE,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      initialBalance: "100000.0000",
+      intradayBars: inputBars,
+      dailyBars: dailyBars(),
+      detectSignals,
+    });
+
+    expect(detectSignals).toHaveBeenCalledTimes(1);
+    expect(result.timeline).toHaveLength(sessionBars.length);
+    expect(result.timeline[0]?.barTime).toBe(new Date(sessionOpenSeconds * 1000).toISOString());
+    expect(result.timeline[2]?.signal).toMatchObject({
+      time: signalBar?.time,
+      direction: "in",
+    });
   });
 
   it("uses the full-session chart signal stream instead of prefix-only signals", () => {
@@ -442,8 +475,8 @@ describe("runChartSignalReplayFromCli", () => {
     if (!("days" in result)) return;
     expect(result.run.dates).toEqual(["2026-09-15", "2026-09-16"]);
     expect(getBarsForPeriod).toHaveBeenCalledTimes(2);
-    expect(getBarsForPeriod).toHaveBeenNthCalledWith(1, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789430400, 1789516800);
-    expect(getBarsForPeriod).toHaveBeenNthCalledWith(2, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789516800, 1789603200);
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(1, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1788998400, 1789516800);
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(2, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789084800, 1789603200);
     expect(result.days).toHaveLength(2);
     expect(result.days[1].initialBalance).toBe(result.days[0].endingEquity);
     expect(result.summary.endingEquity).toBe(result.days[1].endingEquity);

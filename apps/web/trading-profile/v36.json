@@ -6,7 +6,7 @@
         "name": "Default TSX intraday paper profile v36",
         "mandate": {
             "minPriceCad": 1,
-            "maxPriceCad": 50,
+            "maxPriceCad": 100,
             "minAdv20Shares": 300000,
             "minMedianDollarVolumeCad": 2000000,
             "requiredDailyBars": 20

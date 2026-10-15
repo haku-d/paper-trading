@@ -609,7 +609,14 @@ export function buildChartSignalDayReplay(input: {
   const entryInterval = input.entryInterval ?? input.profile.autonomous.entryInterval;
   if (entryInterval !== "2m" && entryInterval !== "5m") throw new Error(`Unsupported chart entry interval: ${entryInterval}`);
   const entryIntervalMs = entryInterval === "2m" ? 120_000 : 300_000;
-  const bars = filterBarsToTorontoSession(input.intradayBars, date);
+  const detectorBars = [...input.intradayBars]
+    .filter((bar) => Number.isFinite(bar.time))
+    .sort((a, b) => a.time - b.time);
+  const bars = filterBarsToTorontoSession(detectorBars, date);
+  const replayEnd = bars.at(-1)?.time;
+  const signalHistoryBars = replayEnd === undefined
+    ? []
+    : detectorBars.filter((bar) => bar.time <= replayEnd);
   const dailyBars = evaluateChartDailyLiquidity({
     dailyBars: input.dailyBars,
     asOf: new Date(`${date}T16:00:00.000Z`),
@@ -620,7 +627,7 @@ export function buildChartSignalDayReplay(input: {
   const detectSignals = input.detectSignals ?? detectTradeCandidateSignals;
   const vetoSameBarOutSignal = input.vetoSameBarOutSignal ?? true;
   const vetoOutSignalBarsAhead = input.vetoOutSignalBarsAhead;
-  const replaySignals = detectSignals(bars, { activeLastBar: false });
+  const replaySignals = detectSignals(signalHistoryBars, { activeLastBar: false });
 
   let cash = decimal(input.initialBalance);
   let realizedPnl = decimal(0);
@@ -642,7 +649,8 @@ export function buildChartSignalDayReplay(input: {
     let rowTrade: ChartSignalReplayTrade | null = openTrade;
     let rowUnrealizedPnl = decimal(0);
 
-    const visibleSignals = replaySignals.filter((signal) => signal.time <= bar.time || signal.barIndex <= index);
+    const visibleSignals = replaySignals.filter((signal) => signal.time <= bar.time);
+    const visibleBars = signalHistoryBars.filter((visibleBar) => visibleBar.time <= bar.time);
 
     if (openTrade) {
       const currentTrade: ChartSignalReplayTrade = openTrade;
@@ -663,7 +671,6 @@ export function buildChartSignalDayReplay(input: {
         openPositionCount = 0;
       }
     } else {
-      const visibleBars = bars.slice(0, index + 1);
       const decisionTime = new Date(bar.time * 1000 + entryIntervalMs);
       const quote = { ...buildReplayQuote({ symbol, bars: visibleBars, dailyBars }), updatedAt: decisionTime.toISOString() };
       const selection = selectChartEntrySignal(visibleSignals, visibleBars, { vetoSameBarOutSignal, vetoOutSignalBarsAhead });
@@ -783,8 +790,9 @@ export function buildChartSignalDayReplay(input: {
 
 function replayDatePeriod(date: string): { period1: number; period2: number } {
   const start = Date.parse(`${date}T00:00:00.000Z`);
+  const warmupStart = start - 5 * 24 * 60 * 60 * 1000;
   const end = start + 24 * 60 * 60 * 1000;
-  return { period1: Math.floor(start / 1000), period2: Math.floor(end / 1000) };
+  return { period1: Math.floor(warmupStart / 1000), period2: Math.floor(end / 1000) };
 }
 
 async function getReplayIntradayBars(input: {
