@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { type Bar, type Quote } from "@/lib/market-data/types";
 import { type TradeCandidateSignal } from "@/lib/trading-engine/trade-candidate-markers";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import {
+  DEFAULT_TRADING_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+} from "@/lib/trading-engine/trading-profile";
 import {
   buildChartSignalAllocationPreview,
   buildSequentialChartSignalAllocationPreviews,
@@ -153,6 +156,54 @@ describe("evaluateChartSignalQuality", () => {
     expect(decision.passed).toBe(true);
     expect(decision.rejectedReasons).toEqual([]);
     expect(decision.score).toBe(100);
+  });
+
+  it("accepts a v3 signal when required evidence passes every strategy gate", () => {
+    const asOf = new Date("2026-01-15T15:05:00.000Z");
+    const entryBars = Array.from({ length: 35 }, (_, index) => ({
+      time: asOf.getTime() / 1000 - (35 - index) * 300,
+      open: 10,
+      high: index === 34 ? 10.25 : 10.1,
+      low: 9.75,
+      close: 10,
+      volume: 100_000,
+    }));
+    const decision = evaluateChartSignalQuality({
+      signal: signal({
+        time: entryBars.at(-1)!.time,
+        barIndex: entryBars.length - 1,
+        evidence: { low: 9.5, patternLow: 9.5, vwap: 9.9, failedBreakout: false, signalPrice: 9.81 },
+      }),
+      quote: quote({ price: 10, bidPrice: 9.995, askPrice: 10.005, updatedAt: asOf.toISOString() }),
+      bars: entryBars,
+      dailyBars: dailyBars(),
+      entryPrice: 10,
+      stopPrice: 9.5,
+      targetPrice: 11,
+      asOf,
+      entryInterval: "5m",
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+    });
+
+    expect(decision.rejectedReasons).toEqual([]);
+    expect(decision.passed).toBe(true);
+  });
+
+  it("applies Ross v3 gates only to the v3 profile and rejects missing gate evidence", () => {
+    const decision = evaluateChartSignalQuality({
+      ...qualityInput,
+      signal: signal({ id: "liquidity_sweep_bullish", strength: "strong", confidence: 80 }),
+      quote: quote({ updatedAt: "2026-01-15T15:05:00.000Z" }),
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      entryInterval: "5m",
+    });
+
+    expect(decision.passed).toBe(false);
+    expect(decision.rejectedReasons).toEqual(expect.arrayContaining([
+      "MOMENTUM_SETUP_UNSUPPORTED",
+      "MOMENTUM_VWAP_UNAVAILABLE",
+      "MOMENTUM_BREAKOUT_STATUS_UNAVAILABLE",
+    ]));
   });
 
   it("fails closed on stale quotes", () => {

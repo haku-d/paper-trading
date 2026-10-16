@@ -1,0 +1,4 @@
+Chart-signal replay failed: HTTP 404 from https://query1.finance.yahoo.com/v8/finance/chart/CNO.TO?interval=5m&period1=1789689600&period2=1792195200&includePrePost=true
+undefined
+C:\Users\johnn\Workspace\github\paper-trading\apps\web:
+ ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "tsx" not found

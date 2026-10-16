@@ -6,11 +6,12 @@ import {
 } from "./trade-candidate-markers";
 import { evaluateRiskDecision } from "./risk-evaluation";
 import { type RiskEvaluationInput } from "./risk-policy";
-import { DEFAULT_TRADING_PROFILE, type TradingProfileSnapshot } from "./trading-profile";
+import { DEFAULT_TRADING_PROFILE, ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID, type TradingProfileSnapshot } from "./trading-profile";
 import { getXtseSession, getZonedPartsForTimeZone, isXtseEntryWindowOpen, XTSE_TIMEZONE } from "./xtse-calendar";
 import { validateChartMarketSnapshot, type ChartMarketDataReason } from "./chart-market-snapshot";
 import { calculateChartAtr14, CHART_ATR_MIN_BARS } from "./chart-entry-volatility";
 import { evaluateChartDailyLiquidity, type ChartDailyLiquidityReason } from "./chart-daily-liquidity";
+import { evaluateMomentumSetupGates, type MomentumSetupGateReason } from "./momentum-setup-policy";
 
 const ENTRY_MARKER_PRIORITY: readonly TradeCandidateMarkerId[] = [
   "liquidity_sweep_fvg_bullish",
@@ -103,7 +104,8 @@ export type ChartSignalQualityReason = ChartMarketDataReason | ChartDailyLiquidi
   | "SPREAD_INVALID"
   | "LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL"
   | "ENTRY_OUTSIDE_SESSION_WINDOW"
-  | "ENTRY_AFTER_FORCED_EXIT_CUTOFF";
+  | "ENTRY_AFTER_FORCED_EXIT_CUTOFF"
+  | MomentumSetupGateReason;
 
 export type ChartSignalBracketEvidence = {
   atr14: number | null;
@@ -138,7 +140,7 @@ export type ChartSignalQualityFactor = {
   score: number;
   max: number;
   reasons: string[];
-  evidence?: ReturnType<typeof validateChartMarketSnapshot>["evidence"] | ReturnType<typeof evaluateChartDailyLiquidity>["evidence"] | ChartSignalBracketEvidence | ChartSignalSpreadEvidence;
+  evidence?: ReturnType<typeof validateChartMarketSnapshot>["evidence"] | ReturnType<typeof evaluateChartDailyLiquidity>["evidence"] | ChartSignalBracketEvidence | ChartSignalSpreadEvidence | Record<string, number | string | boolean | null>;
 };
 
 export type ChartSignalQualityDecision = {
@@ -523,6 +525,21 @@ export function evaluateChartSignalQuality(input: ChartSignalQualityInput): Char
     bracketReasons.push("LATE_VWAP_RECLAIM_DISTANCE_TOO_SMALL");
   }
   for (const reason of bracketReasons) addQualityReason(reasons, reason);
+  if (profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID) {
+    const momentumGates = evaluateMomentumSetupGates({
+      signal: input.signal,
+      bars: input.bars,
+      bidPrice: input.quote.bidPrice,
+      askPrice: input.quote.askPrice,
+      entryPrice: input.entryPrice,
+      stopPrice: input.stopPrice,
+      atr14,
+      interval: input.entryInterval ?? profile.autonomous.entryInterval,
+      asOf,
+    });
+    for (const reason of momentumGates.reasons) addQualityReason(reasons, reason);
+    factors.push({ name: "momentumSetupGates", score: 0, max: 0, reasons: momentumGates.reasons, evidence: momentumGates.evidence });
+  }
   factors.push({
     name: "planPrices", score: bracketReasons.length === 0 ? 20 : 0, max: 20, reasons: bracketReasons,
     evidence: {

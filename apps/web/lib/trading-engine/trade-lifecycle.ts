@@ -1,5 +1,6 @@
 import { Decimal } from "@prisma/client/runtime/library";
 import { prisma } from "@/lib/db";
+import { ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "./trading-profile";
 
 export type OrderLegRole = "ENTRY" | "PROTECTIVE_STOP" | "TARGET" | "TIME_EXIT" | "EMERGENCY_EXIT";
 export type TradeEpisodeStatus = "OPEN" | "CLOSED" | "CANCELED" | "FAULTED";
@@ -73,10 +74,16 @@ type OrderRecord = {
 
 type TradeLifecyclePrisma = Omit<
   typeof prisma,
-  "tradePlanRecord" | "tradeEpisode" | "tradeOrderLeg" | "fillAttribution" | "order" | "$transaction" | "$queryRawUnsafe"
+  "tradePlanRecord" | "tradeEpisode" | "tradeOrderLeg" | "fillAttribution" | "riskReservation" | "dailyRiskState" | "order" | "$transaction" | "$queryRawUnsafe"
 > & {
   tradePlanRecord: {
     findUnique(args: unknown): Promise<TradePlanRecord | null>;
+    updateMany(args: unknown): Promise<{ count: number }>;
+  };
+  riskReservation: {
+    findUnique(args: unknown): Promise<{ sessionId: string | null } | null>;
+  };
+  dailyRiskState: {
     updateMany(args: unknown): Promise<{ count: number }>;
   };
   tradeEpisode: {
@@ -306,13 +313,13 @@ export function calculateProtectionResize(input: {
 async function storeRealizedPnlFromAttributions(
   tx: TradeLifecyclePrisma,
   tradeId: string,
-): Promise<void> {
+): Promise<Decimal | null> {
   const attributions = await tx.fillAttribution.findMany({
     where: { tradeId },
     include: { orderLeg: true },
   });
   // Defensive: tests/stubs may return undefined; treat as "no fills yet".
-  if (!attributions || attributions.length === 0) return;
+  if (!attributions || attributions.length === 0) return null;
 
   const ENTRY_ROLES = new Set<string>(["ENTRY"]);
   const EXIT_ROLES = new Set<string>([
@@ -345,7 +352,7 @@ async function storeRealizedPnlFromAttributions(
     }
   }
 
-  if (entryQty.lte(0) || exitQty.lte(0)) return; // missing one side of the round-trip
+  if (entryQty.lte(0) || exitQty.lte(0)) return null; // missing one side of the round-trip
 
   const entryVwap = entryNotional.div(entryQty).toDecimalPlaces(6);
   const exitVwap = exitNotional.div(exitQty).toDecimalPlaces(6);
@@ -357,12 +364,38 @@ async function storeRealizedPnlFromAttributions(
     where: { id: tradeId },
     data: { realizedPnl },
   });
+  return realizedPnl;
+}
+
+async function updateMomentumSessionRiskState(input: {
+  tx: TradeLifecyclePrisma;
+  trade: Pick<TradeEpisodeRecord, "id" | "accountId" | "planId" | "symbol">;
+  exitReason: string;
+  realizedPnl: Decimal | null;
+}): Promise<void> {
+  if (input.realizedPnl === null && input.exitReason !== "stop") return;
+  const plan = await input.tx.tradePlanRecord.findUnique({ where: { id: input.trade.planId } });
+  if (!plan || plan.profileVersionId !== ROSS_CAMERON_TSX_MOMENTUM_PROFILE.profileVersionId) return;
+
+  const reservation = await input.tx.riskReservation.findUnique({ where: { riskDecisionId: plan.riskDecisionId } });
+  if (!reservation?.sessionId) return;
+
+  await input.tx.dailyRiskState.updateMany({
+    where: { accountId: input.trade.accountId, sessionId: reservation.sessionId },
+    data: {
+      ...(input.realizedPnl === null ? {} : {
+        realizedPnl: { increment: input.realizedPnl.toFixed(4) },
+        consecutiveLosses: input.realizedPnl.lt(0) ? { increment: 1 } : { set: 0 },
+      }),
+      ...(input.exitReason === "stop" ? { stoppedSymbols: { push: input.trade.symbol.toUpperCase() } } : {}),
+    },
+  });
 }
 
 export async function applyOcoExitFill(input: {
   tradeId: string;
   filledExitOrderId: string;
-  exitReason: "stop" | "target" | "time" | "emergency" | "reconciliation";
+  exitReason: "stop" | "profit_lock" | "target" | "target_2R" | "time" | "spike_sell" | "flatten_1350" | "emergency" | "reconciliation" | "error/halt";
   now?: Date;
 }): Promise<{ closed: boolean; canceledSiblingOrderIds: string[] }> {
   const now = input.now ?? new Date();
@@ -401,7 +434,8 @@ export async function applyOcoExitFill(input: {
     // Compute and persist realized P&L from the trade's fill attributions now that
     // both the entry and the closing fill have been attributed. Idempotent — safe to
     // call again if the helper is ever invoked twice on the same trade.
-    await storeRealizedPnlFromAttributions(tx, trade.id);
+    const realizedPnl = await storeRealizedPnlFromAttributions(tx, trade.id);
+    await updateMomentumSessionRiskState({ tx, trade, exitReason: input.exitReason, realizedPnl });
 
     return { closed: updated.count === 1, canceledSiblingOrderIds: siblingOrderIds };
   });
@@ -419,7 +453,8 @@ export async function exitTradeEpisode(input: {
     | "gate_failed_clauses"
     | "gate_max_extensions"
     | "gate_data_unavailable"
-    | "profit_protection";
+    | "profit_protection"
+    | "flatten_1350";
   now?: Date;
 }): Promise<{ closed: boolean; canceledOrderIds: string[] }> {
   const now = input.now ?? new Date();
@@ -461,7 +496,8 @@ export async function exitTradeEpisode(input: {
     });
 
     // See `applyOcoExitFill` for the rationale.
-    await storeRealizedPnlFromAttributions(tx, trade.id);
+    const realizedPnl = await storeRealizedPnlFromAttributions(tx, trade.id);
+    await updateMomentumSessionRiskState({ tx, trade, exitReason: input.exitReason, realizedPnl });
 
     return { closed: true, canceledOrderIds };
   });
@@ -505,22 +541,29 @@ export async function updateTradeExcursionMetrics(input: {
 }
 
 export async function findUnprotectedOpenTrades(input: {
+  accountId?: string;
   toleranceQty?: Decimal | string | number;
 } = {}): Promise<Array<{ tradeId: string; symbol: string; unprotectedQty: string }>> {
   const tolerance = decimal(input.toleranceQty ?? 0);
-  const rows = await db().$queryRawUnsafe<Array<{ tradeId: string; symbol: string; entryQty: Decimal; stopQty: Decimal }>>(
-    `SELECT t."id" AS "tradeId",
+  const accountFilter = input.accountId ? `AND t."accountId" = $2` : "";
+  const query = `SELECT t."id" AS "tradeId",
             t."symbol" AS "symbol",
             COALESCE(SUM(CASE WHEN l."role" = 'ENTRY' THEN f."qty" ELSE 0 END), 0) AS "entryQty",
-            COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP' THEN l."intendedQty" ELSE 0 END), 0) AS "stopQty"
+            COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP'
+                              AND o."status" IN ('ACCEPTED', 'OPEN', 'PARTIALLY_FILLED')
+                              THEN l."intendedQty" ELSE 0 END), 0) AS "stopQty"
      FROM "trade_episodes" t
      JOIN "trade_order_legs" l ON l."tradeId" = t."id"
+     LEFT JOIN "orders" o ON o."id" = l."orderId"
      LEFT JOIN "fill_attributions" f ON f."orderLegId" = l."id"
-     WHERE t."status" = 'OPEN'
+     WHERE t."status" = 'OPEN' ${accountFilter}
      GROUP BY t."id", t."symbol"
      HAVING COALESCE(SUM(CASE WHEN l."role" = 'ENTRY' THEN f."qty" ELSE 0 END), 0)
-          - COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP' THEN l."intendedQty" ELSE 0 END), 0) > $1`,
+          - COALESCE(SUM(CASE WHEN l."role" = 'PROTECTIVE_STOP' THEN l."intendedQty" ELSE 0 END), 0) > $1`;
+  const rows = await db().$queryRawUnsafe<Array<{ tradeId: string; symbol: string; entryQty: Decimal; stopQty: Decimal }>>(
+    query,
     tolerance,
+    ...(input.accountId ? [input.accountId] : []),
   );
 
   return rows.map((row) => ({

@@ -42,6 +42,8 @@ type ProfitProtectionConfig = NonNullable<TradingProfileSnapshot["observation"][
 export interface ObservationWindowSweepInput {
   accountId?: string;
   now?: Date;
+  /** Strategy-specific daily flatten deadline; null leaves legacy timing unchanged. */
+  forcedExitAt?: Date | null;
   /**
    * Continuation-gate config from the active trading profile, or null/undefined
    * to skip the gate. When `null`, behavior matches the pre-gate baseline:
@@ -105,10 +107,11 @@ export async function runObservationWindowSweep(
   input: ObservationWindowSweepInput = {},
 ): Promise<ObservationWindowSweepResult> {
   const now = input.now ?? new Date();
+  const forcedFlat = Boolean(input.forcedExitAt && now >= input.forcedExitAt);
   const episodes = await prisma.tradeEpisode.findMany({
     where: {
       status: "OPEN",
-      observationDeadline: { lte: now, not: null },
+      ...(!forcedFlat ? { observationDeadline: { lte: now, not: null } } : {}),
       ...(input.accountId ? { accountId: input.accountId } : {}),
     },
     select: {
@@ -130,12 +133,14 @@ export async function runObservationWindowSweep(
   for (const episode of episodes) {
     try {
       // ── Step 0: profit protection / continuation gate (if enabled) ────
-      const profitProtectionDecision = await evaluateProfitProtectionForEpisode(
-        episode,
-        input.profitProtectionConfig,
-        input.barIntervalMinutes ?? 5,
-        now,
-      );
+      const profitProtectionDecision = forcedFlat
+        ? { kind: "SKIP" as const }
+        : await evaluateProfitProtectionForEpisode(
+          episode,
+          input.profitProtectionConfig,
+          input.barIntervalMinutes ?? 5,
+          now,
+        );
       if (profitProtectionDecision.kind === "CLOSE") {
         const exitOrderId = await placeWindowExpiredExitOrder({
           accountId: episode.accountId,
@@ -143,6 +148,7 @@ export async function runObservationWindowSweep(
           tradeId: episode.id,
           symbol: episode.symbol,
           now,
+          exitReason: profitProtectionDecision.exitReason,
         });
         if (exitOrderId) exitOrderIds.push(exitOrderId);
 
@@ -179,13 +185,15 @@ export async function runObservationWindowSweep(
         continue;
       }
 
-      const gateDecision = await evaluateGateForEpisode(
-        episode,
-        input.gateConfig,
-        input.windowBars ?? 3,
-        input.barIntervalMinutes ?? 5,
-        now,
-      );
+      const gateDecision = forcedFlat
+        ? { kind: "CLOSE" as const, exitReason: "flatten_1350" as const }
+        : await evaluateGateForEpisode(
+          episode,
+          input.gateConfig,
+          input.windowBars ?? 3,
+          input.barIntervalMinutes ?? 5,
+          now,
+        );
       if (gateDecision.kind === "EXTEND") {
         const extended = await extendEpisodeDeadline({
           episodeId: episode.id,
@@ -203,9 +211,11 @@ export async function runObservationWindowSweep(
         continue;
       }
 
-      const exitReason = gateDecision.kind === "CLOSE"
-        ? gateDecision.exitReason
-        : "window_expired";
+      const exitReason = forcedFlat
+        ? "flatten_1350"
+        : gateDecision.kind === "CLOSE"
+          ? gateDecision.exitReason
+          : "window_expired";
 
       const exitOrderId = await placeWindowExpiredExitOrder({
         accountId: episode.accountId,
@@ -213,8 +223,17 @@ export async function runObservationWindowSweep(
         tradeId: episode.id,
         symbol: episode.symbol,
         now,
+        exitReason,
       });
       if (exitOrderId) exitOrderIds.push(exitOrderId);
+
+      if (forcedFlat) {
+        const remainingPosition = await prisma.position.findUnique({
+          where: { accountId_symbol: { accountId: episode.accountId, symbol: episode.symbol } },
+          select: { quantity: true },
+        });
+        if (new Decimal(remainingPosition?.quantity ?? 0).gt(0)) continue;
+      }
 
       const closed = await exitTradeEpisode({
         tradeId: episode.id,
@@ -288,7 +307,7 @@ interface EpisodeForGate {
   lastGateEvaluationAt: Date | null;
 }
 
-type SweepExitReason = "gate_failed_clauses" | "gate_max_extensions" | "gate_data_unavailable" | "profit_protection";
+type SweepExitReason = "gate_failed_clauses" | "gate_max_extensions" | "gate_data_unavailable" | "profit_protection" | "flatten_1350";
 
 type GateDecisionResult =
   | { kind: "SKIP" } // gate disabled or inputs missing — fall through to standard exit
@@ -502,6 +521,7 @@ interface PlaceWindowExpiredExitOrderInput {
   tradeId: string;
   symbol: string;
   now: Date;
+  exitReason?: string;
 }
 
 /**
@@ -517,6 +537,12 @@ async function placeWindowExpiredExitOrder(input: PlaceWindowExpiredExitOrderInp
   });
 
   if (existing) {
+    if (input.exitReason === "flatten_1350") {
+      await prisma.order.updateMany({
+        where: { id: existing.id, status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN", "PARTIALLY_FILLED"] } },
+        data: { statusMessage: "momentum_exit:flatten_1350" },
+      });
+    }
     // Re-run path: ensure the order has been driven through the fill engine at
     // least once. If it's still pending and hasn't filled yet, dispatch it now.
     if (existing.status === "PENDING_NEW") {
@@ -551,6 +577,7 @@ async function placeWindowExpiredExitOrder(input: PlaceWindowExpiredExitOrderInp
       reservedCash: new Decimal(0),
       reservedQty: openQty.toFixed(8),
       status: "PENDING_NEW",
+      ...(input.exitReason === "flatten_1350" ? { statusMessage: "momentum_exit:flatten_1350" } : {}),
     },
     update: {},
     select: { id: true },

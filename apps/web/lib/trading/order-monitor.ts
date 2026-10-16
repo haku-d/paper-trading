@@ -9,9 +9,15 @@
 // ─────────────────────────────────────────────────────
 
 import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { reconcilePaperAccountState } from "@/lib/trading-engine/paper-account-reconciliation";
 import { runObservationWindowSweep } from "@/lib/trading-engine/observation-window";
-import { resolveTradingProfileSnapshot, DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
-import { isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
+import { runMomentumStopProtection } from "@/lib/trading-engine/momentum-exit-manager";
+import {
+  resolveTradingProfileSnapshot,
+  DEFAULT_TRADING_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID,
+} from "@/lib/trading-engine/trading-profile";
+import { getXtseSession, isXtseMarketOpen } from "@/lib/trading-engine/xtse-calendar";
 import { prisma } from "@/lib/db";
 import { orderDispatcher } from "./order-dispatcher";
 import { fillEngine } from "./fill-engine";
@@ -21,6 +27,29 @@ let _pollCount = 0;
 
 const POLL_INTERVAL_MS = 5_000; // 5 seconds
 const HEARTBEAT_EVERY_N_POLLS = 12; // log every ~60s by default
+const PAPER_RECONCILIATION_INTERVAL_MS = 5 * 60_000;
+
+type PaperReconciliationResult = Awaited<ReturnType<typeof reconcilePaperAccountState>>;
+const paperReconciliationCache = new Map<string, { checkedAt: number; result: PaperReconciliationResult }>();
+const paperReconciliationInFlight = new Map<string, Promise<PaperReconciliationResult>>();
+
+async function reconcilePaperAccountIfDue(accountId: string): Promise<PaperReconciliationResult> {
+  const now = Date.now();
+  const cached = paperReconciliationCache.get(accountId);
+  if (cached && now - cached.checkedAt < PAPER_RECONCILIATION_INTERVAL_MS) return cached.result;
+
+  const existingRun = paperReconciliationInFlight.get(accountId);
+  if (existingRun) return existingRun;
+
+  const run = reconcilePaperAccountState({ accountId }).then((result) => {
+    paperReconciliationCache.set(accountId, { checkedAt: Date.now(), result });
+    return result;
+  }).finally(() => {
+    paperReconciliationInFlight.delete(accountId);
+  });
+  paperReconciliationInFlight.set(accountId, run);
+  return run;
+}
 
 export type OrderMonitorOptions = {
   accountId?: string;
@@ -29,6 +58,16 @@ export type OrderMonitorOptions = {
 export async function runOrderMonitorTick(options: OrderMonitorOptions = {}): Promise<boolean> {
   const { accountId } = options;
   const marketOpen = isXtseMarketOpen();
+  let allowPendingDispatch = true;
+  if (accountId) {
+    try {
+      const reconciliation = await reconcilePaperAccountIfDue(accountId);
+      allowPendingDispatch = !reconciliation.paused;
+    } catch (err) {
+      allowPendingDispatch = false;
+      console.error("[OrderMonitor] Paper-account reconciliation failed; pending order dispatch paused:", err);
+    }
+  }
   if (!marketOpen) return false;
 
   try {
@@ -49,14 +88,27 @@ export async function runOrderMonitorTick(options: OrderMonitorOptions = {}): Pr
     console.error("[OrderMonitor] Failed to load observation config:", err);
   }
 
+  const forcedExitAt = observationConfig?.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    ? getXtseSession(new Date(), {
+      cutoffMinutes: observationConfig.session.closeCutoffMinutes ?? 30,
+    }).forcedExitAt
+    : null;
+
   await runObservationWindowSweep({
     accountId,
-    gateConfig: observationConfig?.continuationGate ?? null,
-    profitProtectionConfig: observationConfig?.profitProtection ?? null,
-    windowBars: observationConfig?.windowBars ?? DEFAULT_TRADING_PROFILE.observation.windowBars,
-    barIntervalMinutes: observationConfig?.barIntervalMinutes ?? DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
+    forcedExitAt,
+    gateConfig: observationConfig?.observation.continuationGate ?? null,
+    profitProtectionConfig: observationConfig?.observation.profitProtection ?? null,
+    windowBars: observationConfig?.observation.windowBars ?? DEFAULT_TRADING_PROFILE.observation.windowBars,
+    barIntervalMinutes: observationConfig?.observation.barIntervalMinutes ?? DEFAULT_TRADING_PROFILE.observation.barIntervalMinutes,
   });
-  await orderDispatcher.processPendingNewOrders({ accountId });
+  if (accountId && observationConfig?.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID) {
+    await runMomentumStopProtection({ accountId });
+  }
+  if (allowPendingDispatch) {
+    await orderDispatcher.processPendingNewOrders({ accountId });
+  }
+  await fillEngine.timeoutUnfilledEntryOrders({ accountId });
   await fillEngine.processPendingOrders(accountId);
   await fillEngine.expireDayOrders(accountId);
 
@@ -120,7 +172,7 @@ async function loadObservationConfig(accountId: string | undefined) {
   });
   if (!profile?.activeVersion) return null;
   const resolved = resolveTradingProfileSnapshot(profile.activeVersion.config);
-  return resolved.observation;
+  return resolved;
 }
 
 /**

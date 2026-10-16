@@ -75,6 +75,7 @@ describe("engine reconciliation", () => {
       message: "Open trade trade-1 has 40.00000000 shares without protective stop coverage",
       measured: { unprotectedQty: "40.00000000" },
     }]);
+    expect(unprotectedMock).toHaveBeenCalledWith({ accountId: "acct-1", toleranceQty: 0 });
   });
 
   it("detects hard risk limit breaches", () => {

@@ -1,0 +1,4065 @@
+{
+  "run": {
+    "mode": "chart-signal",
+    "validationScope": "MOMENTUM_PRICE_ACTION_AND_VOLUME_SURGE_ONLY",
+    "validationLimitations": [
+      "YAHOO_INTRADAY_RETENTION_MAY_LIMIT_OLDER_DATE_WARMUP",
+      "HISTORICAL_NEWS_AND_FLOAT_EVIDENCE_REQUIRED_REPLAY_FAILS_CLOSED",
+      "HISTORICAL_BID_ASK_QUOTES_UNAVAILABLE_REPLAY_FAILS_CLOSED",
+      "MOMENTUM_PROFIT_LOCK_AND_SPIKE_EXITS_NOT_MODELED_WITH_BAR_DATA",
+      "OBSERVED_HISTORICAL_SPREADS_NOT_AVAILABLE_COSTS_USE_PROFILE_LIMITS",
+      "MARKET_REGIME_NOT_CLASSIFIED_WITHOUT_BENCHMARK_HISTORY",
+      "CROSS_SYMBOL_POSITION_LIMIT_AND_SIGNAL_RANKING_NOT_MODELED"
+    ],
+    "profile": {
+      "id": "ROSS_CAMERON_TSX_MOMENTUM",
+      "versionId": "ROSS_CAMERON_TSX_MOMENTUM.v3",
+      "name": "Ross Cameron-Style TSX Momentum v3 (Paper Draft)"
+    },
+    "symbol": "PPL.TO",
+    "date": "2026-10-16",
+    "interval": "5m",
+    "initialBalance": "100000.0000",
+    "costModel": {
+      "spreadCapBps": 100,
+      "slippageBpsPerSide": 50,
+      "commissionPerShare": 0,
+      "commissionMinimum": 0,
+      "assumption": "PROFILE_SPREAD_CAP_AND_MAX_SLIPPAGE_EACH_SIDE"
+    },
+    "startedAt": "2026-10-16T21:11:24.202Z",
+    "completedAt": "2026-10-16T21:11:47.175Z"
+  },
+  "timeline": [
+    {
+      "index": 0,
+      "barTime": "2026-10-16T13:30:00.000Z",
+      "decision": "WAIT",
+      "close": 68.91999816894531,
+      "visibleBars": 1,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_displacement_bullish",
+        "direction": "in",
+        "time": 1792093500,
+        "barIndex": 1497,
+        "strength": "confirmed",
+        "confidence": 72,
+        "reasons": [
+          "Bullish sweep reclaimed swing low",
+          "Measurable bullish displacement within window",
+          "Awaiting FVG confirmation"
+        ],
+        "evidence": {
+          "swingLow": 68.225,
+          "sweepBarIndex": 1494,
+          "sweepDepth": 0.045,
+          "displacementBarIndex": 1496,
+          "displacementRange": 0.09,
+          "displacementRangeAtr": 1.0862,
+          "bodyRatio": 0.7778,
+          "closeLocation": 0.8889,
+          "volumeRatio": 3.0694,
+          "atr": 0.0829,
+          "vwap": 68.22280232237567,
+          "failedBreakout": false,
+          "signalPrice": 68.4000015258789,
+          "patternLow": 68.18000030517578
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 1,
+      "barTime": "2026-10-16T13:35:00.000Z",
+      "decision": "WAIT",
+      "close": 69.25,
+      "visibleBars": 2,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_displacement_bullish",
+        "direction": "in",
+        "time": 1792093500,
+        "barIndex": 1497,
+        "strength": "confirmed",
+        "confidence": 72,
+        "reasons": [
+          "Bullish sweep reclaimed swing low",
+          "Measurable bullish displacement within window",
+          "Awaiting FVG confirmation"
+        ],
+        "evidence": {
+          "swingLow": 68.225,
+          "sweepBarIndex": 1494,
+          "sweepDepth": 0.045,
+          "displacementBarIndex": 1496,
+          "displacementRange": 0.09,
+          "displacementRangeAtr": 1.0862,
+          "bodyRatio": 0.7778,
+          "closeLocation": 0.8889,
+          "volumeRatio": 3.0694,
+          "atr": 0.0829,
+          "vwap": 68.22280232237567,
+          "failedBreakout": false,
+          "signalPrice": 68.4000015258789,
+          "patternLow": 68.18000030517578
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 2,
+      "barTime": "2026-10-16T13:40:00.000Z",
+      "decision": "WAIT",
+      "close": 69.04000091552734,
+      "visibleBars": 3,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_displacement_bullish",
+        "direction": "in",
+        "time": 1792093500,
+        "barIndex": 1497,
+        "strength": "confirmed",
+        "confidence": 72,
+        "reasons": [
+          "Bullish sweep reclaimed swing low",
+          "Measurable bullish displacement within window",
+          "Awaiting FVG confirmation"
+        ],
+        "evidence": {
+          "swingLow": 68.225,
+          "sweepBarIndex": 1494,
+          "sweepDepth": 0.045,
+          "displacementBarIndex": 1496,
+          "displacementRange": 0.09,
+          "displacementRangeAtr": 1.0862,
+          "bodyRatio": 0.7778,
+          "closeLocation": 0.8889,
+          "volumeRatio": 3.0694,
+          "atr": 0.0829,
+          "vwap": 68.22280232237567,
+          "failedBreakout": false,
+          "signalPrice": 68.4000015258789,
+          "patternLow": 68.18000030517578
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 3,
+      "barTime": "2026-10-16T13:45:00.000Z",
+      "decision": "WAIT",
+      "close": 69.36000061035156,
+      "visibleBars": 4,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_displacement_bullish",
+        "direction": "in",
+        "time": 1792093500,
+        "barIndex": 1497,
+        "strength": "confirmed",
+        "confidence": 72,
+        "reasons": [
+          "Bullish sweep reclaimed swing low",
+          "Measurable bullish displacement within window",
+          "Awaiting FVG confirmation"
+        ],
+        "evidence": {
+          "swingLow": 68.225,
+          "sweepBarIndex": 1494,
+          "sweepDepth": 0.045,
+          "displacementBarIndex": 1496,
+          "displacementRange": 0.09,
+          "displacementRangeAtr": 1.0862,
+          "bodyRatio": 0.7778,
+          "closeLocation": 0.8889,
+          "volumeRatio": 3.0694,
+          "atr": 0.0829,
+          "vwap": 68.22280232237567,
+          "failedBreakout": false,
+          "signalPrice": 68.4000015258789,
+          "patternLow": 68.18000030517578
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 4,
+      "barTime": "2026-10-16T13:50:00.000Z",
+      "decision": "WAIT",
+      "close": 69.38999938964844,
+      "visibleBars": 5,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_displacement_bullish",
+        "direction": "in",
+        "time": 1792093500,
+        "barIndex": 1497,
+        "strength": "confirmed",
+        "confidence": 72,
+        "reasons": [
+          "Bullish sweep reclaimed swing low",
+          "Measurable bullish displacement within window",
+          "Awaiting FVG confirmation"
+        ],
+        "evidence": {
+          "swingLow": 68.225,
+          "sweepBarIndex": 1494,
+          "sweepDepth": 0.045,
+          "displacementBarIndex": 1496,
+          "displacementRange": 0.09,
+          "displacementRangeAtr": 1.0862,
+          "bodyRatio": 0.7778,
+          "closeLocation": 0.8889,
+          "volumeRatio": 3.0694,
+          "atr": 0.0829,
+          "vwap": 68.22280232237567,
+          "failedBreakout": false,
+          "signalPrice": 68.4000015258789,
+          "patternLow": 68.18000030517578
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 5,
+      "barTime": "2026-10-16T13:55:00.000Z",
+      "decision": "REJECT",
+      "close": 69.36000061035156,
+      "visibleBars": 6,
+      "positionState": "FLAT",
+      "reasons": [
+        "MOMENTUM_CHASE_TOO_FAR",
+        "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+        "PRICE_OUTSIDE_MANDATE",
+        "INTRADAY_VOLUME_SURGE_HISTORY_INCOMPLETE",
+        "MOMENTUM_PROVIDER_EVIDENCE_BLOCKED"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": {
+        "passed": false,
+        "rejectedReasons": [
+          "MOMENTUM_CHASE_TOO_FAR",
+          "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+          "PRICE_OUTSIDE_MANDATE"
+        ],
+        "score": 90,
+        "factors": [
+          {
+            "name": "signal",
+            "score": 25,
+            "max": 25,
+            "reasons": []
+          },
+          {
+            "name": "quote",
+            "score": 15,
+            "max": 15,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 69.36000061035156,
+              "quotePrice": 69.36000061035156,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "bars",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 69.36000061035156,
+              "quotePrice": 69.36000061035156,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "momentumSetupGates",
+            "score": 0,
+            "max": 0,
+            "reasons": [
+              "MOMENTUM_CHASE_TOO_FAR",
+              "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE"
+            ],
+            "evidence": {
+              "setup": "MICRO_PULLBACK",
+              "highOfDay": 69.51000213623047,
+              "highOfDayAgeMs": 300000,
+              "vwap": 69.13497028204269,
+              "failedBreakout": false,
+              "signalPrice": 69.36000061035156,
+              "askPrice": null,
+              "signalAgeMs": 0,
+              "maxSignalAgeMs": 90000,
+              "patternLow": 69.30000305175781,
+              "stopDistance": 0.22503032830887548,
+              "atr14": 0.17857142857142858,
+              "interval": "5m"
+            }
+          },
+          {
+            "name": "planPrices",
+            "score": 20,
+            "max": 20,
+            "reasons": [],
+            "evidence": {
+              "atr14": 0.17857142857142858,
+              "riskDistance": 0.22503032830887548,
+              "rewardDistance": 0.45006065661775096,
+              "stopAtrMultiple": 1.2601698385297027,
+              "rewardRisk": 2,
+              "minStopAtrMultiple": 1,
+              "maxStopAtrMultiple": 100,
+              "minStopBps": 20,
+              "minRewardBps": 20,
+              "minRewardRisk": 2,
+              "lateVwapReclaimDistance": 0.17857142857142858,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "mandatePrice",
+            "score": 0,
+            "max": 10,
+            "reasons": [
+              "Entry price is outside mandate"
+            ]
+          },
+          {
+            "name": "liquidity",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "historyCount": 64,
+              "completedHistoryCount": 63,
+              "requiredCount": 20,
+              "windowCount": 20,
+              "advShares": 2321200,
+              "medianDollarVolumeCad": 142970843.79844666,
+              "minAdvShares": 300000,
+              "minMedianDollarVolumeCad": 5000000
+            }
+          },
+          {
+            "name": "spread",
+            "score": 5,
+            "max": 5,
+            "reasons": [],
+            "evidence": {
+              "status": "MISSING",
+              "midpoint": null,
+              "spreadBps": null,
+              "bidPrice": null,
+              "askPrice": null,
+              "maxSpreadBps": 100,
+              "executionContext": "PAPER",
+              "profileAllowsMissingSpread": true,
+              "missingSpreadAllowed": true,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "session",
+            "score": 5,
+            "max": 5,
+            "reasons": []
+          }
+        ],
+        "marketData": {
+          "passed": true,
+          "reasons": [],
+          "evidence": {
+            "quoteAgeMs": 0,
+            "maxQuoteAgeMs": 5000,
+            "quoteFutureToleranceMs": 5000,
+            "barAgeMs": 300000,
+            "maxBarAgeMs": 900000,
+            "intervalMs": 300000,
+            "latestClose": 69.36000061035156,
+            "quotePrice": 69.36000061035156,
+            "divergencePct": 0,
+            "maxDivergencePct": 10
+          }
+        }
+      },
+      "allocationPreview": null,
+      "volumeSurge": {
+        "currentVolume": 19501,
+        "sampleCount": 5,
+        "medianVolume": null,
+        "relativeVolume": null,
+        "requiredBars": 12,
+        "minimumRelativeVolume": 4.5,
+        "interval": "5m",
+        "status": "UNAVAILABLE",
+        "reasonCode": "INTRADAY_VOLUME_SURGE_HISTORY_INCOMPLETE"
+      },
+      "momentumEvidence": {
+        "lane": "BLOCKED",
+        "reasonCode": "NEWS_UNAVAILABLE",
+        "catalystPresent": null,
+        "floatShares": null,
+        "floatDisagreementRatio": null,
+        "newsSource": null,
+        "newsAsOf": null,
+        "primaryFloatSource": null,
+        "primaryFloatAsOf": null,
+        "secondaryFloatSource": null,
+        "secondaryFloatAsOf": null
+      },
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 6,
+      "barTime": "2026-10-16T14:00:00.000Z",
+      "decision": "WAIT",
+      "close": 69.69999694824219,
+      "visibleBars": 7,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 7,
+      "barTime": "2026-10-16T14:05:00.000Z",
+      "decision": "WAIT",
+      "close": 69.68000030517578,
+      "visibleBars": 8,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 8,
+      "barTime": "2026-10-16T14:10:00.000Z",
+      "decision": "WAIT",
+      "close": 69.58999633789062,
+      "visibleBars": 9,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 9,
+      "barTime": "2026-10-16T14:15:00.000Z",
+      "decision": "WAIT",
+      "close": 69.5999984741211,
+      "visibleBars": 10,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 10,
+      "barTime": "2026-10-16T14:20:00.000Z",
+      "decision": "WAIT",
+      "close": 69.58999633789062,
+      "visibleBars": 11,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 11,
+      "barTime": "2026-10-16T14:25:00.000Z",
+      "decision": "WAIT",
+      "close": 69.62000274658203,
+      "visibleBars": 12,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 12,
+      "barTime": "2026-10-16T14:30:00.000Z",
+      "decision": "WAIT",
+      "close": 69.55999755859375,
+      "visibleBars": 13,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 13,
+      "barTime": "2026-10-16T14:35:00.000Z",
+      "decision": "WAIT",
+      "close": 69.62000274658203,
+      "visibleBars": 14,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 14,
+      "barTime": "2026-10-16T14:40:00.000Z",
+      "decision": "WAIT",
+      "close": 69.55999755859375,
+      "visibleBars": 15,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 15,
+      "barTime": "2026-10-16T14:45:00.000Z",
+      "decision": "WAIT",
+      "close": 69.62000274658203,
+      "visibleBars": 16,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 16,
+      "barTime": "2026-10-16T14:50:00.000Z",
+      "decision": "WAIT",
+      "close": 69.83000183105469,
+      "visibleBars": 17,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 17,
+      "barTime": "2026-10-16T14:55:00.000Z",
+      "decision": "WAIT",
+      "close": 69.75,
+      "visibleBars": 18,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 18,
+      "barTime": "2026-10-16T15:00:00.000Z",
+      "decision": "WAIT",
+      "close": 69.875,
+      "visibleBars": 19,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 19,
+      "barTime": "2026-10-16T15:05:00.000Z",
+      "decision": "WAIT",
+      "close": 69.93000030517578,
+      "visibleBars": 20,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 20,
+      "barTime": "2026-10-16T15:10:00.000Z",
+      "decision": "WAIT",
+      "close": 70.01000213623047,
+      "visibleBars": 21,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 21,
+      "barTime": "2026-10-16T15:15:00.000Z",
+      "decision": "WAIT",
+      "close": 70.08999633789062,
+      "visibleBars": 22,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 22,
+      "barTime": "2026-10-16T15:20:00.000Z",
+      "decision": "WAIT",
+      "close": 69.94999694824219,
+      "visibleBars": 23,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 23,
+      "barTime": "2026-10-16T15:25:00.000Z",
+      "decision": "WAIT",
+      "close": 69.97000122070312,
+      "visibleBars": 24,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 24,
+      "barTime": "2026-10-16T15:30:00.000Z",
+      "decision": "WAIT",
+      "close": 70.01499938964844,
+      "visibleBars": 25,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 25,
+      "barTime": "2026-10-16T15:35:00.000Z",
+      "decision": "WAIT",
+      "close": 69.86000061035156,
+      "visibleBars": 26,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 26,
+      "barTime": "2026-10-16T15:40:00.000Z",
+      "decision": "WAIT",
+      "close": 70,
+      "visibleBars": 27,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 27,
+      "barTime": "2026-10-16T15:45:00.000Z",
+      "decision": "WAIT",
+      "close": 70.01499938964844,
+      "visibleBars": 28,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 28,
+      "barTime": "2026-10-16T15:50:00.000Z",
+      "decision": "WAIT",
+      "close": 70.08000183105469,
+      "visibleBars": 29,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 29,
+      "barTime": "2026-10-16T15:55:00.000Z",
+      "decision": "WAIT",
+      "close": 70.16999816894531,
+      "visibleBars": 30,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 30,
+      "barTime": "2026-10-16T16:00:00.000Z",
+      "decision": "WAIT",
+      "close": 70.19000244140625,
+      "visibleBars": 31,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 31,
+      "barTime": "2026-10-16T16:05:00.000Z",
+      "decision": "WAIT",
+      "close": 70.18000030517578,
+      "visibleBars": 32,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 32,
+      "barTime": "2026-10-16T16:10:00.000Z",
+      "decision": "WAIT",
+      "close": 68.41000366210938,
+      "visibleBars": 33,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 33,
+      "barTime": "2026-10-16T16:15:00.000Z",
+      "decision": "WAIT",
+      "close": 70.0999984741211,
+      "visibleBars": 34,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 34,
+      "barTime": "2026-10-16T16:20:00.000Z",
+      "decision": "WAIT",
+      "close": 70.05999755859375,
+      "visibleBars": 35,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 35,
+      "barTime": "2026-10-16T16:25:00.000Z",
+      "decision": "WAIT",
+      "close": 70.11000061035156,
+      "visibleBars": 36,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 36,
+      "barTime": "2026-10-16T16:30:00.000Z",
+      "decision": "WAIT",
+      "close": 70.1500015258789,
+      "visibleBars": 37,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 37,
+      "barTime": "2026-10-16T16:35:00.000Z",
+      "decision": "WAIT",
+      "close": 70.16000366210938,
+      "visibleBars": 38,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 38,
+      "barTime": "2026-10-16T16:40:00.000Z",
+      "decision": "WAIT",
+      "close": 70.08999633789062,
+      "visibleBars": 39,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 39,
+      "barTime": "2026-10-16T16:45:00.000Z",
+      "decision": "WAIT",
+      "close": 70.16999816894531,
+      "visibleBars": 40,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 40,
+      "barTime": "2026-10-16T16:50:00.000Z",
+      "decision": "WAIT",
+      "close": 70.19999694824219,
+      "visibleBars": 41,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 41,
+      "barTime": "2026-10-16T16:55:00.000Z",
+      "decision": "WAIT",
+      "close": 70.16999816894531,
+      "visibleBars": 42,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 42,
+      "barTime": "2026-10-16T17:00:00.000Z",
+      "decision": "WAIT",
+      "close": 70.12999725341797,
+      "visibleBars": 43,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 43,
+      "barTime": "2026-10-16T17:05:00.000Z",
+      "decision": "WAIT",
+      "close": 70.0999984741211,
+      "visibleBars": 44,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 44,
+      "barTime": "2026-10-16T17:10:00.000Z",
+      "decision": "WAIT",
+      "close": 70.0999984741211,
+      "visibleBars": 45,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 45,
+      "barTime": "2026-10-16T17:15:00.000Z",
+      "decision": "WAIT",
+      "close": 70.12000274658203,
+      "visibleBars": 46,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792158900,
+        "barIndex": 1506,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 69.24,
+          "fvgHigh": 69.38,
+          "fvgSize": 0.14,
+          "fvgStartIndex": 1503,
+          "fvgEndIndex": 1505,
+          "formationBarIndex": 1505,
+          "barsSinceFormation": 1,
+          "vwap": 69.13497028204269,
+          "failedBreakout": false,
+          "signalPrice": 69.36000061035156,
+          "patternLow": 69.30000305175781
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 46,
+      "barTime": "2026-10-16T17:20:00.000Z",
+      "decision": "REJECT",
+      "close": 70.12000274658203,
+      "visibleBars": 47,
+      "positionState": "FLAT",
+      "reasons": [
+        "MOMENTUM_CHASE_TOO_FAR",
+        "MOMENTUM_HOD_TOO_OLD",
+        "MOMENTUM_SETUP_UNSUPPORTED",
+        "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+        "PRICE_OUTSIDE_MANDATE",
+        "INTRADAY_VOLUME_SURGE_BELOW_THRESHOLD",
+        "MOMENTUM_PROVIDER_EVIDENCE_BLOCKED"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": {
+        "passed": false,
+        "rejectedReasons": [
+          "MOMENTUM_CHASE_TOO_FAR",
+          "MOMENTUM_HOD_TOO_OLD",
+          "MOMENTUM_SETUP_UNSUPPORTED",
+          "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+          "PRICE_OUTSIDE_MANDATE"
+        ],
+        "score": 90,
+        "factors": [
+          {
+            "name": "signal",
+            "score": 25,
+            "max": 25,
+            "reasons": []
+          },
+          {
+            "name": "quote",
+            "score": 15,
+            "max": 15,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 70.12000274658203,
+              "quotePrice": 70.12000274658203,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "bars",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 70.12000274658203,
+              "quotePrice": 70.12000274658203,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "momentumSetupGates",
+            "score": 0,
+            "max": 0,
+            "reasons": [
+              "MOMENTUM_CHASE_TOO_FAR",
+              "MOMENTUM_HOD_TOO_OLD",
+              "MOMENTUM_SETUP_UNSUPPORTED",
+              "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE"
+            ],
+            "evidence": {
+              "setup": null,
+              "highOfDay": 70.26000213623047,
+              "highOfDayAgeMs": 5100000,
+              "vwap": 69.64867556524727,
+              "failedBreakout": false,
+              "signalPrice": 70.12000274658203,
+              "askPrice": null,
+              "signalAgeMs": 0,
+              "maxSignalAgeMs": 90000,
+              "patternLow": 70.05999755859375,
+              "stopDistance": 0.4713271813347575,
+              "atr14": 0.19250052315848215,
+              "interval": "5m"
+            }
+          },
+          {
+            "name": "planPrices",
+            "score": 20,
+            "max": 20,
+            "reasons": [],
+            "evidence": {
+              "atr14": 0.19250052315848215,
+              "riskDistance": 0.4713271813347575,
+              "rewardDistance": 0.942654362669515,
+              "stopAtrMultiple": 2.448446235892681,
+              "rewardRisk": 2,
+              "minStopAtrMultiple": 1,
+              "maxStopAtrMultiple": 100,
+              "minStopBps": 20,
+              "minRewardBps": 20,
+              "minRewardRisk": 2,
+              "lateVwapReclaimDistance": 0.19250052315848215,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "mandatePrice",
+            "score": 0,
+            "max": 10,
+            "reasons": [
+              "Entry price is outside mandate"
+            ]
+          },
+          {
+            "name": "liquidity",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "historyCount": 64,
+              "completedHistoryCount": 63,
+              "requiredCount": 20,
+              "windowCount": 20,
+              "advShares": 2321200,
+              "medianDollarVolumeCad": 142970843.79844666,
+              "minAdvShares": 300000,
+              "minMedianDollarVolumeCad": 5000000
+            }
+          },
+          {
+            "name": "spread",
+            "score": 5,
+            "max": 5,
+            "reasons": [],
+            "evidence": {
+              "status": "MISSING",
+              "midpoint": null,
+              "spreadBps": null,
+              "bidPrice": null,
+              "askPrice": null,
+              "maxSpreadBps": 100,
+              "executionContext": "PAPER",
+              "profileAllowsMissingSpread": true,
+              "missingSpreadAllowed": true,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "session",
+            "score": 5,
+            "max": 5,
+            "reasons": []
+          }
+        ],
+        "marketData": {
+          "passed": true,
+          "reasons": [],
+          "evidence": {
+            "quoteAgeMs": 0,
+            "maxQuoteAgeMs": 5000,
+            "quoteFutureToleranceMs": 5000,
+            "barAgeMs": 300000,
+            "maxBarAgeMs": 900000,
+            "intervalMs": 300000,
+            "latestClose": 70.12000274658203,
+            "quotePrice": 70.12000274658203,
+            "divergencePct": 0,
+            "maxDivergencePct": 10
+          }
+        }
+      },
+      "allocationPreview": null,
+      "volumeSurge": {
+        "currentVolume": 4309,
+        "sampleCount": 12,
+        "medianVolume": 8711.5,
+        "relativeVolume": 0.49463353039086266,
+        "requiredBars": 12,
+        "minimumRelativeVolume": 4.5,
+        "interval": "5m",
+        "status": "NOT_CONFIRMED",
+        "reasonCode": "INTRADAY_VOLUME_SURGE_BELOW_THRESHOLD"
+      },
+      "momentumEvidence": {
+        "lane": "BLOCKED",
+        "reasonCode": "NEWS_UNAVAILABLE",
+        "catalystPresent": null,
+        "floatShares": null,
+        "floatDisagreementRatio": null,
+        "newsSource": null,
+        "newsAsOf": null,
+        "primaryFloatSource": null,
+        "primaryFloatAsOf": null,
+        "secondaryFloatSource": null,
+        "secondaryFloatAsOf": null
+      },
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 47,
+      "barTime": "2026-10-16T17:25:00.000Z",
+      "decision": "WAIT",
+      "close": 70.18000030517578,
+      "visibleBars": 48,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 48,
+      "barTime": "2026-10-16T17:30:00.000Z",
+      "decision": "WAIT",
+      "close": 70.23999786376953,
+      "visibleBars": 49,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 49,
+      "barTime": "2026-10-16T17:35:00.000Z",
+      "decision": "WAIT",
+      "close": 70.31999969482422,
+      "visibleBars": 50,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 50,
+      "barTime": "2026-10-16T17:40:00.000Z",
+      "decision": "WAIT",
+      "close": 70.3499984741211,
+      "visibleBars": 51,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 51,
+      "barTime": "2026-10-16T17:45:00.000Z",
+      "decision": "WAIT",
+      "close": 70.3499984741211,
+      "visibleBars": 52,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 52,
+      "barTime": "2026-10-16T17:50:00.000Z",
+      "decision": "WAIT",
+      "close": 70.43000030517578,
+      "visibleBars": 53,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 53,
+      "barTime": "2026-10-16T17:55:00.000Z",
+      "decision": "WAIT",
+      "close": 70.43000030517578,
+      "visibleBars": 54,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 54,
+      "barTime": "2026-10-16T18:00:00.000Z",
+      "decision": "WAIT",
+      "close": 70.45999908447266,
+      "visibleBars": 55,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 55,
+      "barTime": "2026-10-16T18:05:00.000Z",
+      "decision": "WAIT",
+      "close": 70.38999938964844,
+      "visibleBars": 56,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 56,
+      "barTime": "2026-10-16T18:10:00.000Z",
+      "decision": "WAIT",
+      "close": 70.44999694824219,
+      "visibleBars": 57,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bullish",
+        "direction": "in",
+        "time": 1792171200,
+        "barIndex": 1547,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bullish liquidity sweep of recent swing low reclaimed close"
+        ],
+        "evidence": {
+          "swingLow": 70.08,
+          "sweepDepth": 0.02,
+          "sweepDepthAtr": 0.1039,
+          "maxDepthAtr": 0.55,
+          "atr": 0.1925,
+          "swingLookback": 10,
+          "vwap": 69.64867556524727,
+          "failedBreakout": false,
+          "signalPrice": 70.12000274658203,
+          "patternLow": 70.05999755859375
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 57,
+      "barTime": "2026-10-16T18:15:00.000Z",
+      "decision": "WATCH",
+      "close": 70.5,
+      "visibleBars": 58,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 58,
+      "barTime": "2026-10-16T18:20:00.000Z",
+      "decision": "WATCH",
+      "close": 70.4800033569336,
+      "visibleBars": 59,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 59,
+      "barTime": "2026-10-16T18:25:00.000Z",
+      "decision": "WATCH",
+      "close": 70.43000030517578,
+      "visibleBars": 60,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 60,
+      "barTime": "2026-10-16T18:30:00.000Z",
+      "decision": "WATCH",
+      "close": 70.51000213623047,
+      "visibleBars": 61,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 61,
+      "barTime": "2026-10-16T18:35:00.000Z",
+      "decision": "WATCH",
+      "close": 70.55999755859375,
+      "visibleBars": 62,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 62,
+      "barTime": "2026-10-16T18:40:00.000Z",
+      "decision": "WATCH",
+      "close": 70.6050033569336,
+      "visibleBars": 63,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 63,
+      "barTime": "2026-10-16T18:45:00.000Z",
+      "decision": "WATCH",
+      "close": 70.55500030517578,
+      "visibleBars": 64,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 64,
+      "barTime": "2026-10-16T18:50:00.000Z",
+      "decision": "WATCH",
+      "close": 70.63999938964844,
+      "visibleBars": 65,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 65,
+      "barTime": "2026-10-16T18:55:00.000Z",
+      "decision": "WATCH",
+      "close": 70.7300033569336,
+      "visibleBars": 66,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 66,
+      "barTime": "2026-10-16T19:00:00.000Z",
+      "decision": "WATCH",
+      "close": 70.70999908447266,
+      "visibleBars": 67,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 67,
+      "barTime": "2026-10-16T19:05:00.000Z",
+      "decision": "WATCH",
+      "close": 70.75,
+      "visibleBars": 68,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 68,
+      "barTime": "2026-10-16T19:10:00.000Z",
+      "decision": "WATCH",
+      "close": 70.72000122070312,
+      "visibleBars": 69,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 69,
+      "barTime": "2026-10-16T19:15:00.000Z",
+      "decision": "WATCH",
+      "close": 70.70999908447266,
+      "visibleBars": 70,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 70,
+      "barTime": "2026-10-16T19:20:00.000Z",
+      "decision": "WATCH",
+      "close": 70.68000030517578,
+      "visibleBars": 71,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 71,
+      "barTime": "2026-10-16T19:25:00.000Z",
+      "decision": "WATCH",
+      "close": 70.66000366210938,
+      "visibleBars": 72,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 72,
+      "barTime": "2026-10-16T19:30:00.000Z",
+      "decision": "WATCH",
+      "close": 70.83000183105469,
+      "visibleBars": 73,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 73,
+      "barTime": "2026-10-16T19:35:00.000Z",
+      "decision": "WATCH",
+      "close": 70.79000091552734,
+      "visibleBars": 74,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792174500,
+        "barIndex": 1558,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.54,
+          "sweepDepth": 0.005,
+          "sweepDepthAtr": 0.0564,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0886,
+          "swingLookback": 10,
+          "vwap": 69.77073152444915,
+          "failedBreakout": false,
+          "signalPrice": 70.5,
+          "patternLow": 70.45500183105469
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 74,
+      "barTime": "2026-10-16T19:40:00.000Z",
+      "decision": "REJECT",
+      "close": 70.79499816894531,
+      "visibleBars": 75,
+      "positionState": "FLAT",
+      "reasons": [
+        "ENTRY_OUTSIDE_SESSION_WINDOW",
+        "MOMENTUM_CHASE_TOO_FAR",
+        "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+        "PRICE_OUTSIDE_MANDATE",
+        "MOMENTUM_PROVIDER_EVIDENCE_BLOCKED"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792179600,
+        "barIndex": 1575,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 70.69,
+          "fvgHigh": 70.77,
+          "fvgSize": 0.08,
+          "fvgStartIndex": 1572,
+          "fvgEndIndex": 1574,
+          "formationBarIndex": 1574,
+          "barsSinceFormation": 1,
+          "vwap": 70.03326425287702,
+          "failedBreakout": false,
+          "signalPrice": 70.79499816894531,
+          "patternLow": 70.76000213623047
+        }
+      },
+      "quality": {
+        "passed": false,
+        "rejectedReasons": [
+          "ENTRY_OUTSIDE_SESSION_WINDOW",
+          "MOMENTUM_CHASE_TOO_FAR",
+          "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE",
+          "PRICE_OUTSIDE_MANDATE"
+        ],
+        "score": 85,
+        "factors": [
+          {
+            "name": "signal",
+            "score": 25,
+            "max": 25,
+            "reasons": []
+          },
+          {
+            "name": "quote",
+            "score": 15,
+            "max": 15,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 70.79499816894531,
+              "quotePrice": 70.79499816894531,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "bars",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "quoteAgeMs": 0,
+              "maxQuoteAgeMs": 5000,
+              "quoteFutureToleranceMs": 5000,
+              "barAgeMs": 300000,
+              "maxBarAgeMs": 900000,
+              "intervalMs": 300000,
+              "latestClose": 70.79499816894531,
+              "quotePrice": 70.79499816894531,
+              "divergencePct": 0,
+              "maxDivergencePct": 10
+            }
+          },
+          {
+            "name": "momentumSetupGates",
+            "score": 0,
+            "max": 0,
+            "reasons": [
+              "MOMENTUM_CHASE_TOO_FAR",
+              "MOMENTUM_STRUCTURAL_STOP_UNAVAILABLE"
+            ],
+            "evidence": {
+              "setup": "MICRO_PULLBACK",
+              "highOfDay": 70.87000274658203,
+              "highOfDayAgeMs": 900000,
+              "vwap": 70.03326425287702,
+              "failedBreakout": false,
+              "signalPrice": 70.79499816894531,
+              "askPrice": null,
+              "signalAgeMs": 0,
+              "maxSignalAgeMs": 90000,
+              "patternLow": 70.76000213623047,
+              "stopDistance": 0.7617339160682945,
+              "atr14": 0.08642850603376116,
+              "interval": "5m"
+            }
+          },
+          {
+            "name": "planPrices",
+            "score": 20,
+            "max": 20,
+            "reasons": [],
+            "evidence": {
+              "atr14": 0.08642850603376116,
+              "riskDistance": 0.7617339160682945,
+              "rewardDistance": 1.523467832136589,
+              "stopAtrMultiple": 8.81345693712144,
+              "rewardRisk": 2,
+              "minStopAtrMultiple": 1,
+              "maxStopAtrMultiple": 100,
+              "minStopBps": 20,
+              "minRewardBps": 20,
+              "minRewardRisk": 2,
+              "lateVwapReclaimDistance": 0.17698749542236328,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "mandatePrice",
+            "score": 0,
+            "max": 10,
+            "reasons": [
+              "Entry price is outside mandate"
+            ]
+          },
+          {
+            "name": "liquidity",
+            "score": 10,
+            "max": 10,
+            "reasons": [],
+            "evidence": {
+              "historyCount": 64,
+              "completedHistoryCount": 63,
+              "requiredCount": 20,
+              "windowCount": 20,
+              "advShares": 2321200,
+              "medianDollarVolumeCad": 142970843.79844666,
+              "minAdvShares": 300000,
+              "minMedianDollarVolumeCad": 5000000
+            }
+          },
+          {
+            "name": "spread",
+            "score": 5,
+            "max": 5,
+            "reasons": [],
+            "evidence": {
+              "status": "MISSING",
+              "midpoint": null,
+              "spreadBps": null,
+              "bidPrice": null,
+              "askPrice": null,
+              "maxSpreadBps": 100,
+              "executionContext": "PAPER",
+              "profileAllowsMissingSpread": true,
+              "missingSpreadAllowed": true,
+              "comparisonTolerance": 1e-9
+            }
+          },
+          {
+            "name": "session",
+            "score": 0,
+            "max": 5,
+            "reasons": [
+              "Entry is outside the configured entry session or at/after forced-exit cutoff"
+            ]
+          }
+        ],
+        "marketData": {
+          "passed": true,
+          "reasons": [],
+          "evidence": {
+            "quoteAgeMs": 0,
+            "maxQuoteAgeMs": 5000,
+            "quoteFutureToleranceMs": 5000,
+            "barAgeMs": 300000,
+            "maxBarAgeMs": 900000,
+            "intervalMs": 300000,
+            "latestClose": 70.79499816894531,
+            "quotePrice": 70.79499816894531,
+            "divergencePct": 0,
+            "maxDivergencePct": 10
+          }
+        }
+      },
+      "allocationPreview": null,
+      "volumeSurge": {
+        "currentVolume": 90609,
+        "sampleCount": 12,
+        "medianVolume": 11842.5,
+        "relativeVolume": 7.651171627612413,
+        "requiredBars": 12,
+        "minimumRelativeVolume": 4.5,
+        "interval": "5m",
+        "status": "CONFIRMED",
+        "reasonCode": null
+      },
+      "momentumEvidence": {
+        "lane": "BLOCKED",
+        "reasonCode": "NEWS_UNAVAILABLE",
+        "catalystPresent": null,
+        "floatShares": null,
+        "floatDisagreementRatio": null,
+        "newsSource": null,
+        "newsAsOf": null,
+        "primaryFloatSource": null,
+        "primaryFloatAsOf": null,
+        "secondaryFloatSource": null,
+        "secondaryFloatAsOf": null
+      },
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 75,
+      "barTime": "2026-10-16T19:45:00.000Z",
+      "decision": "WAIT",
+      "close": 70.75,
+      "visibleBars": 76,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792179600,
+        "barIndex": 1575,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 70.69,
+          "fvgHigh": 70.77,
+          "fvgSize": 0.08,
+          "fvgStartIndex": 1572,
+          "fvgEndIndex": 1574,
+          "formationBarIndex": 1574,
+          "barsSinceFormation": 1,
+          "vwap": 70.03326425287702,
+          "failedBreakout": false,
+          "signalPrice": 70.79499816894531,
+          "patternLow": 70.76000213623047
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 76,
+      "barTime": "2026-10-16T19:50:00.000Z",
+      "decision": "WAIT",
+      "close": 70.81999969482422,
+      "visibleBars": 77,
+      "positionState": "FLAT",
+      "reasons": [
+        "STALE_SIGNAL"
+      ],
+      "signal": {
+        "id": "fvg_retrace_bullish",
+        "direction": "in",
+        "time": 1792179600,
+        "barIndex": 1575,
+        "strength": "strong",
+        "confidence": 90,
+        "reasons": [
+          "Price first entered active bullish FVG zone for retracement entry"
+        ],
+        "evidence": {
+          "fvgLow": 70.69,
+          "fvgHigh": 70.77,
+          "fvgSize": 0.08,
+          "fvgStartIndex": 1572,
+          "fvgEndIndex": 1574,
+          "formationBarIndex": 1574,
+          "barsSinceFormation": 1,
+          "vwap": 70.03326425287702,
+          "failedBreakout": false,
+          "signalPrice": 70.79499816894531,
+          "patternLow": 70.76000213623047
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    },
+    {
+      "index": 77,
+      "barTime": "2026-10-16T19:55:00.000Z",
+      "decision": "WATCH",
+      "close": 70.83000183105469,
+      "visibleBars": 78,
+      "positionState": "FLAT",
+      "reasons": [
+        "OUT_SIGNAL_VETO"
+      ],
+      "signal": {
+        "id": "liquidity_sweep_bearish",
+        "direction": "out",
+        "time": 1792180500,
+        "barIndex": 1578,
+        "strength": "confirmed",
+        "confidence": 60,
+        "reasons": [
+          "Bearish liquidity sweep of recent swing high lost close"
+        ],
+        "evidence": {
+          "swingHigh": 70.87,
+          "sweepDepth": 0.01,
+          "sweepDepthAtr": 0.1007,
+          "maxDepthAtr": 0.55,
+          "atr": 0.0993,
+          "swingLookback": 10,
+          "vwap": 70.14216955542133,
+          "failedBreakout": false,
+          "signalPrice": 70.83000183105469,
+          "patternLow": 70.77999877929688
+        }
+      },
+      "quality": null,
+      "allocationPreview": null,
+      "volumeSurge": null,
+      "momentumEvidence": null,
+      "trade": null,
+      "realizedPnl": "0.0000",
+      "unrealizedPnl": "0.0000",
+      "cash": "100000.0000",
+      "equity": "100000.0000"
+    }
+  ],
+  "trades": [],
+  "summary": {
+    "barsProcessed": 78,
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "realizedPnl": "0.0000",
+    "unrealizedPnl": "0.0000",
+    "endingCash": "100000.0000",
+    "endingEquity": "100000.0000",
+    "rejectedEntries": 3,
+    "studies": {
+      "pattern": [],
+      "lane": [],
+      "timeBucket": [],
+      "exitType": [],
+      "blockedOutcomes": {
+        "evaluated": 0,
+        "wouldWin": 0,
+        "wouldLose": 0,
+        "unresolved": 3,
+        "ambiguityResolvedStopFirst": 0
+      },
+      "unavailable": [
+        "FLOAT_AUDIT",
+        "CHASE_STUDY",
+        "STOP_RULE_STUDY",
+        "MARKET_REGIME",
+        "OBSERVED_QUOTE_AGE",
+        "CAP_BINDING",
+        "NEWS_LANE_CLASSIFICATION"
+      ]
+    },
+    "verdict": "INCONCLUSIVE_SAMPLE"
+  }
+}

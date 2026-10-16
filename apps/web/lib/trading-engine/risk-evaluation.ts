@@ -71,6 +71,10 @@ export function evaluateRiskDecision(input: RiskEvaluationInput | unknown): Risk
     addReason(reasons, RISK_REJECTION_REASON_CODES.staleInputs);
   }
 
+  if ((controls.stoppedSymbols ?? []).some((symbol) => symbol.toUpperCase() === candidate.symbol.toUpperCase())) {
+    addReason(reasons, RISK_REJECTION_REASON_CODES.symbolStoppedForSession);
+  }
+
   const equity = decimal(account.equity);
   const cashAvailable = decimal(account.cashAvailable);
   const entryPrice = decimal(proposedTrade.entryPrice);

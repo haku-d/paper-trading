@@ -4,11 +4,12 @@
  *
  * Usage:
  *   pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts \
- *     --profile=DEFAULT --symbol=SHOP.TO,BB.TO --date=2026-09-15 --balance=100000 --json
+ *     --profile=ROSS_CAMERON_TSX_MOMENTUM --symbol=SHOP.TO --dateFrom=2026-09-15 --dateTo=2026-09-17 --balance=100000 --json
  *
  * Notes:
  * - Uses autonomous entry-interval chart candidate signals directly.
- * - Does not run shadow/rules analysis and does not fetch news.
+ * - The v3 mode enforces TSX (.TO) symbols and compares each completed bar's volume with the median of the prior 12 completed bars in the same session.
+ * - v3 replay is currently price-action/intraday-volume-surge-only, not full strategy validation: historical news/float, execution costs, and portfolio-level max-position ranking are not modeled.
  * - No DB writes. The result is computed in-process and printed to stdout.
  * - Exit codes: 0 = success, 1 = invalid arguments, 2 = engine/runtime error.
  */

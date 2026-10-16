@@ -130,7 +130,10 @@ export async function findUnprotectedPositionIssues(input: {
   accountId: string;
   toleranceQty?: Decimal | string | number;
 }): Promise<ReconciliationIssue[]> {
-  const rows = await findUnprotectedOpenTrades({ toleranceQty: input.toleranceQty ?? 0 });
+  const rows = await findUnprotectedOpenTrades({
+    accountId: input.accountId,
+    toleranceQty: input.toleranceQty ?? 0,
+  });
   return rows.map((row) => ({
     type: "UNPROTECTED_POSITION",
     severity: "page",

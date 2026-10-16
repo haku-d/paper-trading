@@ -1020,6 +1020,30 @@ describe("SimulatedFillEngine", () => {
       });
     });
 
+    it("preserves momentum exit reason tags through simulated fills", async () => {
+      const account = makeAccount({ slippageBps: 0 });
+      const order = makeOrder({
+        orderType: "MARKET",
+        side: "SELL",
+        qty: new Decimal("5"),
+        status: "OPEN",
+        statusMessage: "momentum_exit:spike_sell",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...order, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ symbol: "AAPL", price: 150, volume: 10_000 }]);
+      const txMock = setupTransactionMock(makePosition({ quantity: new Decimal("5") }));
+
+      await engine.processPendingOrders();
+
+      expect(txMock.order.update).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: "order-1" },
+        data: expect.objectContaining({
+          status: "FILLED",
+          statusMessage: "momentum_exit:spike_sell",
+        }),
+      }));
+    });
+
     it("partially fills when simulated available volume is smaller than order quantity", async () => {
       const account = makeAccount({ slippageBps: 0 });
       const order = makeOrder({
@@ -1089,6 +1113,27 @@ describe("SimulatedFillEngine", () => {
       expect(prismaMock.$transaction).toHaveBeenCalledOnce();
       const fillArg = txMock.fill.create.mock.calls[0][0].data;
       expect(new Decimal(fillArg.price).toFixed(4)).toBe("150.0000");
+    });
+
+    it("leaves a protective stop untouched and logs a halt only once per symbol", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const account = makeAccount();
+      const stopOrder = makeOrder({
+        orderType: "STOP",
+        side: "SELL",
+        stopPrice: new Decimal("145"),
+        qty: new Decimal("5"),
+        status: "OPEN",
+      });
+      prismaMock.order.findMany.mockResolvedValue([{ ...stopOrder, account }]);
+      mdsMock.getQuotes.mockResolvedValue([{ ...makeQuote("AAPL", 140), marketState: "HALTED" }]);
+
+      await engine.processPendingOrders();
+      await engine.processPendingOrders();
+
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.order.update).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
     });
 
     it("does NOT fill LIMIT BUY when currentPrice > limitPrice", async () => {
@@ -1319,6 +1364,37 @@ describe("SimulatedFillEngine", () => {
       );
 
       errSpy.mockRestore();
+    });
+  });
+
+  // ── timeoutUnfilledEntryOrders ────────────────────────────────────────────
+
+  describe("timeoutUnfilledEntryOrders", () => {
+    it("cancels only overdue, wholly unfilled autonomous entry orders", async () => {
+      const now = new Date("2026-10-15T15:00:20.000Z");
+      const overdueOrder = makeOrder({
+        submittedAt: new Date(now.getTime() - 10_001),
+        reservedCash: new Decimal("100"),
+      });
+      const txMock = setupTransactionMock();
+      prismaMock.order.findMany.mockResolvedValue([overdueOrder]);
+      findLegRoleMock.mockResolvedValueOnce("ENTRY");
+
+      await expect(engine.timeoutUnfilledEntryOrders({ now, timeoutMs: 10_000 })).resolves.toBe(1);
+
+      expect(txMock.order.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ id: overdueOrder.id, filledQty: new Decimal(0) }),
+        data: expect.objectContaining({ status: "CANCELED", canceledAt: now }),
+      }));
+    });
+
+    it("does not cancel partially filled entry orders", async () => {
+      const now = new Date("2026-10-15T15:00:20.000Z");
+      prismaMock.order.findMany.mockResolvedValue([]);
+
+      await expect(engine.timeoutUnfilledEntryOrders({ now, timeoutMs: 10_000 })).resolves.toBe(0);
+
+      expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
     });
   });
 

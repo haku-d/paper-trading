@@ -555,6 +555,64 @@ export function tradeCandidateSettingsToDetectorOptions(
   };
 }
 
+function torontoSessionDayKey(time: number): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(time * 1000));
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+/** Adds the bar-derived evidence required by the v3 gate without inventing a VWAP when no regular-session volume exists. */
+export function enrichMomentumSignalEvidence(
+  bars: readonly Bar[],
+  signals: readonly TradeCandidateSignal[],
+): TradeCandidateSignal[] {
+  const sessionVwapCache = new Map<number, number | null>();
+  const getSessionVwap = (time: number): number | null => {
+    const dayKey = torontoSessionDayKey(time);
+    if (sessionVwapCache.has(time)) return sessionVwapCache.get(time)!;
+    const regularSessionBars = bars.filter((bar) => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Toronto",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(bar.time * 1000));
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      const minuteOfDay = Number(values.hour) * 60 + Number(values.minute);
+      return bar.time <= time && torontoSessionDayKey(bar.time) === dayKey && minuteOfDay >= 9 * 60 + 30 && minuteOfDay < 16 * 60;
+    });
+    const totalVolume = regularSessionBars.reduce((sum, bar) => sum + bar.volume, 0);
+    const vwap = totalVolume > 0
+      ? regularSessionBars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0) / totalVolume
+      : null;
+    sessionVwapCache.set(time, vwap);
+    return vwap;
+  };
+
+  return signals.map((signal) => {
+    const signalBar = bars[signal.barIndex];
+    const sweepBarIndex = signal.evidence.sweepBarIndex;
+    const patternBar = typeof sweepBarIndex === "number" && Number.isInteger(sweepBarIndex)
+      ? bars[sweepBarIndex]
+      : signalBar;
+    return {
+      ...signal,
+      evidence: {
+        ...signal.evidence,
+        vwap: getSessionVwap(signal.time),
+        failedBreakout: false,
+        signalPrice: signalBar?.close ?? null,
+        patternLow: patternBar?.low ?? null,
+      },
+    };
+  });
+}
+
 function addSignal(
   signals: TradeCandidateSignal[],
   enabled: Set<TradeCandidateMarkerId>,
@@ -1027,5 +1085,8 @@ export function detectTradeCandidateSignals(
     left.id.localeCompare(right.id)
   );
 
-  return dedupeByDirectionTransition(sorted, options.signalCooldownBars);
+  return enrichMomentumSignalEvidence(
+    bars,
+    dedupeByDirectionTransition(sorted, options.signalCooldownBars),
+  );
 }

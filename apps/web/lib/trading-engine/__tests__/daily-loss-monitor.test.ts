@@ -19,6 +19,7 @@ vi.mock("@/lib/market-data/market-data-service", () => ({
 import { prisma } from "@/lib/db";
 import { marketDataService } from "@/lib/market-data/market-data-service";
 import { ENGINE_DAILY_LOSS_LIMIT_EXCEEDED, monitorAccountDailyLoss } from "../daily-loss-monitor";
+import { ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "../trading-profile";
 
 const prismaMock = vi.mocked(prisma);
 const marketDataMock = vi.mocked(marketDataService);
@@ -56,6 +57,25 @@ describe("monitorAccountDailyLoss", () => {
       accountId: "missing",
       reason: "ACCOUNT_NOT_FOUND",
     });
+  });
+
+  it("uses the v3 profile's 3% daily-loss threshold by default", async () => {
+    accountFindUniqueMock.mockResolvedValue({
+      id: "acct-1",
+      cashBalance: new Decimal("97000.0000"),
+      initialBalance: new Decimal("100000.0000"),
+    });
+
+    const result = await monitorAccountDailyLoss({
+      accountId: "acct-1",
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      now: new Date("2026-01-15T15:00:00.000Z"),
+    });
+
+    expect(result).toMatchObject({ outcome: "HALTED", thresholdPercent: 3, lossPercent: 3 });
+    expect(killSwitchCreateMock).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ reasonCode: ENGINE_DAILY_LOSS_LIMIT_EXCEEDED }),
+    }));
   });
 
   it("does not halt below the configured daily loss threshold", async () => {

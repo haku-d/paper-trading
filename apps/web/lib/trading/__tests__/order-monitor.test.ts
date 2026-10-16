@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const isXtseMarketOpenMock = vi.hoisted(() => vi.fn(() => true));
+const orderMonitorMocks = vi.hoisted(() => ({
+  isXtseMarketOpen: vi.fn(() => true),
+  accountFindUnique: vi.fn(),
+  tradingProfileFindFirst: vi.fn(),
+}));
+const isXtseMarketOpenMock = orderMonitorMocks.isXtseMarketOpen;
 
 vi.mock("@/lib/trading/order-dispatcher", () => ({
   orderDispatcher: {
@@ -10,7 +15,9 @@ vi.mock("@/lib/trading/order-dispatcher", () => ({
 
 vi.mock("@/lib/trading/fill-engine", () => ({
   fillEngine: {
+    setCommissionConfig: vi.fn(),
     processPendingOrders: vi.fn(),
+    timeoutUnfilledEntryOrders: vi.fn(),
     expireDayOrders: vi.fn(),
   },
 }));
@@ -19,25 +26,37 @@ vi.mock("@/lib/trading-engine/autonomous-fill-reconciler", () => ({
   reconcileAutonomousPaperFills: vi.fn().mockResolvedValue(0),
 }));
 
+vi.mock("@/lib/trading-engine/paper-account-reconciliation", () => ({
+  reconcilePaperAccountState: vi.fn().mockResolvedValue({ issueCount: 0, paused: false }),
+}));
+
+vi.mock("@/lib/trading-engine/momentum-exit-manager", () => ({
+  runMomentumStopProtection: vi.fn().mockResolvedValue(0),
+}));
+
 vi.mock("@/lib/trading-engine/observation-window", () => ({
   runObservationWindowSweep: vi.fn().mockResolvedValue({ sweptCount: 0, extendedCount: 0, tradeIds: [], exitOrderIds: [] }),
 }));
 
 vi.mock("@/lib/trading-engine/xtse-calendar", () => ({
+  getXtseSession: vi.fn(() => ({ forcedExitAt: null })),
   isXtseMarketOpen: isXtseMarketOpenMock,
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    account: { findUnique: vi.fn() },
-    tradingProfile: { findFirst: vi.fn() },
+    account: { findUnique: orderMonitorMocks.accountFindUnique },
+    tradingProfile: { findFirst: orderMonitorMocks.tradingProfileFindFirst },
   },
 }));
 
 import { orderDispatcher } from "@/lib/trading/order-dispatcher";
 import { fillEngine } from "@/lib/trading/fill-engine";
 import { reconcileAutonomousPaperFills } from "@/lib/trading-engine/autonomous-fill-reconciler";
+import { reconcilePaperAccountState } from "@/lib/trading-engine/paper-account-reconciliation";
 import { runObservationWindowSweep } from "@/lib/trading-engine/observation-window";
+import { runMomentumStopProtection } from "@/lib/trading-engine/momentum-exit-manager";
+import { ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "@/lib/trading-engine/trading-profile";
 
 type OrderMonitorModule = typeof import("@/lib/trading/order-monitor");
 
@@ -47,14 +66,22 @@ describe("order-monitor", () => {
     processPendingNewOrders: ReturnType<typeof vi.fn>;
   };
   const fillEngineMock = fillEngine as unknown as {
+    setCommissionConfig: ReturnType<typeof vi.fn>;
     processPendingOrders: ReturnType<typeof vi.fn>;
+    timeoutUnfilledEntryOrders: ReturnType<typeof vi.fn>;
     expireDayOrders: ReturnType<typeof vi.fn>;
   };
   const reconcileFillsMock = vi.mocked(reconcileAutonomousPaperFills);
+  const paperReconciliationMock = vi.mocked(reconcilePaperAccountState);
   const observationWindowMock = vi.mocked(runObservationWindowSweep);
+  const momentumStopProtectionMock = vi.mocked(runMomentumStopProtection);
 
   beforeEach(() => {
     isXtseMarketOpenMock.mockReturnValue(true);
+    orderMonitorMocks.accountFindUnique.mockResolvedValue({ userId: "user-1" });
+    orderMonitorMocks.tradingProfileFindFirst.mockResolvedValue({
+      activeVersion: { config: ROSS_CAMERON_TSX_MOMENTUM_PROFILE },
+    });
   });
 
   beforeEach(async () => {
@@ -80,9 +107,11 @@ describe("order-monitor", () => {
       "[OrderMonitor] Starting — polling every 5 s",
     );
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: undefined });
+    expect(paperReconciliationMock).not.toHaveBeenCalled();
     expect(observationWindowMock).toHaveBeenCalledWith(expect.objectContaining({ accountId: undefined }));
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledTimes(1);
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: undefined });
+    expect(fillEngineMock.timeoutUnfilledEntryOrders).toHaveBeenCalledWith({ accountId: undefined });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith(undefined);
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith(undefined);
   });
@@ -92,10 +121,32 @@ describe("order-monitor", () => {
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(reconcileFillsMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
+    expect(paperReconciliationMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(observationWindowMock).toHaveBeenCalledWith(expect.objectContaining({ accountId: "acct-selected" }));
+    expect(momentumStopProtectionMock).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(orderDispatcherMock.processPendingNewOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
+    expect(fillEngineMock.timeoutUnfilledEntryOrders).toHaveBeenCalledWith({ accountId: "acct-selected" });
     expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
     expect(fillEngineMock.expireDayOrders).toHaveBeenCalledWith("acct-selected");
+  });
+
+  it("skips pending-order dispatch when paper reconciliation finds an unprotected trade", async () => {
+    paperReconciliationMock.mockResolvedValueOnce({ issueCount: 1, paused: true });
+
+    await monitor.runOrderMonitorTick({ accountId: "acct-selected" });
+
+    expect(orderDispatcherMock.processPendingNewOrders).not.toHaveBeenCalled();
+    expect(fillEngineMock.processPendingOrders).toHaveBeenCalledWith("acct-selected");
+  });
+
+  it("reconciles the selected paper account on startup and every five minutes", async () => {
+    await monitor.runOrderMonitorTick({ accountId: "acct-selected" });
+    await monitor.runOrderMonitorTick({ accountId: "acct-selected" });
+    expect(paperReconciliationMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await monitor.runOrderMonitorTick({ accountId: "acct-selected" });
+    expect(paperReconciliationMock).toHaveBeenCalledTimes(2);
   });
 
   it("does not create a second interval when already running", async () => {

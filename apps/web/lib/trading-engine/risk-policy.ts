@@ -28,6 +28,7 @@ export const RISK_REJECTION_REASON_CODES = {
   staleInputs: "RISK_STALE_INPUTS",
   killSwitchActive: "RISK_KILL_SWITCH_ACTIVE",
   quantityRoundsToZero: "RISK_QUANTITY_ROUNDS_TO_ZERO",
+  symbolStoppedForSession: "RISK_SYMBOL_STOPPED_FOR_SESSION",
 } as const;
 
 export type RiskRejectionReasonCode = typeof RISK_REJECTION_REASON_CODES[keyof typeof RISK_REJECTION_REASON_CODES];
@@ -79,6 +80,7 @@ export const RiskEvaluationInputSchema = z.object({
   controls: z.object({
     killSwitchActive: z.boolean(),
     inputsStale: z.boolean(),
+    stoppedSymbols: z.array(z.string().min(1)).optional(),
   }).strict(),
   profile: TradingProfileSnapshotSchema,
   asOf: z.string().datetime(),

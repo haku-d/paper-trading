@@ -8,7 +8,8 @@ export type MarketState =
   | "PREPRE"
   | "POST"
   | "POSTPOST"
-  | "CLOSED";
+  | "CLOSED"
+  | "HALTED";
 
 export interface Quote {
   symbol: string;

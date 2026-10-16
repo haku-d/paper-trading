@@ -80,11 +80,12 @@ function fill(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function tradeLeg(role: "ENTRY" | "PROTECTIVE_STOP" | "TARGET") {
+function tradeLeg(role: "ENTRY" | "PROTECTIVE_STOP" | "TARGET" | "TIME_EXIT" | "EMERGENCY_EXIT", statusMessage: string | null = null) {
   return {
     id: `${role.toLowerCase()}-leg`,
     role,
     orderId: role === "ENTRY" ? "entry-order-1" : `${role.toLowerCase()}-order-1`,
+    order: { statusMessage },
     trade: {
       id: "trade-1",
       status: "OPEN",
@@ -105,7 +106,7 @@ function tradeLeg(role: "ENTRY" | "PROTECTIVE_STOP" | "TARGET") {
       orderLegs: [
         {
           role: "ENTRY",
-          order: { qty: new Decimal("5"), filledQty: new Decimal("5"), status: "FILLED" },
+          order: { qty: new Decimal("5"), filledQty: new Decimal("5"), filledAvgPrice: new Decimal("10"), status: "FILLED" },
         },
         { role: "PROTECTIVE_STOP", order: null },
         { role: "TARGET", order: null },
@@ -185,7 +186,7 @@ describe("autonomous fill reconciliation", () => {
     expect(mocks.closeAutonomousPaperTrade).toHaveBeenCalledWith(expect.objectContaining({
       tradeId: "trade-1",
       filledExitOrderId: "target-order-1",
-      exitReason: "target",
+      exitReason: "target_2R",
       reservationId: "reservation-1",
       sessionId: "session-1",
       positionQty: new Decimal("5"),
@@ -193,6 +194,28 @@ describe("autonomous fill reconciliation", () => {
     }));
     expect(mocks.attachProtectionForEntryFill).not.toHaveBeenCalled();
     expect(mocks.consumeRiskReservation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["PROTECTIVE_STOP", "momentum_exit:profit_lock", "profit_lock"],
+    ["EMERGENCY_EXIT", "momentum_exit:spike_sell", "spike_sell"],
+    ["TIME_EXIT", "momentum_exit:flatten_1350", "flatten_1350"],
+  ] as const)("persists the %s strategy exit tag from its order", async (role, statusMessage, expectedReason) => {
+    const exitLeg = tradeLeg(role, statusMessage);
+    const exitFill = fill({
+      id: `exit-fill-${expectedReason}`,
+      orderId: exitLeg.orderId,
+      side: "SELL",
+    });
+    mocks.fillFindMany.mockResolvedValue([exitFill]);
+    mocks.tradeOrderLegFindFirst.mockResolvedValue(exitLeg);
+    mocks.positionFindUnique.mockResolvedValue(null);
+
+    await reconcileAutonomousPaperFills({ accountId: "account-1" });
+
+    expect(mocks.closeAutonomousPaperTrade).toHaveBeenCalledWith(expect.objectContaining({
+      exitReason: expectedReason,
+    }));
   });
 
   it("attributes a partial exit fill without closing the trade or releasing risk", async () => {
@@ -228,7 +251,7 @@ describe("autonomous fill reconciliation", () => {
       reservationId: "reservation-1",
       accountId: "account-1",
       sessionId: "session-1",
-      reason: "trade-target",
+      reason: "trade-target_2R",
     }));
     expect(mocks.attributeFillToTrade).toHaveBeenCalledWith({ fill: targetFill });
   });

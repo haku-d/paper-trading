@@ -57,6 +57,7 @@ async function reconcileFill(fill: FillWithOrder): Promise<boolean> {
   const leg = await prisma.tradeOrderLeg.findFirst({
     where: { orderId: fill.orderId },
     include: {
+      order: { select: { statusMessage: true } },
       trade: {
         include: {
           plan: {
@@ -156,7 +157,7 @@ async function reconcileFill(fill: FillWithOrder): Promise<boolean> {
   const closeResult = await closeAutonomousPaperTrade({
     tradeId: trade.id,
     filledExitOrderId: fill.orderId,
-    exitReason: exitReason(leg.role),
+    exitReason: exitReason(leg, trade),
     reservationId: reservation.id,
     accountId: fill.order.accountId,
     userId: plan.account.userId,
@@ -182,7 +183,7 @@ async function reconcileFill(fill: FillWithOrder): Promise<boolean> {
       sessionId: reservation.sessionId,
       riskAmount: reservation.riskAmount,
       cashAmount: reservation.cashAmount,
-        reason: `trade-${exitReason(leg.role)}`,
+        reason: `trade-${exitReason(leg, trade)}`,
         now: fill.filledAt,
       });
     }
@@ -195,9 +196,39 @@ function isExitRole(role: OrderLegRole): boolean {
   return role === "PROTECTIVE_STOP" || role === "TARGET" || role === "TIME_EXIT" || role === "EMERGENCY_EXIT";
 }
 
-function exitReason(role: Exclude<OrderLegRole, "ENTRY">): "stop" | "target" |"time" | "emergency" {
-  if (role === "PROTECTIVE_STOP") return "stop";
-  if (role === "TARGET") return "target";
-  if (role === "TIME_EXIT") return "time";
+type MomentumExitReason = "stop" | "profit_lock" | "target" | "target_2R" | "time" | "spike_sell" | "flatten_1350" | "emergency" | "reconciliation" | "error/halt";
+
+function jsonPrice(value: unknown, key: string): Decimal | null {
+  if (!value || typeof value !== "object" || !(key in value)) return null;
+  const field = (value as Record<string, unknown>)[key];
+  if (typeof field !== "string" && typeof field !== "number") return null;
+  const price = new Decimal(field);
+  return price.gt(0) ? price : null;
+}
+
+function isTwoRiskTarget(trade: {
+  plan: { protectiveStop: unknown; targetOrder: unknown };
+  orderLegs: Array<{ role: string; order: { filledAvgPrice?: Decimal | null } | null }>;
+}): boolean {
+  const entry = trade.orderLegs.find((candidate) => candidate.role === "ENTRY")?.order?.filledAvgPrice;
+  const stop = jsonPrice(trade.plan.protectiveStop, "stopPrice");
+  const target = jsonPrice(trade.plan.targetOrder, "limitPrice");
+  if (!entry || !stop || !target) return false;
+  const risk = new Decimal(entry).sub(stop);
+  if (risk.lte(0)) return false;
+  return target.sub(entry).div(risk).toDecimalPlaces(2).equals(new Decimal("2.00"));
+}
+
+function exitReason(
+  leg: { role: OrderLegRole; order?: { statusMessage?: string | null } | null },
+  trade: Parameters<typeof isTwoRiskTarget>[0],
+): MomentumExitReason {
+  const marker = leg.order?.statusMessage?.match(/^momentum_exit:(.+)$/)?.[1];
+  if (marker === "profit_lock" || marker === "spike_sell" || marker === "flatten_1350" || marker === "error/halt") {
+    return marker;
+  }
+  if (leg.role === "PROTECTIVE_STOP") return "stop";
+  if (leg.role === "TARGET") return isTwoRiskTarget(trade) ? "target_2R" : "target";
+  if (leg.role === "TIME_EXIT") return "time";
   return "emergency";
 }

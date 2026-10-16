@@ -63,6 +63,20 @@ describe("account scheduled tasks", () => {
     });
   });
 
+  it("stores explicit pre-market preparation opt-in in the scanner task payload", async () => {
+    await ensureAccountExecutionTasks({
+      userId: "user-1",
+      accountId: "acct-1",
+      autonomousPaperEngine: true,
+      prepareWatchlistBeforeOpen: true,
+    });
+
+    expect(ensureRecurringTaskMock).toHaveBeenCalledWith(expect.objectContaining({
+      type: "account.watchlist-scan.tick",
+      payload: { autonomousPaperEngine: true, prepareWatchlistBeforeOpen: true },
+    }));
+  });
+
   it("does not create watchlist scanner tasks during default worker reconciliation", async () => {
     findManyMock.mockResolvedValue([{ id: "acct-1", userId: "user-1", mode: "SANDBOX" }] as never);
 

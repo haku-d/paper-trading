@@ -129,6 +129,8 @@ function describeFillLatency(submittedAt: Date, filledAt: Date): string {
 // ─── Fill Engine ─────────────────────────────────────
 
 export class SimulatedFillEngine {
+  private readonly haltedSymbols = new Set<string>();
+
   /**
    * Commission configuration applied to every fill. Updated by the order
    * monitor each poll from the active trading profile's `risk.commissionPerShare`
@@ -368,7 +370,9 @@ export class SimulatedFillEngine {
           filledAt: fullyFilled ? now : null,
           reservedCash: fullyFilled ? new Decimal(0) : isBuy ? Decimal.max(new Decimal(0), new Decimal(order.reservedCash ?? 0).sub(tradeAmount.add(commissionAmount))) : order.reservedCash,
           reservedQty: fullyFilled ? new Decimal(0) : isBuy ? order.reservedQty : Decimal.max(new Decimal(0), new Decimal(order.reservedQty ?? 0).sub(fillQty)),
-          statusMessage: describeFillLatency(order.submittedAt, now),
+          statusMessage: order.statusMessage?.startsWith("momentum_exit:")
+            ? order.statusMessage
+            : describeFillLatency(order.submittedAt, now),
         },
       });
 
@@ -576,6 +580,17 @@ export class SimulatedFillEngine {
 
       const quote = quoteMap.get(order.symbol);
       if (!quote) continue;
+      if (quote.marketState === "HALTED") {
+        if (!this.haltedSymbols.has(order.symbol)) {
+          console.warn("[FillEngine] Trading halt detected; leaving pending orders unchanged", {
+            symbol: order.symbol,
+            accountId: order.accountId,
+          });
+          this.haltedSymbols.add(order.symbol);
+        }
+        continue;
+      }
+      this.haltedSymbols.delete(order.symbol);
 
       const fillPrice = this._checkFillCondition(order, quote);
       if (fillPrice === null) continue;
@@ -600,6 +615,47 @@ export class SimulatedFillEngine {
         console.error(`[FillEngine] Failed to fill order ${order.id}:`, err);
       }
     }
+  }
+
+  /** Cancels stale autonomous entry orders only when they have no fills. */
+  async timeoutUnfilledEntryOrders(input: {
+    accountId?: string;
+    now?: Date;
+    timeoutMs?: number;
+  } = {}): Promise<number> {
+    const now = input.now ?? new Date();
+    const cutoff = new Date(now.getTime() - (input.timeoutMs ?? 10_000));
+    const orders = await prisma.order.findMany({
+      where: {
+        ...(input.accountId ? { accountId: input.accountId } : {}),
+        side: "BUY",
+        status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN"] },
+        filledQty: new Decimal(0),
+        submittedAt: { lte: cutoff },
+        account: { mode: "SANDBOX" },
+      },
+    });
+
+    let canceledCount = 0;
+    for (const order of orders) {
+      if (await findTradeOrderLegRole(order.id) !== "ENTRY") continue;
+      const canceled = await prisma.$transaction(async (tx) => {
+        const result = await tx.order.updateMany({
+          where: {
+            id: order.id,
+            ...(input.accountId ? { accountId: input.accountId } : {}),
+            status: { in: ["PENDING_NEW", "ACCEPTED", "OPEN"] },
+            filledQty: new Decimal(0),
+          },
+          data: { status: "CANCELED", canceledAt: now },
+        });
+        if (result.count !== 1) return false;
+        await releaseOrderReservation(order, tx);
+        return true;
+      });
+      if (canceled) canceledCount += 1;
+    }
+    return canceledCount;
   }
 
   /**

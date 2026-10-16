@@ -5,6 +5,7 @@ import {
   isXtseDayOrderExpiryTime,
   isXtseEntryWindowOpen,
   isXtseMarketOpen,
+  isXtsePreMarketPreparationWindow,
   type Clock,
 } from "@/lib/trading-engine/xtse-calendar";
 
@@ -23,6 +24,14 @@ describe("XTSE calendar", () => {
     expect(session.openAt?.toISOString()).toBe("2026-01-15T14:30:00.000Z");
     expect(session.closeAt?.toISOString()).toBe("2026-01-15T21:00:00.000Z");
     expect(isXtseMarketOpen(clock)).toBe(true);
+  });
+
+  it("allows watchlist preparation only during the 09:00-09:30 Toronto pre-market window", () => {
+    expect(isXtsePreMarketPreparationWindow(fixedClock("2026-01-15T14:00:00.000Z"))).toBe(true); // 09:00 EST
+    expect(isXtsePreMarketPreparationWindow(fixedClock("2026-01-15T14:29:59.000Z"))).toBe(true); // 09:29 EST
+    expect(isXtsePreMarketPreparationWindow(fixedClock("2026-01-15T14:30:00.000Z"))).toBe(false); // 09:30 EST
+    expect(isXtsePreMarketPreparationWindow(fixedClock("2026-01-15T13:59:59.000Z"))).toBe(false); // 08:59 EST
+    expect(isXtsePreMarketPreparationWindow(fixedClock("2026-01-17T14:00:00.000Z"))).toBe(false); // Saturday
   });
 
   it("handles daylight-saving time without changing local session hours", () => {

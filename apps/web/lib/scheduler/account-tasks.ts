@@ -29,6 +29,7 @@ export async function ensureAccountExecutionTasks(input: {
   autonomousPaperEngine?: boolean;
   autonomousPaperStartTime?: string;
   autonomousPaperStartTimezone?: string;
+  prepareWatchlistBeforeOpen?: boolean;
   runAt?: Date;
 }) {
   const orderDispatch = input.orderDispatch ?? true;
@@ -69,6 +70,7 @@ export async function ensureAccountExecutionTasks(input: {
         autonomousPaperEngine: Boolean(input.autonomousPaperEngine),
         ...(input.autonomousPaperStartTime ? { autonomousPaperStartTime: input.autonomousPaperStartTime } : {}),
         ...(input.autonomousPaperStartTimezone ? { autonomousPaperStartTimezone: input.autonomousPaperStartTimezone } : {}),
+        ...(input.prepareWatchlistBeforeOpen ? { prepareWatchlistBeforeOpen: true } : {}),
       }
       : null,
     runAt: input.runAt,

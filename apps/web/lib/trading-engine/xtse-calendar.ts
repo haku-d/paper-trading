@@ -288,6 +288,16 @@ export function isXtseMarketOpen(clock: Clock = systemClock): boolean {
   return getXtseSession(clock).isOpen;
 }
 
+export function isXtsePreMarketPreparationWindow(clock: Clock = systemClock): boolean {
+  const now = clock.now();
+  const session = getXtseSession(now);
+  if (!session.isMarketDay || session.isOpen) return false;
+
+  const parts = getZonedParts(now);
+  const currentMinute = minutesSinceMidnight(parts);
+  return currentMinute >= 9 * 60 && currentMinute < 9 * 60 + 30;
+}
+
 export function isXtseEntryWindowOpen(
   clock: Clock = systemClock,
   window: {

@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
       create: vi.fn(),
       updateMany: vi.fn(),
     },
+    position: { findMany: vi.fn() },
   },
 }));
 
@@ -54,6 +55,7 @@ const prismaMock = prisma as unknown as {
     create: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
   };
+  position: { findMany: ReturnType<typeof vi.fn> };
 };
 
 const now = new Date("2026-09-06T14:00:00.000Z");
@@ -107,6 +109,7 @@ describe("risk reservations", () => {
     vi.clearAllMocks();
     prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
     prismaMock.engineKillSwitch.findMany.mockResolvedValue([]);
+    prismaMock.position.findMany.mockResolvedValue([]);
     prismaMock.riskReservation.findUnique.mockResolvedValue(null);
     prismaMock.riskReservation.findMany.mockResolvedValue([]);
     prismaMock.riskReservation.create.mockResolvedValue(reservation);
@@ -162,6 +165,21 @@ describe("risk reservations", () => {
     expect(result).toEqual({ outcome: "RESERVED", reservation, created: false });
     expect(prismaMock.riskReservation.create).not.toHaveBeenCalled();
     expect(prismaMock.dailyRiskState.upsert).not.toHaveBeenCalled();
+  });
+
+  it("enforces max open positions while holding the account reservation lock", async () => {
+    prismaMock.riskReservation.findMany.mockResolvedValue([{ ...reservation, symbol: "RY.TO" }]);
+
+    const result = await reserveRiskForApprovedDecision({ ...reserveInput(), maxOpenPositions: 1 });
+
+    expect(result).toEqual({
+      outcome: "REJECTED",
+      reasonCodes: [RISK_REJECTION_REASON_CODES.maxPositionsExceeded],
+    });
+    expect(prismaMock.position.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { accountId: "acct-1", quantity: { gt: 0 } },
+    }));
+    expect(prismaMock.riskReservation.create).not.toHaveBeenCalled();
   });
 
   it("blocks reservations while a relevant kill switch is active", async () => {

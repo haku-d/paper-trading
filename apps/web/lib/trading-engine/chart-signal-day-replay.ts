@@ -19,12 +19,24 @@ import {
 } from "./trade-candidate-markers";
 import {
   DEFAULT_TRADING_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID,
   TradingProfileSnapshotSchema,
   type TradingProfileSnapshot,
 } from "./trading-profile";
 import { getXtseSession } from "./xtse-calendar";
 import { calculateChartAtr14 as calculateAtr14 } from "./chart-entry-volatility";
+import { evaluateMomentumEvidence, type MomentumEvidenceDecision } from "./momentum-provider-evidence";
+import { resolveMomentumRiskPerTradePct, type MomentumRiskLane } from "./momentum-risk-sizing";
 import { evaluateChartDailyLiquidity } from "./chart-daily-liquidity";
+import { evaluateIntradayVolumeSurge, type IntradayVolumeSurgeEvidence } from "./intraday-volume-surge";
+import {
+  calculateReplayCommission,
+  calculateReplayFillPrice,
+  calculateReplayTradeCosts,
+  createReplayCostModel,
+  type ReplayCostModel,
+} from "./chart-signal-replay-costs";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 const positiveBalance = z.number().finite().positive();
@@ -33,6 +45,7 @@ const decimalString = z.string().regex(/^-?\d+(?:\.\d+)?$/, "Expected a decimal 
 export const CHART_SIGNAL_REPLAY_INTERVAL = AUTONOMOUS_ENTRY_INTERVAL;
 export const CHART_SIGNAL_REPLAY_INTRADAY_RANGE = "5d";
 export const CHART_SIGNAL_REPLAY_DAILY_RANGE = "3mo";
+export const CHART_SIGNAL_REPLAY_WARMUP_DAYS = 28;
 
 function normalizeCliSymbols(value: string | readonly string[]): string[] {
   const raw = Array.isArray(value) ? value : [value];
@@ -92,11 +105,18 @@ export interface ChartSignalReplayMarketDataService {
   getBarsForPeriod?(symbol: string, interval: string, period1: number, period2: number): Promise<{ bars: Bar[]; meta?: unknown }>;
 }
 
+export type ChartSignalReplayEvidenceResolver = (signal: TradeCandidateSignal, asOf: Date) => {
+  news: unknown;
+  primaryFloat: unknown;
+  secondaryFloat: unknown;
+};
+
 export interface ChartSignalReplayDeps {
   marketDataService: ChartSignalReplayMarketDataService;
   now?: Date;
   cwd?: string;
   detectSignals?: typeof detectTradeCandidateSignals;
+  resolveMomentumEvidence?: ChartSignalReplayEvidenceResolver;
   vetoSameBarOutSignal?: boolean;
   vetoOutSignalBarsAhead?: number;
 }
@@ -122,6 +142,8 @@ export interface ChartSignalReplayTimelineRow {
   signal: TradeCandidateSignal | null;
   quality: unknown | null;
   allocationPreview: unknown | null;
+  volumeSurge: IntradayVolumeSurgeEvidence | null;
+  momentumEvidence: MomentumEvidenceDecision | null;
   trade: ChartSignalReplayTrade | null;
   realizedPnl: string;
   unrealizedPnl: string;
@@ -132,6 +154,14 @@ export interface ChartSignalReplayTimelineRow {
 export interface ChartSignalReplayTrade {
   id: string;
   symbol: string;
+  learning: {
+    lane: "MAIN" | "TEST" | "UNAVAILABLE";
+    pattern: string;
+    torontoTimeBucket: string;
+    marketRegime: "UNCLASSIFIED";
+    quoteAgeMs: null;
+    capBinding: "UNAVAILABLE";
+  };
   entryAt: string;
   entryPrice: string;
   quantity: string;
@@ -140,19 +170,50 @@ export interface ChartSignalReplayTrade {
   exitAt: string | null;
   exitPrice: string | null;
   exitReason: "stop" | "target" | "time" | "open" | null;
+  grossEntryPrice: string;
+  grossExitPrice: string | null;
+  grossRealizedPnl: string;
   realizedPnl: string;
+  costs: { spread: string; slippage: string; commission: string };
   mae: string;
   mfe: string;
+}
+
+export type ChartSignalReplayValidationScope = "CHART_SIGNAL_ONLY" | "MOMENTUM_PRICE_ACTION_AND_VOLUME_SURGE_ONLY";
+
+const MOMENTUM_REPLAY_LIMITATIONS = [
+  "YAHOO_INTRADAY_RETENTION_MAY_LIMIT_OLDER_DATE_WARMUP",
+  "HISTORICAL_NEWS_AND_FLOAT_EVIDENCE_REQUIRED_REPLAY_FAILS_CLOSED",
+  "HISTORICAL_BID_ASK_QUOTES_UNAVAILABLE_REPLAY_FAILS_CLOSED",
+  "MOMENTUM_PROFIT_LOCK_AND_SPIKE_EXITS_NOT_MODELED_WITH_BAR_DATA",
+  "OBSERVED_HISTORICAL_SPREADS_NOT_AVAILABLE_COSTS_USE_PROFILE_LIMITS",
+  "MARKET_REGIME_NOT_CLASSIFIED_WITHOUT_BENCHMARK_HISTORY",
+  "CROSS_SYMBOL_POSITION_LIMIT_AND_SIGNAL_RANKING_NOT_MODELED",
+] as const;
+
+function replayValidationScope(profile: TradingProfileSnapshot): ChartSignalReplayValidationScope {
+  return profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    ? "MOMENTUM_PRICE_ACTION_AND_VOLUME_SURGE_ONLY"
+    : "CHART_SIGNAL_ONLY";
+}
+
+function replayValidationLimitations(profile: TradingProfileSnapshot): string[] {
+  return profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    ? [...MOMENTUM_REPLAY_LIMITATIONS]
+    : [];
 }
 
 export interface ChartSignalReplayResult {
   run: {
     mode: "chart-signal";
+    validationScope: ChartSignalReplayValidationScope;
+    validationLimitations: string[];
     profile: { id: string; versionId: string; name: string };
     symbol: string;
     date: string;
     interval: string;
     initialBalance: string;
+    costModel: ReplayCostModel;
     startedAt: string;
     completedAt: string;
   };
@@ -168,6 +229,14 @@ export interface ChartSignalReplayResult {
     endingCash: string;
     endingEquity: string;
     rejectedEntries: number;
+    studies: {
+      pattern: Array<{ key: string; trades: number; netPnl: string; expectancyR: string | null }>;
+      lane: Array<{ key: string; trades: number; netPnl: string }>;
+      timeBucket: Array<{ key: string; trades: number; netPnl: string }>;
+      exitType: Array<{ key: string; trades: number; netPnl: string }>;
+      blockedOutcomes: { evaluated: number; wouldWin: number; wouldLose: number; unresolved: number; ambiguityResolvedStopFirst: number };
+      unavailable: string[];
+    };
     verdict: "GOOD_DAY" | "BAD_DAY" | "INCONCLUSIVE_SAMPLE";
   };
 }
@@ -185,11 +254,14 @@ export interface ChartSignalReplaySymbolError extends ChartSignalReplayError {
 export interface ChartSignalReplayBatchResult {
   run: {
     mode: "chart-signal-batch";
+    validationScope: ChartSignalReplayValidationScope;
+    validationLimitations: string[];
     profile: { id: string; versionId: string; name: string };
     symbols: string[];
     date: string;
     interval: string;
     initialBalance: string;
+    costModel: ReplayCostModel;
     startedAt: string;
     completedAt: string;
   };
@@ -221,6 +293,8 @@ export interface ChartSignalReplayDateRangeDay {
 export interface ChartSignalReplayDateRangeResult {
   run: {
     mode: "chart-signal-date-range";
+    validationScope: ChartSignalReplayValidationScope;
+    validationLimitations: string[];
     profile: { id: string; versionId: string; name: string };
     symbols: string[];
     dateFrom: string;
@@ -228,6 +302,7 @@ export interface ChartSignalReplayDateRangeResult {
     dates: string[];
     interval: string;
     initialBalance: string;
+    costModel: ReplayCostModel;
     startedAt: string;
     completedAt: string;
   };
@@ -319,6 +394,9 @@ export function parseChartSignalReplayCliArgs(argv: readonly string[]): ParsedCh
 
 export function resolveChartSignalReplayProfile(profileRef: string, cwd: string = process.cwd()): TradingProfileSnapshot {
   if (profileRef === "DEFAULT") return DEFAULT_TRADING_PROFILE;
+  if (profileRef === "ROSS_CAMERON_TSX_MOMENTUM" || profileRef === ROSS_CAMERON_TSX_MOMENTUM_PROFILE.profileVersionId) {
+    return ROSS_CAMERON_TSX_MOMENTUM_PROFILE;
+  }
   const path = resolvePath(cwd, profileRef);
   const workspacePath = resolvePath(cwd, "../..", profileRef);
   const profilePath = existsSync(path) ? path : existsSync(workspacePath) ? workspacePath : path;
@@ -412,6 +490,87 @@ function derivePrices(input: { signal: TradeCandidateSignal; quote: Quote; bars:
   return { entryPrice, stopPrice, targetPrice };
 }
 
+function torontoTimeBucket(value: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Toronto",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(value));
+  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? 0);
+  const bucketMinute = Math.floor(minute / 30) * 30;
+  return `${String(hour).padStart(2, "0")}:${String(bucketMinute).padStart(2, "0")}`;
+}
+
+function blockedSignalOutcomes(timeline: readonly ChartSignalReplayTimelineRow[], bars: readonly Bar[]) {
+  const entered = new Set(timeline.filter((row) => row.decision === "ENTER" && row.signal)
+    .map((row) => `${row.signal!.id}:${row.signal!.time}`));
+  let evaluated = 0;
+  let wouldWin = 0;
+  let wouldLose = 0;
+  let unresolved = 0;
+  let ambiguityResolvedStopFirst = 0;
+  for (const row of timeline) {
+    if (row.decision !== "REJECT" || !row.signal || entered.has(`${row.signal.id}:${row.signal.time}`)) continue;
+    const entry = finiteEvidenceNumber(row.signal, ["close"]) ?? row.close;
+    const stop = finiteEvidenceNumber(row.signal, ["compressedLow", "support", "low"]);
+    if (!stop || stop >= entry) { unresolved += 1; continue; }
+    const target = entry + (entry - stop) * 2;
+    const startIndex = row.index + 1;
+    let outcome: "WIN" | "LOSS" | null = null;
+    for (const future of bars.slice(startIndex)) {
+      const hitStop = future.low <= stop;
+      const hitTarget = future.high >= target;
+      if (hitStop && hitTarget) {
+        ambiguityResolvedStopFirst += 1;
+        outcome = "LOSS";
+        break;
+      }
+      if (hitStop) { outcome = "LOSS"; break; }
+      if (hitTarget) { outcome = "WIN"; break; }
+    }
+    evaluated += 1;
+    if (outcome === "WIN") wouldWin += 1;
+    else if (outcome === "LOSS") wouldLose += 1;
+    else unresolved += 1;
+  }
+  return { evaluated, wouldWin, wouldLose, unresolved, ambiguityResolvedStopFirst };
+}
+
+function replayStudies(trades: readonly ChartSignalReplayTrade[], blockedOutcomes: ReturnType<typeof blockedSignalOutcomes>) {
+  const closed = trades.filter((trade) => trade.exitReason !== null);
+  const group = (keyOf: (trade: ChartSignalReplayTrade) => string) => {
+    const groups = new Map<string, ChartSignalReplayTrade[]>();
+    for (const trade of closed) {
+      const key = keyOf(trade);
+      groups.set(key, [...(groups.get(key) ?? []), trade]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  };
+  const summarize = (entries: Array<[string, ChartSignalReplayTrade[]]>) => entries.map(([key, values]) => ({
+    key,
+    trades: values.length,
+    netPnl: money(values.reduce((sum, trade) => sum + Number(trade.realizedPnl), 0)),
+  }));
+  const pattern = group((trade) => trade.learning.pattern).map(([key, values]) => {
+    const netPnl = values.reduce((sum, trade) => sum + Number(trade.realizedPnl), 0);
+    const expectancyR = values.reduce((sum, trade) => {
+      const initialRisk = (Number(trade.grossEntryPrice) - Number(trade.stopPrice)) * Number(trade.quantity);
+      return sum + (initialRisk > 0 ? Number(trade.realizedPnl) / initialRisk : 0);
+    }, 0) / values.length;
+    return { key, trades: values.length, netPnl: money(netPnl), expectancyR: money(expectancyR) };
+  });
+  return {
+    pattern,
+    lane: summarize(group((trade) => trade.learning.lane)),
+    timeBucket: summarize(group((trade) => trade.learning.torontoTimeBucket)),
+    exitType: summarize(group((trade) => trade.exitReason ?? "open")),
+    blockedOutcomes,
+    unavailable: ["FLOAT_AUDIT", "CHASE_STUDY", "STOP_RULE_STUDY", "MARKET_REGIME", "OBSERVED_QUOTE_AGE", "CAP_BINDING", "NEWS_LANE_CLASSIFICATION"],
+  };
+}
+
 function setupForMarker(signal: TradeCandidateSignal): "BREAKOUT" | "BREAKOUT_RETEST" | "VWAP_RECLAIM" | "TREND_PULLBACK" | "RANGE_BREAK" {
   switch (signal.id) {
     case "fvg_retrace_bullish": return "BREAKOUT_RETEST";
@@ -433,6 +592,8 @@ function buildEntryTrade(input: {
   quote: Quote;
   dailyBars: readonly Bar[];
   asOf: string;
+  lane: MomentumRiskLane;
+  realizedPnl: number;
 }): { trade: ChartSignalReplayTrade; allocationPreview: Record<string, unknown> } | { rejectedReasonCodes: string[]; allocationPreview: Record<string, unknown> | null } {
   const dailyLiquidity = evaluateChartDailyLiquidity({
     dailyBars: input.dailyBars,
@@ -442,6 +603,17 @@ function buildEntryTrade(input: {
   if (!dailyLiquidity.passed || dailyLiquidity.evidence.advShares === null) {
     return { rejectedReasonCodes: dailyLiquidity.reasons, allocationPreview: null };
   }
+  const riskPct = input.profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    ? resolveMomentumRiskPerTradePct({
+      baseRiskPct: input.profile.risk.riskPerTradePct,
+      realizedPnl: input.realizedPnl,
+      lane: input.lane,
+    })
+    : input.profile.risk.riskPerTradePct;
+  if (riskPct === null) return { rejectedReasonCodes: ["MOMENTUM_RISK_SIZING_INVALID"], allocationPreview: null };
+  const sizingProfile = input.profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    ? { ...input.profile, risk: { ...input.profile.risk, riskPerTradePct: riskPct } }
+    : input.profile;
   const riskInput = {
     candidate: {
       analysisId: `chart-signal-replay-${input.symbol}-${input.signal.time}`,
@@ -457,7 +629,7 @@ function buildEntryTrade(input: {
     account: {
       id: "chart-signal-replay-account",
       currency: "CAD" as const,
-      equity: input.initialBalance,
+      equity: money(decimal(input.initialBalance).plus(input.realizedPnl)),
       cashAvailable: money(input.cashAvailable),
     },
     proposedTrade: {
@@ -475,13 +647,13 @@ function buildEntryTrade(input: {
       grossExposureAmount: "0.0000",
       symbolExposureAmount: "0.0000",
       sectorExposureAmount: "0.0000",
-      dayRealizedPnl: "0.0000",
+      dayRealizedPnl: money(input.realizedPnl),
       currentDrawdownPct: 0,
       consecutiveLosses: 0,
     },
     liquidity: { averageDailyVolumeShares: Math.max(1, Math.round(dailyLiquidity.evidence.advShares)) },
     controls: { killSwitchActive: false, inputsStale: false },
-    profile: input.profile,
+    profile: sizingProfile,
     asOf: input.asOf,
   };
   const riskDecision = evaluateRiskDecision(riskInput);
@@ -490,6 +662,7 @@ function buildEntryTrade(input: {
       outcome: "APPROVED",
       approvedQty: riskDecision.approvedQty,
       riskAmount: riskDecision.riskAmount,
+      riskPct,
       buyingPowerRequired: riskDecision.buyingPowerRequired,
       reasonCodes: [],
     }
@@ -521,46 +694,84 @@ function buildEntryTrade(input: {
     },
     qualityDecisionId: `chart-signal-replay-quality-${input.symbol}-${input.signal.time}`,
     riskDecision,
-    profile: input.profile,
+    profile: sizingProfile,
     asOf: input.asOf,
     market: { currentPrice: money(input.quote.price) },
     execution: { tickSize: "0.01", lotSize: 1, entryLimitPrice: money(input.prices.entryPrice) },
   });
   if (planning.outcome !== "PLANNED") return { rejectedReasonCodes: planning.reasonCodes, allocationPreview };
 
+  const costModel = createReplayCostModel(input.profile);
+  const grossEntryPrice = Number(planning.plan.entry.limitPrice ?? money(input.prices.entryPrice));
+  const entryPrice = calculateReplayFillPrice(grossEntryPrice, "BUY", costModel);
+  const quantity = Number(planning.plan.entry.quantity);
+  const entryCommission = calculateReplayCommission(quantity, costModel);
   return {
     allocationPreview,
     trade: {
       id: `chart-signal-replay-trade-${input.symbol}-${input.signal.time}`,
       symbol: input.symbol,
+      learning: {
+        lane: input.lane,
+        pattern: input.signal.id,
+        torontoTimeBucket: torontoTimeBucket(input.asOf),
+        marketRegime: "UNCLASSIFIED",
+        quoteAgeMs: null,
+        capBinding: "UNAVAILABLE",
+      },
       entryAt: input.asOf,
-      entryPrice: planning.plan.entry.limitPrice ?? money(input.prices.entryPrice),
+      entryPrice: money(entryPrice),
       quantity: wholeQty(planning.plan.entry.quantity),
       stopPrice: planning.plan.protectiveStop.stopPrice ?? money(input.prices.stopPrice),
       targetPrice: planning.plan.target.limitPrice ?? money(input.prices.targetPrice),
       exitAt: null,
       exitPrice: null,
       exitReason: null,
+      grossEntryPrice: money(grossEntryPrice),
+      grossExitPrice: null,
+      grossRealizedPnl: "0.0000",
       realizedPnl: "0.0000",
+      costs: {
+        spread: money(grossEntryPrice * (costModel.spreadCapBps / 2 / 10_000) * quantity),
+        slippage: money(grossEntryPrice * (costModel.slippageBpsPerSide / 10_000) * quantity),
+        commission: money(entryCommission),
+      },
       mae: "0.0000",
       mfe: "0.0000",
     },
   };
 }
 
-function markToMarket(trade: ChartSignalReplayTrade, bar: Bar): { unrealizedPnl: Decimal; mae: string; mfe: string } {
-  const entry = decimal(trade.entryPrice);
-  const qty = decimal(trade.quantity);
-  const close = decimal(bar.close);
-  const low = decimal(bar.low);
-  const high = decimal(bar.high);
-  const unrealizedPnl = close.sub(entry).mul(qty);
-  const mae = Decimal.min(decimal(trade.mae), low.sub(entry).mul(qty));
-  const mfe = Decimal.max(decimal(trade.mfe), high.sub(entry).mul(qty));
-  return { unrealizedPnl, mae: money(mae), mfe: money(mfe) };
+function markToMarket(
+  trade: ChartSignalReplayTrade,
+  bar: Bar,
+  costModel: ReplayCostModel,
+): { unrealizedPnl: Decimal; liquidationValue: Decimal; mae: string; mfe: string } {
+  const quantity = Number(trade.quantity);
+  const grossEntryPrice = Number(trade.grossEntryPrice);
+  const close = bar.close;
+  const sellFillPrice = calculateReplayFillPrice(close, "SELL", costModel);
+
+  const exitCosts = calculateReplayTradeCosts({
+    entryReferencePrice: grossEntryPrice,
+    exitReferencePrice: close,
+    quantity,
+    model: costModel,
+  });
+  const liquidationValue = decimal(sellFillPrice).mul(quantity).minus(calculateReplayCommission(quantity, costModel));
+  const lowPnl = decimal(bar.low).sub(grossEntryPrice).mul(quantity);
+  const highPnl = decimal(bar.high).sub(grossEntryPrice).mul(quantity);
+  const mae = Decimal.min(decimal(trade.mae), lowPnl);
+  const mfe = Decimal.max(decimal(trade.mfe), highPnl);
+  return {
+    unrealizedPnl: decimal(exitCosts.netPnl),
+    liquidationValue,
+    mae: money(mae),
+    mfe: money(mfe),
+  };
 }
 
-function maybeExitTrade(input: { trade: ChartSignalReplayTrade; bar: Bar; barTime: string; forcedExitAt: Date | null }): ChartSignalReplayTrade | null {
+function maybeExitTrade(input: { trade: ChartSignalReplayTrade; bar: Bar; barTime: string; forcedExitAt: Date | null; costModel: ReplayCostModel }): ChartSignalReplayTrade | null {
   const stop = Number(input.trade.stopPrice);
   const target = Number(input.trade.targetPrice);
   let exitPrice: number | null = null;
@@ -578,14 +789,29 @@ function maybeExitTrade(input: { trade: ChartSignalReplayTrade; bar: Bar; barTim
   }
 
   if (exitPrice === null || exitReason === null) return null;
-  const qty = decimal(input.trade.quantity);
-  const realizedPnl = decimal(exitPrice).sub(input.trade.entryPrice).mul(qty);
+  const quantity = Number(input.trade.quantity);
+  const grossEntryPrice = Number(input.trade.grossEntryPrice);
+  const costs = calculateReplayTradeCosts({
+    entryReferencePrice: grossEntryPrice,
+    exitReferencePrice: exitPrice,
+    quantity,
+    model: input.costModel,
+  });
+  const exitPriceNet = calculateReplayFillPrice(exitPrice, "SELL", input.costModel);
+  const exitCommission = calculateReplayCommission(quantity, input.costModel);
   return {
     ...input.trade,
     exitAt: input.barTime,
-    exitPrice: money(exitPrice),
+    exitPrice: money(exitPriceNet),
+    grossExitPrice: money(exitPrice),
     exitReason,
-    realizedPnl: money(realizedPnl),
+    grossRealizedPnl: money(costs.grossPnl),
+    realizedPnl: money(costs.netPnl),
+    costs: {
+      spread: money(Number(input.trade.costs.spread) + exitPrice * (input.costModel.spreadCapBps / 2 / 10_000) * quantity),
+      slippage: money(Number(input.trade.costs.slippage) + exitPrice * (input.costModel.slippageBpsPerSide / 10_000) * quantity),
+      commission: money(Number(input.trade.costs.commission) + exitCommission),
+    },
   };
 }
 
@@ -598,6 +824,7 @@ export function buildChartSignalDayReplay(input: {
   dailyBars?: readonly Bar[];
   startedAt?: Date;
   detectSignals?: typeof detectTradeCandidateSignals;
+  resolveMomentumEvidence?: ChartSignalReplayEvidenceResolver;
   entryInterval?: string;
   /** Override the default chart-signal veto behavior. Default true (defensive). */
   vetoSameBarOutSignal?: boolean;
@@ -629,6 +856,7 @@ export function buildChartSignalDayReplay(input: {
   const vetoOutSignalBarsAhead = input.vetoOutSignalBarsAhead;
   const replaySignals = detectSignals(signalHistoryBars, { activeLastBar: false });
 
+  const costModel = createReplayCostModel(input.profile);
   let cash = decimal(input.initialBalance);
   let realizedPnl = decimal(0);
   let openTrade: ChartSignalReplayTrade | null = null;
@@ -646,6 +874,8 @@ export function buildChartSignalDayReplay(input: {
     let rowSignal: TradeCandidateSignal | null = null;
     let rowQuality: unknown | null = null;
     let rowAllocationPreview: unknown | null = null;
+    let rowVolumeSurge: IntradayVolumeSurgeEvidence | null = null;
+    let rowMomentumEvidence: MomentumEvidenceDecision | null = null;
     let rowTrade: ChartSignalReplayTrade | null = openTrade;
     let rowUnrealizedPnl = decimal(0);
 
@@ -654,16 +884,16 @@ export function buildChartSignalDayReplay(input: {
 
     if (openTrade) {
       const currentTrade: ChartSignalReplayTrade = openTrade;
-      const mtm = markToMarket(currentTrade, bar);
+      const mtm = markToMarket(currentTrade, bar, costModel);
       openTrade = { ...currentTrade, mae: mtm.mae, mfe: mtm.mfe };
       rowTrade = openTrade;
       rowUnrealizedPnl = mtm.unrealizedPnl;
-      const exited = maybeExitTrade({ trade: openTrade, bar, barTime, forcedExitAt: session.forcedExitAt });
+      const exited = maybeExitTrade({ trade: openTrade, bar, barTime, forcedExitAt: session.forcedExitAt, costModel });
       if (exited) {
         rowDecision = exited.exitReason === "stop" ? "EXIT_STOP" : exited.exitReason === "target" ? "EXIT_TARGET" : "EXIT_TIME";
         rowReasons = [`Exited by ${exited.exitReason}`];
         realizedPnl = realizedPnl.plus(exited.realizedPnl);
-        cash = cash.plus(decimal(exited.exitPrice ?? exited.entryPrice).mul(exited.quantity));
+        cash = cash.plus(decimal(exited.exitPrice ?? exited.entryPrice).mul(exited.quantity)).minus(exited.costs.commission);
         closedTrades.push(exited);
         rowTrade = exited;
         rowUnrealizedPnl = decimal(0);
@@ -677,6 +907,24 @@ export function buildChartSignalDayReplay(input: {
       if (selection.action === "SELECTED") {
         rowSignal = selection.signal;
         const prices = derivePrices({ signal: selection.signal, quote, bars: visibleBars, profile: input.profile });
+        const volumeSurge = input.profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+          ? evaluateIntradayVolumeSurge({
+            currentBar: bar,
+            priorBars: bars.slice(0, index),
+            asOf: new Date(bar.time * 1000 + entryIntervalMs),
+            interval: entryInterval as "2m" | "5m",
+          })
+          : null;
+        rowVolumeSurge = volumeSurge;
+        const momentumEvidence = input.profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+          ? evaluateMomentumEvidence({
+            ...(input.resolveMomentumEvidence?.(selection.signal, decisionTime) ?? { news: null, primaryFloat: null, secondaryFloat: null }),
+            maxNewsAgeMs: 24 * 60 * 60_000,
+            maxFloatAgeMs: 30 * 24 * 60 * 60_000,
+            now: decisionTime,
+          })
+          : null;
+        rowMomentumEvidence = momentumEvidence;
         const quality = evaluateChartSignalQuality({
           executionContext: "PAPER",
           signal: selection.signal,
@@ -693,9 +941,15 @@ export function buildChartSignalDayReplay(input: {
           minBars: DEFAULT_MIN_AUTONOMOUS_ENTRY_BARS,
         });
         rowQuality = quality;
-        if (!quality.passed) {
+        const volumeSurgePassed = volumeSurge === null || volumeSurge.status === "CONFIRMED";
+        const providerEvidencePassed = momentumEvidence === null || momentumEvidence.lane !== "BLOCKED";
+        if (!quality.passed || !volumeSurgePassed || !providerEvidencePassed) {
           rowDecision = "REJECT";
-          rowReasons = quality.rejectedReasons;
+          rowReasons = [
+            ...quality.rejectedReasons,
+            ...(volumeSurgePassed ? [] : [volumeSurge?.reasonCode ?? "INTRADAY_VOLUME_SURGE_UNAVAILABLE"]),
+            ...(providerEvidencePassed ? [] : ["MOMENTUM_PROVIDER_EVIDENCE_BLOCKED"]),
+          ];
           rejectedEntries += 1;
         } else {
           const entry = buildEntryTrade({
@@ -710,6 +964,8 @@ export function buildChartSignalDayReplay(input: {
             quote,
             dailyBars,
             asOf: decisionTime.toISOString(),
+            lane: momentumEvidence?.lane === "TEST" ? "TEST" : "MAIN",
+            realizedPnl: Number(realizedPnl),
           });
           rowAllocationPreview = entry.allocationPreview;
           if ("rejectedReasonCodes" in entry) {
@@ -722,7 +978,7 @@ export function buildChartSignalDayReplay(input: {
             openTrade = entry.trade;
             rowTrade = entry.trade;
             openPositionCount = 1;
-            cash = Decimal.max(decimal(0), cash.sub(decimal(entry.trade.entryPrice).mul(entry.trade.quantity)));
+            cash = Decimal.max(decimal(0), cash.sub(decimal(entry.trade.entryPrice).mul(entry.trade.quantity)).sub(entry.trade.costs.commission));
           }
         }
       } else if (selection.signal) {
@@ -732,7 +988,8 @@ export function buildChartSignalDayReplay(input: {
       }
     }
 
-    const equity = cash.plus(openTrade ? decimal(openTrade.quantity).mul(bar.close) : 0);
+    const liquidation = openTrade ? markToMarket(openTrade, bar, costModel).liquidationValue : decimal(0);
+    const equity = cash.plus(liquidation);
     maxEquity = Decimal.max(maxEquity, equity);
     timeline.push({
       index,
@@ -745,6 +1002,8 @@ export function buildChartSignalDayReplay(input: {
       signal: rowSignal,
       quality: rowQuality,
       allocationPreview: rowAllocationPreview,
+      volumeSurge: rowVolumeSurge,
+      momentumEvidence: rowMomentumEvidence,
       trade: rowTrade,
       realizedPnl: money(realizedPnl),
       unrealizedPnl: money(rowUnrealizedPnl),
@@ -755,19 +1014,23 @@ export function buildChartSignalDayReplay(input: {
 
   const openTrades = openTrade ? [openTrade] : [];
   const trades = [...closedTrades, ...openTrades];
-  const unrealizedPnl = openTrade && bars.at(-1) ? decimal(openTrade.quantity).mul(bars.at(-1)!.close).minus(decimal(openTrade.entryPrice).mul(openTrade.quantity)) : decimal(0);
-  const endingEquity = cash.plus(openTrade && bars.at(-1) ? decimal(openTrade.quantity).mul(bars.at(-1)!.close) : 0);
+  const finalMark = openTrade && bars.at(-1) ? markToMarket(openTrade, bars.at(-1)!, costModel) : null;
+  const unrealizedPnl = finalMark?.unrealizedPnl ?? decimal(0);
+  const endingEquity = cash.plus(finalMark?.liquidationValue ?? 0);
   const wins = closedTrades.filter((trade) => Number(trade.realizedPnl) > 0).length;
   const losses = closedTrades.filter((trade) => Number(trade.realizedPnl) < 0).length;
 
   return {
     run: {
       mode: "chart-signal",
+      validationScope: replayValidationScope(input.profile),
+      validationLimitations: replayValidationLimitations(input.profile),
       profile: { id: input.profile.profileId, versionId: input.profile.profileVersionId, name: input.profile.name },
       symbol,
       date,
       interval: entryInterval,
       initialBalance: money(input.initialBalance),
+      costModel,
       startedAt: startedAt.toISOString(),
       completedAt: new Date().toISOString(),
     },
@@ -783,6 +1046,7 @@ export function buildChartSignalDayReplay(input: {
       endingCash: money(cash),
       endingEquity: money(endingEquity),
       rejectedEntries,
+      studies: replayStudies(trades, blockedSignalOutcomes(timeline, bars)),
       verdict: closedTrades.length === 0 ? "INCONCLUSIVE_SAMPLE" : realizedPnl.gt(0) ? "GOOD_DAY" : "BAD_DAY",
     },
   };
@@ -790,7 +1054,7 @@ export function buildChartSignalDayReplay(input: {
 
 function replayDatePeriod(date: string): { period1: number; period2: number } {
   const start = Date.parse(`${date}T00:00:00.000Z`);
-  const warmupStart = start - 5 * 24 * 60 * 60 * 1000;
+  const warmupStart = start - CHART_SIGNAL_REPLAY_WARMUP_DAYS * 24 * 60 * 60 * 1000;
   const end = start + 24 * 60 * 60 * 1000;
   return { period1: Math.floor(warmupStart / 1000), period2: Math.floor(end / 1000) };
 }
@@ -829,6 +1093,7 @@ async function runChartSignalReplayForSymbol(input: {
     dailyBars: daily.bars,
     startedAt: input.deps.now,
     detectSignals: input.deps.detectSignals,
+    resolveMomentumEvidence: input.deps.resolveMomentumEvidence,
     entryInterval,
     vetoSameBarOutSignal: input.deps.vetoSameBarOutSignal,
     vetoOutSignalBarsAhead: input.deps.vetoOutSignalBarsAhead,
@@ -858,11 +1123,14 @@ function buildChartSignalReplayBatchResult(input: {
   return {
     run: {
       mode: "chart-signal-batch",
+      validationScope: replayValidationScope(input.profile),
+      validationLimitations: replayValidationLimitations(input.profile),
       profile: { id: input.profile.profileId, versionId: input.profile.profileVersionId, name: input.profile.name },
       symbols: input.symbols,
       date: input.date,
       interval: resolveAutonomousEntryInterval(input.profile),
       initialBalance: money(input.initialBalance),
+      costModel: createReplayCostModel(input.profile),
       startedAt: input.startedAt.toISOString(),
       completedAt: new Date().toISOString(),
     },
@@ -948,6 +1216,8 @@ function buildChartSignalReplayDateRangeResult(input: {
   return {
     run: {
       mode: "chart-signal-date-range",
+      validationScope: replayValidationScope(input.profile),
+      validationLimitations: replayValidationLimitations(input.profile),
       profile: { id: input.profile.profileId, versionId: input.profile.profileVersionId, name: input.profile.name },
       symbols: input.symbols,
       dateFrom: input.dates[0] ?? "",
@@ -955,6 +1225,7 @@ function buildChartSignalReplayDateRangeResult(input: {
       dates: input.dates,
       interval: resolveAutonomousEntryInterval(input.profile),
       initialBalance: money(input.initialBalance),
+      costModel: createReplayCostModel(input.profile),
       startedAt: input.startedAt.toISOString(),
       completedAt: new Date().toISOString(),
     },
@@ -980,6 +1251,21 @@ export async function runChartSignalReplayFromCli(
   try {
     const profile = resolveChartSignalReplayProfile(args.profile, deps.cwd);
     const symbols = args.symbol;
+    if (profile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID) {
+      const nonTsxSymbols = symbols.filter((symbol) => !symbol.endsWith(".TO"));
+      if (nonTsxSymbols.length > 0) {
+        return {
+          outcome: "ERROR",
+          message: `The TSX momentum replay accepts only .TO symbols; invalid symbols: ${nonTsxSymbols.join(", ")}`,
+        };
+      }
+      if (symbols.length !== 1) {
+        return {
+          outcome: "ERROR",
+          message: "The TSX momentum replay currently supports one .TO symbol per replay; cross-symbol position selection is not implemented.",
+        };
+      }
+    }
     const startedAt = deps.now ?? new Date();
     const dates = getChartSignalReplayDates(args);
 
@@ -1020,6 +1306,10 @@ export function formatChartSignalReplayJson(result: ChartSignalReplayCliRunResul
   return JSON.stringify(result, null, 2);
 }
 
+function formatReplayCostModel(model: ReplayCostModel): string {
+  return `spread cap ${model.spreadCapBps} bps, slippage ${model.slippageBpsPerSide} bps/side, commission max($${model.commissionMinimum}/fill, $${model.commissionPerShare}/share)`;
+}
+
 function pad(value: string | number, width: number): string {
   return String(value).padStart(width);
 }
@@ -1050,7 +1340,10 @@ export function formatChartSignalReplayPretty(result: ChartSignalReplayCliRunRes
     lines.push(header);
     lines.push("=".repeat(header.length));
     lines.push(`Profile:        ${result.run.profile.name} (${result.run.profile.id})`);
+    lines.push(`Validation scope: ${result.run.validationScope}`);
+    if (result.run.validationLimitations.length > 0) lines.push(`Limitations:     ${result.run.validationLimitations.join(", ")}`);
     lines.push(`Initial equity: $${result.run.initialBalance}`);
+    lines.push(`Modeled costs:  ${formatReplayCostModel(result.run.costModel)}`);
     lines.push(`Days:           ${result.summary.days}`);
     lines.push(`Trades:         ${result.summary.trades}    Wins: ${result.summary.wins}    Losses: ${result.summary.losses}`);
     lines.push(`Realized P&L:   $${result.summary.realizedPnl}`);
@@ -1103,7 +1396,10 @@ export function formatChartSignalReplayPretty(result: ChartSignalReplayCliRunRes
     lines.push(header);
     lines.push("=".repeat(header.length));
     lines.push(`Profile:        ${result.run.profile.name} (${result.run.profile.id})`);
+    lines.push(`Validation scope: ${result.run.validationScope}`);
+    if (result.run.validationLimitations.length > 0) lines.push(`Limitations:     ${result.run.validationLimitations.join(", ")}`);
     lines.push(`Initial equity: $${result.run.initialBalance}`);
+    lines.push(`Modeled costs:  ${formatReplayCostModel(result.run.costModel)}`);
     lines.push(`Symbols:        ${result.summary.succeeded}/${result.summary.symbols} succeeded`);
     lines.push(`Trades:         ${result.summary.trades}    Wins: ${result.summary.wins}    Losses: ${result.summary.losses}`);
     lines.push(`Realized P&L:   $${result.summary.realizedPnl}`);
@@ -1141,7 +1437,10 @@ export function formatChartSignalReplayPretty(result: ChartSignalReplayCliRunRes
   lines.push(header);
   lines.push("=".repeat(header.length));
   lines.push(`Profile:        ${result.run.profile.name} (${result.run.profile.id})`);
+  lines.push(`Validation scope: ${result.run.validationScope}`);
+  if (result.run.validationLimitations.length > 0) lines.push(`Limitations:     ${result.run.validationLimitations.join(", ")}`);
   lines.push(`Initial equity: $${result.run.initialBalance}`);
+  lines.push(`Modeled costs:  ${formatReplayCostModel(result.run.costModel)}`);
   lines.push(`Bars:           ${result.summary.barsProcessed}`);
   lines.push("");
   lines.push("Timeline");
@@ -1179,7 +1478,8 @@ export function formatChartSignalReplayPretty(result: ChartSignalReplayCliRunRes
 export const CHART_SIGNAL_REPLAY_USAGE = `Usage: pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts [options]
 
 Options:
-  --profile=DEFAULT|<path>       Profile to replay. Default: DEFAULT.
+  --profile=DEFAULT|ROSS_CAMERON_TSX_MOMENTUM|<path>
+                                 Profile to replay. Default: DEFAULT.
   --symbol=<ticker>[,<ticker>]    Symbol(s) to replay, e.g. SHOP.TO,BB.TO. Repeatable.
   --date=<YYYY-MM-DD>            Completed XTSE session date. Use this OR --dateFrom/--dateTo.
   --dateFrom=<YYYY-MM-DD>        First completed XTSE session date for a multi-day replay.
@@ -1197,11 +1497,13 @@ Options:
   --help, -h                     Print this message and exit.
 
 Notes:
-  - Fetches completed ${CHART_SIGNAL_REPLAY_INTERVAL} chart-signal bars for each replay date when the market data provider supports period-based requests; otherwise falls back to range ${CHART_SIGNAL_REPLAY_INTRADAY_RANGE}.
+  - The v3 profile can be selected by name and only accepts .TO symbols.
+  - The v3 replay compares each completed bar with the median volume of the prior 12 completed bars from the same Toronto session, using the profile's 2m/5m interval. It fails closed until that baseline is available.
   - Fetches daily bars with range ${CHART_SIGNAL_REPLAY_DAILY_RANGE} for liquidity checks.
-  - Does not run shadow/rules analysis or fetch news.
+  - The v3 output is explicitly labeled price-action-and-intraday-volume-surge-only. Historical news/float, lane/cushion sizing, momentum-specific profit-lock/spike exits, execution costs, and cross-symbol one-position ranking are not modeled yet; do not treat this as full strategy validation.
 
-Example:
-  pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts --profile=DEFAULT --symbol=SHOP.TO,BB.TO --date=2026-09-15 --balance=100000 --json
+Examples:
+  pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts --profile=ROSS_CAMERON_TSX_MOMENTUM --symbol=SHOP.TO --date=2026-09-15 --balance=100000 --json
+  pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts --profile=ROSS_CAMERON_TSX_MOMENTUM --symbol=SHOP.TO --dateFrom=2026-09-15 --dateTo=2026-09-17 --balance=100000
   pnpm --filter web exec tsx scripts/replay-chart-signal-day.ts --profile=DEFAULT --symbol=SHOP.TO,BB.TO --dateFrom=2026-09-15 --dateTo=2026-09-17 --balance=100000
 `;

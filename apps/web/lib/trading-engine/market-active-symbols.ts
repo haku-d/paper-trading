@@ -400,9 +400,11 @@ export async function getProfileActivityScannerItems(options: MandateEligibleMar
         rank: 0,
       });
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/\b429\b|too many requests/i.test(message)) throw error;
       console.warn(
         "[market-active-symbols] Failed profile activity scan; skipping symbol",
-        { symbol, error: error instanceof Error ? error.message : String(error) },
+        { symbol, error: message },
       );
     }
   }

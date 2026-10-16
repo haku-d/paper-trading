@@ -201,6 +201,7 @@ export async function POST(request: Request) {
         userId: account.userId,
         accountId: account.id,
         autonomousPaperEngine: Boolean(bodyRecord?.autonomousPaperEngine),
+        prepareWatchlistBeforeOpen: bodyRecord?.prepareWatchlistBeforeOpen === true,
       });
     } else if (action === "disable-account-tasks") {
       await disableAccountExecutionTasks({ userId: account.userId, accountId: account.id });
@@ -219,6 +220,7 @@ export async function POST(request: Request) {
         autonomousPaperEngine: true,
         autonomousPaperStartTime: startTime,
         autonomousPaperStartTimezone: timezone,
+        prepareWatchlistBeforeOpen: bodyRecord?.prepareWatchlistBeforeOpen === true,
         runAt: getNextWeekdayTimeInZone(hour, minute, timezone),
       });
     } else if (action === "disable-autonomous-paper") {

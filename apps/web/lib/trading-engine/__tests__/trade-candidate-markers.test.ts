@@ -9,6 +9,7 @@ import {
   closeLocation,
   dedupeByDirectionTransition,
   detectTradeCandidateSignals,
+  enrichMomentumSignalEvidence,
   findBearishFvgEndingAt,
   findBullishFvgEndingAt,
   getRecentSwingHigh,
@@ -246,6 +247,33 @@ describe("trade candidate marker foundation", () => {
     expect(bear?.fvgLow).toBeCloseTo(8.9);
     expect(bear?.fvgHigh).toBeCloseTo(9.8);
     expect(bear?.fvgSize).toBeCloseTo(0.9);
+  });
+
+  it("attaches session VWAP, trigger price, breakout status, and structural low evidence", () => {
+    const sessionBars = [
+      { ...bar(0, 10, 10.2, 9.8, 10.1, 100), time: Date.parse("2026-01-15T14:30:00.000Z") / 1000 },
+      { ...bar(1, 10.1, 10.4, 10, 10.3, 300), time: Date.parse("2026-01-15T14:35:00.000Z") / 1000 },
+      { ...bar(2, 50, 100, 40, 90, 1_000_000), time: Date.parse("2026-01-15T14:40:00.000Z") / 1000 },
+    ];
+    const candidate = {
+      id: "liquidity_sweep_displacement_bullish" as const,
+      direction: "in" as const,
+      time: sessionBars[1].time,
+      barIndex: 1,
+      strength: "strong" as const,
+      confidence: 90,
+      reasons: [],
+      evidence: { sweepBarIndex: 0 },
+    };
+
+    const [enriched] = enrichMomentumSignalEvidence(sessionBars, [candidate]);
+
+    expect(enriched.evidence).toMatchObject({
+      vwap: expect.closeTo((10.033333333333333 * 100 + 10.233333333333333 * 300) / 400),
+      failedBreakout: false,
+      signalPrice: 10.3,
+      patternLow: 9.8,
+    });
   });
 
   it("returns no candidate signals until enough history is available for ATR", () => {

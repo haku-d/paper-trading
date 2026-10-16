@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TRADING_PROFILE,
   DEFAULT_TRADING_PROFILE_VERSION_ID,
+  ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
   resolveTradingProfileSnapshot,
   TradingProfileSnapshotSchema,
 } from "@/lib/trading-engine/trading-profile";
@@ -57,6 +58,54 @@ describe("trading profile contract", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("defines the revised TSX momentum profile without changing the general default", () => {
+    expect(ROSS_CAMERON_TSX_MOMENTUM_PROFILE).toMatchObject({
+      profileId: "ROSS_CAMERON_TSX_MOMENTUM",
+      profileVersionId: "ROSS_CAMERON_TSX_MOMENTUM.v3",
+      mandate: { minPriceCad: 2, maxPriceCad: 20 },
+      scanners: { momentum: { minDailyChangePct: 10 } },
+      session: { entryStartMinutes: 9 * 60 + 30, entryEndMinutes: 14 * 60, closeCutoffMinutes: 10 },
+      risk: {
+        riskPerTradePct: 1,
+        maxOpenRiskPct: 2,
+        maxDailyLossPct: 3,
+        maxPositions: 1,
+        maxSymbolExposurePct: 50,
+      },
+    });
+    expect(DEFAULT_TRADING_PROFILE.risk.riskPerTradePct).toBe(0.25);
+    expect(DEFAULT_TRADING_PROFILE.mandate.minPriceCad).toBe(3);
+  });
+
+  it("rejects per-trade risk above the 2% platform ceiling", () => {
+    const result = TradingProfileSnapshotSchema.safeParse({
+      ...DEFAULT_TRADING_PROFILE,
+      risk: {
+        ...DEFAULT_TRADING_PROFILE.risk,
+        riskPerTradePct: 2.01,
+        maxOpenRiskPct: 3,
+      },
+    });
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.path.join(".") === "risk.riskPerTradePct")).toBe(true);
+    }
+  });
+
+  it("accepts exactly the 2% platform ceiling", () => {
+    const result = TradingProfileSnapshotSchema.safeParse({
+      ...DEFAULT_TRADING_PROFILE,
+      risk: {
+        ...DEFAULT_TRADING_PROFILE.risk,
+        riskPerTradePct: 2,
+        maxOpenRiskPct: 2,
+      },
+    });
+
+    expect(result.success).toBe(true);
   });
 
   it("rejects contradictory risk caps", () => {

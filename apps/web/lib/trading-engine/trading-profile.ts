@@ -3,6 +3,8 @@ import { z } from "zod";
 export const TRADING_PROFILE_SCHEMA_VERSION = "trading-profile.v1";
 export const DEFAULT_TRADING_PROFILE_ID = "DEFAULT_TSX_INTRADAY";
 export const DEFAULT_TRADING_PROFILE_VERSION_ID = "DEFAULT_TSX_INTRADAY.v1";
+export const ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID = "ross-cameron-tsx-momentum-v3" as const;
+export const ROSS_CAMERON_TSX_MOMENTUM_ACTIVATION_READY = false as const;
 
 const positiveNumber = z.number().finite().positive();
 const nonNegativeNumber = z.number().finite().nonnegative();
@@ -16,6 +18,7 @@ export const TradingProfileSnapshotSchema = z.object({
   profileVersionId: z.string().min(1),
   schemaVersion: z.literal(TRADING_PROFILE_SCHEMA_VERSION),
   name: z.string().min(1),
+  strategyId: z.literal(ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID).optional(),
   mandate: z.object({
     minPriceCad: positiveNumber,
     maxPriceCad: positiveNumber,
@@ -120,7 +123,7 @@ export const TradingProfileSnapshotSchema = z.object({
     }).strict(),
   }),
   risk: z.object({
-    riskPerTradePct: positiveNumber,
+    riskPerTradePct: positiveNumber.max(2),
     maxOpenRiskPct: positiveNumber,
     maxDailyLossPct: positiveNumber,
     maxDrawdownPct: positiveNumber,
@@ -308,6 +311,50 @@ export const DEFAULT_TRADING_PROFILE: TradingProfileSnapshot = TradingProfileSna
     maxSlippageBps: 50,
     commissionPerShare: 0,
     commissionMin: 0,
+  },
+});
+
+export const ROSS_CAMERON_TSX_MOMENTUM_PROFILE: TradingProfileSnapshot = TradingProfileSnapshotSchema.parse({
+  ...DEFAULT_TRADING_PROFILE,
+  profileId: "ROSS_CAMERON_TSX_MOMENTUM",
+  profileVersionId: "ROSS_CAMERON_TSX_MOMENTUM.v3",
+  name: "Ross Cameron-Style TSX Momentum v3 (Paper Draft)",
+  strategyId: ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID,
+  mandate: {
+    ...DEFAULT_TRADING_PROFILE.mandate,
+    minPriceCad: 2,
+    maxPriceCad: 20,
+  },
+  dataQuality: {
+    ...DEFAULT_TRADING_PROFILE.dataQuality,
+    maxQuoteAgeMs: 5_000,
+  },
+  quality: {
+    ...DEFAULT_TRADING_PROFILE.quality,
+    maxCurrentSpreadBps: 100,
+    minStopAtrMultiple: 1,
+    maxStopAtrMultiple: 100,
+  },
+  scanners: {
+    ...DEFAULT_TRADING_PROFILE.scanners,
+    momentum: {
+      ...DEFAULT_TRADING_PROFILE.scanners.momentum,
+      minDailyChangePct: 10,
+    },
+  },
+  session: {
+    ...DEFAULT_TRADING_PROFILE.session,
+    entryStartMinutes: 9 * 60 + 30,
+    entryEndMinutes: 14 * 60,
+    closeCutoffMinutes: 10,
+  },
+  risk: {
+    ...DEFAULT_TRADING_PROFILE.risk,
+    riskPerTradePct: 1,
+    maxOpenRiskPct: 2,
+    maxDailyLossPct: 3,
+    maxPositions: 1,
+    maxSymbolExposurePct: 50,
   },
 });
 

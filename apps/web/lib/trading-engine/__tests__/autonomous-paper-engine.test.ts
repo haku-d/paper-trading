@@ -2,7 +2,7 @@ import { Decimal } from "@prisma/client/runtime/library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STRATEGY_CONTRACT_VERSION } from "@/lib/trading-engine/pipeline-contracts";
 import { RiskEvaluationInput } from "@/lib/trading-engine/risk-policy";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "@/lib/trading-engine/trading-profile";
 import { TradePlanningInput } from "@/lib/trading-engine/trade-planning";
 import { type Bar } from "@/lib/market-data/types";
 import * as riskEvaluation from "@/lib/trading-engine/risk-evaluation";
@@ -715,6 +715,13 @@ describe("autonomous paper engine checkpoint", () => {
       create: expect.objectContaining({
         inputSnapshot: expect.objectContaining({
           candidate: expect.objectContaining({ strategyVersion: "strategy-row-1", score: 88 }),
+          riskSizingAudit: expect.objectContaining({
+            riskBudgetPct: expect.any(Number),
+            riskBudgetAmount: expect.any(String),
+            effectiveRiskPct: expect.any(Number),
+            capBinding: expect.any(Boolean),
+            maxAllowedRiskPct: 2,
+          }),
         }),
       }),
     }));
@@ -745,6 +752,30 @@ describe("autonomous paper engine checkpoint", () => {
 
     expect(result).toBeNull();
     for (const mock of Object.values(mocks)) expect(mock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["MAIN", 0, 0.25],
+    ["MAIN", 1, 1],
+    ["TEST", 0, 0.125],
+    ["TEST", 1, 0.5],
+  ] as const)("applies %s lane cushion tier from realized session P&L", async (lane, realizedPnl, expectedRiskPct) => {
+    const riskSpy = vi.spyOn(riskEvaluation, "evaluateRiskDecision");
+    try {
+      mocks.dailyRiskStateFindFirst.mockResolvedValue({ realizedPnl: new Decimal(realizedPnl), consecutiveLosses: 0, currentDrawdownPct: 0 });
+      const input = chartEntryInput();
+      const result = await executeAutonomousPaperEntryFromChartSignal({
+        ...input,
+        tradingProfile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+        signal: { ...input.signal, evidence: { ...input.signal.evidence, momentumLane: lane } },
+      });
+      expect(result).toBeDefined();
+      expect(riskSpy).toHaveBeenCalledWith(expect.objectContaining({
+        profile: expect.objectContaining({ risk: expect.objectContaining({ riskPerTradePct: expectedRiskPct }) }),
+      }));
+    } finally {
+      riskSpy.mockRestore();
+    }
   });
 
   it("uses the chart profile's latest five completed daily bars for risk ADV", async () => {

@@ -4,10 +4,15 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "prisma/config";
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
-const envFile = resolve(rootDir, "apps/web/.env");
+const envFiles = [
+  resolve(rootDir, "apps/web/.env"),
+  resolve(rootDir, "apps/web/.env.local"),
+];
 
-if (existsSync(envFile) && typeof process.loadEnvFile === "function") {
-  process.loadEnvFile(envFile);
+if (typeof process.loadEnvFile === "function") {
+  for (const envFile of envFiles) {
+    if (existsSync(envFile)) process.loadEnvFile(envFile);
+  }
 }
 
 export default defineConfig({

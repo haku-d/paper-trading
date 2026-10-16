@@ -4,7 +4,8 @@ import {
   RISK_REJECTION_REASON_CODES,
   RiskEvaluationInput,
 } from "@/lib/trading-engine/risk-policy";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { DEFAULT_TRADING_PROFILE, ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "@/lib/trading-engine/trading-profile";
+import { buildRiskSizingAudit } from "@/lib/trading-engine/risk-sizing-audit";
 
 const baseInput: RiskEvaluationInput = {
   candidate: {
@@ -69,6 +70,28 @@ function evaluate(overrides: Partial<RiskEvaluationInput> = {}) {
 }
 
 describe("evaluateRiskDecision", () => {
+  it("records effective risk and whether the symbol notional cap bound sizing", () => {
+    const input: RiskEvaluationInput = {
+      ...baseInput,
+      account: { ...baseInput.account, equity: "100000.0000" },
+      proposedTrade: { ...baseInput.proposedTrade, entryPrice: "10.0000", stopPrice: "9.7000", targetPrice: "10.6000", latestPrice: "10.0000" },
+      portfolio: { ...baseInput.portfolio, openPositionCount: 0, symbolExposureAmount: "49000.0000", openRiskAmount: "0.0000" },
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+    };
+    const decision = evaluateRiskDecision(input);
+
+    expect(decision.outcome).toBe("APPROVE");
+    if (decision.outcome !== "APPROVE") return;
+    expect(buildRiskSizingAudit(input, decision)).toMatchObject({
+      riskBudgetPct: 1,
+      riskBudgetAmount: "1000.0000",
+      symbolCapQty: "100",
+      approvedQty: "100",
+      capBinding: true,
+      capBindingStatus: "SYMBOL_NOTIONAL_CAP",
+      maxAllowedRiskPct: 2,
+    });
+  });
   it("approves a default-profile trade with decimal-safe whole-share sizing", () => {
     const decision = evaluate();
 
@@ -82,6 +105,53 @@ describe("evaluateRiskDecision", () => {
       policyVersionId: RISK_POLICY_VERSION_ID,
       expiresAt: "2026-08-31T14:10:01.000Z",
     });
+  });
+
+  it("sizes a 2% per-trade profile within its risk budget", () => {
+    const profile = {
+      ...DEFAULT_TRADING_PROFILE,
+      risk: {
+        ...DEFAULT_TRADING_PROFILE.risk,
+        riskPerTradePct: 2,
+        maxOpenRiskPct: 2,
+        maxPositions: 1,
+        maxSymbolExposurePct: 100,
+        maxGrossExposurePct: 100,
+        maxSectorExposurePct: 100,
+      },
+    };
+    const decision = evaluate({
+      portfolio: {
+        ...baseInput.portfolio,
+        openPositionCount: 0,
+        openRiskAmount: "0.0000",
+        grossExposureAmount: "0.0000",
+      },
+      profile,
+    });
+
+    expect(decision.outcome).toBe("APPROVE");
+    if (decision.outcome === "APPROVE") {
+      expect(Number(decision.riskAmount)).toBeLessThanOrEqual(2_000);
+      expect(Number(decision.riskAmount)).toBeGreaterThan(1_999);
+    }
+  });
+
+  it("rejects runtime profiles that exceed the 2% per-trade ceiling", () => {
+    const decision = evaluateRiskDecision({
+      ...baseInput,
+      profile: {
+        ...DEFAULT_TRADING_PROFILE,
+        risk: {
+          ...DEFAULT_TRADING_PROFILE.risk,
+          riskPerTradePct: 2.01,
+          maxOpenRiskPct: 3,
+        },
+      },
+    });
+
+    expect(decision.outcome).toBe("REJECT");
+    expect(decision.reasonCodes).toContain(RISK_REJECTION_REASON_CODES.proposedTradeInvalid);
   });
 
   it("approves at exact default hard-limit boundaries", () => {
@@ -112,6 +182,15 @@ describe("evaluateRiskDecision", () => {
 
     expect(decision.outcome).toBe("REJECT");
     expect(decision.reasonCodes).toContain(RISK_REJECTION_REASON_CODES.proposedTradeInvalid);
+  });
+
+  it("rejects a symbol stopped out earlier in the same session", () => {
+    const decision = evaluate({
+      controls: { ...baseInput.controls, stoppedSymbols: ["shop.to"] },
+    });
+
+    expect(decision.outcome).toBe("REJECT");
+    expect(decision.reasonCodes).toContain(RISK_REJECTION_REASON_CODES.symbolStoppedForSession);
   });
 
   it("rejects stale inputs and active kill switches fail-closed", () => {
@@ -153,7 +232,7 @@ describe("evaluateRiskDecision", () => {
       portfolio: {
         ...baseInput.portfolio,
         openPositionCount: 3,
-        dayRealizedPnl: "-1000.0000",
+        dayRealizedPnl: "-2000.0000",
         currentDrawdownPct: 5,
         consecutiveLosses: 3,
       },

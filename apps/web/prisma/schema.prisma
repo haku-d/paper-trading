@@ -1156,6 +1156,7 @@ model DailyRiskState {
   entriesRejected   Int      @default(0)
   locked            Boolean  @default(false)
   lockReason        String?
+  stoppedSymbols    String[] @default([])
   updatedAt         DateTime @updatedAt
   createdAt         DateTime @default(now())
 

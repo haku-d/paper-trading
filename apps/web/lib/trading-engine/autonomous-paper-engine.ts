@@ -18,7 +18,9 @@ import {
 } from "./journal";
 import { evaluateEarlyEntryOverride, type SetupName, type RulesBasedDecisionEvidence } from "./rules-analysis";
 import { type EntryPlannerInput } from "@/lib/validations/analysis";
-import { type TradingProfileSnapshot } from "./trading-profile";
+import { ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID, type TradingProfileSnapshot } from "./trading-profile";
+import { resolveMomentumRiskPerTradePct } from "./momentum-risk-sizing";
+import { buildRiskSizingAudit } from "./risk-sizing-audit";
 import { getOrCreateActiveTradingProfile } from "./trading-profile-repository";
 import { getXtseSession } from "./xtse-calendar";
 import { type Bar, type Quote } from "@/lib/market-data/types";
@@ -455,7 +457,10 @@ export async function createAutonomousPaperEntry(input: {
     qualityDecisionId: input.planning.qualityDecisionId,
     symbol: input.risk.candidate.symbol,
     decision: riskDecision,
-    snapshot: input.risk,
+    snapshot: {
+      ...input.risk,
+      riskSizingAudit: buildRiskSizingAudit(input.risk, riskDecision),
+    },
     decidedAt: input.asOf,
   });
 
@@ -488,6 +493,7 @@ export async function createAutonomousPaperEntry(input: {
     sessionId: input.sessionId,
     symbol: input.risk.candidate.symbol,
     strategyVersionId: input.strategyVersionId,
+    maxOpenPositions: input.risk.profile.risk.maxPositions,
     decision: riskDecision,
     now: input.asOf,
   });
@@ -716,7 +722,7 @@ async function findCanceledProtectiveStopForTrade(tradeId: string): Promise<{ id
 export async function closeAutonomousPaperTrade(input: {
   tradeId: string;
   filledExitOrderId: string;
-  exitReason: "stop" | "target" | "time" | "emergency" | "reconciliation";
+  exitReason: "stop" | "profit_lock" | "target" | "target_2R" | "time" | "spike_sell" | "flatten_1350" | "emergency" | "reconciliation" | "error/halt";
   reservationId: string;
   accountId: string;
   userId?: string;
@@ -838,9 +844,10 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     accountId: input.accountId,
     tradingProfile: input.tradingProfile,
   });
-  const riskProfile = input.riskProfile && input.riskProfile.profileVersionId === input.tradingProfile.profileVersionId
+  let riskProfile = input.riskProfile && input.riskProfile.profileVersionId === input.tradingProfile.profileVersionId
     ? { ...input.riskProfile, profileId: tradingProfile.profileId, profileVersionId: tradingProfile.profileVersionId }
     : input.riskProfile ?? tradingProfile;
+  const sessionId = input.sessionId ?? await ensureMarketSession(input.asOf, tradingProfile.session.closeCutoffMinutes);
 
   await expireRiskReservations({ accountId: input.accountId, now: input.asOf });
 
@@ -850,11 +857,27 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
       where: { accountId: input.accountId, status: "ACTIVE" },
       _sum: { riskAmount: true },
     }),
-    (prisma as unknown as { dailyRiskState: { findFirst(args: unknown): Promise<{ realizedPnl: Decimal; consecutiveLosses: number; currentDrawdownPct: number } | null> } }).dailyRiskState.findFirst({
-      where: { accountId: input.accountId },
+    (prisma as unknown as { dailyRiskState: { findFirst(args: unknown): Promise<{ realizedPnl: Decimal; consecutiveLosses: number; currentDrawdownPct: number; stoppedSymbols: string[] } | null> } }).dailyRiskState.findFirst({
+      where: { accountId: input.accountId, sessionId },
       orderBy: { updatedAt: "desc" },
     }),
   ]);
+
+  if (tradingProfile.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID) {
+    const lane = input.evidence.momentumLane;
+    if (lane !== "MAIN" && lane !== "TEST") {
+      return { outcome: "BLOCKED", reasonCodes: ["MOMENTUM_RISK_LANE_UNAVAILABLE"] };
+    }
+    const riskPerTradePct = resolveMomentumRiskPerTradePct({
+      baseRiskPct: tradingProfile.risk.riskPerTradePct,
+      realizedPnl: Number(dailyRiskState?.realizedPnl ?? 0),
+      lane,
+    });
+    if (riskPerTradePct === null) {
+      return { outcome: "BLOCKED", reasonCodes: ["MOMENTUM_RISK_CONFIGURATION_INVALID"] };
+    }
+    riskProfile = { ...riskProfile, risk: { ...riskProfile.risk, riskPerTradePct } };
+  }
 
   const openPositions = positions.filter((p) => Number(p.quantity) > 0);
   const grossExposure = positions.reduce(
@@ -934,6 +957,7 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
     controls: {
       killSwitchActive: false,
       inputsStale: false,
+      stoppedSymbols: dailyRiskState?.stoppedSymbols ?? [],
     },
     profile: riskProfile,
     asOf: input.asOf.toISOString(),
@@ -974,8 +998,6 @@ async function executePreparedAutonomousPaperEntry(input: PreparedAutonomousEntr
       lotSize: 1,
     },
   };
-
-  const sessionId = input.sessionId ?? await ensureMarketSession(input.asOf, tradingProfile.session.closeCutoffMinutes);
 
   return createAutonomousPaperEntry({
     enabled: input.enabled ?? true,

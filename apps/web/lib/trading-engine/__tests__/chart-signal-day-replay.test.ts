@@ -3,15 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { type Bar } from "@/lib/market-data/types";
-import { DEFAULT_TRADING_PROFILE } from "../trading-profile";
+import { DEFAULT_TRADING_PROFILE, ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "../trading-profile";
 import {
   CHART_SIGNAL_REPLAY_DAILY_RANGE,
   CHART_SIGNAL_REPLAY_INTRADAY_RANGE,
   CHART_SIGNAL_REPLAY_INTERVAL,
+  CHART_SIGNAL_REPLAY_WARMUP_DAYS,
   buildChartSignalDayReplay,
   formatChartSignalReplayJson,
   getChartSignalReplayDates,
   parseChartSignalReplayCliArgs,
+  resolveChartSignalReplayProfile,
   formatChartSignalReplayPretty,
   runChartSignalReplayFromCli,
 } from "../chart-signal-day-replay";
@@ -65,6 +67,13 @@ function signalForLatest(inputBars: Bar[]): TradeCandidateSignal {
 }
 
 describe("parseChartSignalReplayCliArgs", () => {
+  it("keeps intraday warm-up within Yahoo's 60-day retention window", () => {
+    expect(CHART_SIGNAL_REPLAY_WARMUP_DAYS).toBe(28);
+  });
+
+  it("resolves the built-in v3 TSX momentum profile by name", () => {
+    expect(resolveChartSignalReplayProfile("ROSS_CAMERON_TSX_MOMENTUM")).toEqual(ROSS_CAMERON_TSX_MOMENTUM_PROFILE);
+  });
   it("parses canonical chart-signal replay args", () => {
     const parsed = parseChartSignalReplayCliArgs([
       "--profile=DEFAULT",
@@ -128,6 +137,53 @@ describe("parseChartSignalReplayCliArgs", () => {
 });
 
 describe("buildChartSignalDayReplay", () => {
+  it("fails closed for the v3 profile until 12 prior bars exist in the current session", () => {
+    const result = buildChartSignalDayReplay({
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      initialBalance: "100000.0000",
+      intradayBars: bars(8),
+      dailyBars: dailyBars(),
+      detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.timeline.at(-1)?.volumeSurge).toMatchObject({
+      status: "UNAVAILABLE",
+      reasonCode: "INTRADAY_VOLUME_SURGE_HISTORY_INCOMPLETE",
+      sampleCount: 7,
+      requiredBars: 12,
+    });
+    expect(result.timeline.at(-1)).toMatchObject({ decision: "REJECT", reasons: expect.arrayContaining(["INTRADAY_VOLUME_SURGE_HISTORY_INCOMPLETE"]) });
+  });
+
+  it("computes v3 volume surge from the prior 12 completed bars in the current session", () => {
+    const intradayBars = bars(36);
+    intradayBars[35] = { ...intradayBars[35], volume: 700_000 };
+    const result = buildChartSignalDayReplay({
+      profile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      symbol: "SHOP.TO",
+      date: "2026-09-15",
+      initialBalance: "100000.0000",
+      intradayBars,
+      dailyBars: dailyBars(),
+      detectSignals: (inputBars) => [signalForLatest(inputBars)],
+    });
+
+    expect(result.run.validationScope).toBe("MOMENTUM_PRICE_ACTION_AND_VOLUME_SURGE_ONLY");
+    expect(result.run.validationLimitations).toEqual(expect.arrayContaining([
+      "HISTORICAL_NEWS_AND_FLOAT_EVIDENCE_REQUIRED_REPLAY_FAILS_CLOSED",
+      "HISTORICAL_BID_ASK_QUOTES_UNAVAILABLE_REPLAY_FAILS_CLOSED",
+      "MOMENTUM_PROFIT_LOCK_AND_SPIKE_EXITS_NOT_MODELED_WITH_BAR_DATA",
+      "OBSERVED_HISTORICAL_SPREADS_NOT_AVAILABLE_COSTS_USE_PROFILE_LIMITS",
+      "MARKET_REGIME_NOT_CLASSIFIED_WITHOUT_BENCHMARK_HISTORY",
+      "CROSS_SYMBOL_POSITION_LIMIT_AND_SIGNAL_RANKING_NOT_MODELED",
+    ]));
+    expect(result.timeline.at(-1)?.volumeSurge).toMatchObject({ status: "CONFIRMED", sampleCount: 12, medianVolume: 150_000, relativeVolume: expect.closeTo(700_000 / 150_000) });
+    expect(result.timeline.at(-1)?.momentumEvidence).toMatchObject({ lane: "BLOCKED", reasonCode: "NEWS_UNAVAILABLE" });
+    expect(result.timeline.at(-1)?.reasons).toContain("MOMENTUM_PROVIDER_EVIDENCE_BLOCKED");
+  });
+
   it("uses direct chart signals to create a replay trade without rules analysis", () => {
     const detectSignals = vi.fn((inputBars: Bar[]) => inputBars.length >= 30 ? [signalForLatest(inputBars)] : []);
 
@@ -154,6 +210,24 @@ describe("buildChartSignalDayReplay", () => {
       outcome: "APPROVED",
       buyingPowerRequired: expect.any(String),
     });
+    const openTrade = result.trades[0];
+    expect(Number(openTrade.entryPrice)).toBeGreaterThan(Number(openTrade.grossEntryPrice));
+    expect(Number(openTrade.costs.spread)).toBeGreaterThan(0);
+    expect(openTrade.learning).toMatchObject({
+      pattern: "liquidity_sweep_displacement_bullish",
+      marketRegime: "UNCLASSIFIED",
+      quoteAgeMs: null,
+      capBinding: "UNAVAILABLE",
+    });
+    expect(result.summary.studies.blockedOutcomes).toEqual(expect.objectContaining({
+      evaluated: expect.any(Number),
+      wouldWin: expect.any(Number),
+      wouldLose: expect.any(Number),
+      unresolved: expect.any(Number),
+      ambiguityResolvedStopFirst: expect.any(Number),
+    }));
+    expect(result.run.costModel).toMatchObject({ assumption: "PROFILE_SPREAD_CAP_AND_MAX_SLIPPAGE_EACH_SIDE" });
+    expect(Number(result.summary.unrealizedPnl)).toBeLessThan(0);
     expect(formatChartSignalReplayJson(result)).toContain('"mode": "chart-signal"');
     expect(formatChartSignalReplayPretty(result)).toContain("2026-09-15 09:30:00 EDT");
     expect(formatChartSignalReplayPretty(result)).not.toContain("2026-09-15T13:30:00");
@@ -372,6 +446,38 @@ describe("buildChartSignalDayReplay", () => {
 });
 
 describe("runChartSignalReplayFromCli", () => {
+  it("rejects multiple symbols when replaying v3 until portfolio-level position selection exists", async () => {
+    const getBars = vi.fn(async () => ({ bars: [], meta: null }));
+    const result = await runChartSignalReplayFromCli({
+      profile: "ROSS_CAMERON_TSX_MOMENTUM",
+      symbol: ["SHOP.TO", "BB.TO"],
+      date: "2026-09-15",
+      balance: 100000,
+      json: true,
+      help: false,
+      vetoSameBarOutSignal: true,
+    }, { marketDataService: { getBars } });
+
+    expect(result).toMatchObject({ outcome: "ERROR", message: expect.stringContaining("one .TO symbol per replay") });
+    expect(getBars).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-TSX symbols when replaying the v3 momentum profile", async () => {
+    const getBars = vi.fn(async () => ({ bars: [], meta: null }));
+    const result = await runChartSignalReplayFromCli({
+      profile: "ROSS_CAMERON_TSX_MOMENTUM",
+      symbol: ["AAPL"],
+      date: "2026-09-15",
+      balance: 100000,
+      json: true,
+      help: false,
+      vetoSameBarOutSignal: true,
+    }, { marketDataService: { getBars } });
+
+    expect(result).toMatchObject({ outcome: "ERROR", message: expect.stringContaining(".TO symbols") });
+    expect(getBars).not.toHaveBeenCalled();
+  });
+
   it("fetches entry-interval replay bars with a recent-session range and daily liquidity bars", async () => {
     const getBars = vi.fn(async (_symbol: string, interval: string) => ({
       bars: interval === "1d" ? dailyBars() : bars(36),
@@ -475,8 +581,9 @@ describe("runChartSignalReplayFromCli", () => {
     if (!("days" in result)) return;
     expect(result.run.dates).toEqual(["2026-09-15", "2026-09-16"]);
     expect(getBarsForPeriod).toHaveBeenCalledTimes(2);
-    expect(getBarsForPeriod).toHaveBeenNthCalledWith(1, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1788998400, 1789516800);
-    expect(getBarsForPeriod).toHaveBeenNthCalledWith(2, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789084800, 1789603200);
+    const warmupSeconds = CHART_SIGNAL_REPLAY_WARMUP_DAYS * 24 * 60 * 60;
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(1, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789430400 - warmupSeconds, 1789516800);
+    expect(getBarsForPeriod).toHaveBeenNthCalledWith(2, "SHOP.TO", CHART_SIGNAL_REPLAY_INTERVAL, 1789516800 - warmupSeconds, 1789603200);
     expect(result.days).toHaveLength(2);
     expect(result.days[1].initialBalance).toBe(result.days[0].endingEquity);
     expect(result.summary.endingEquity).toBe(result.days[1].endingEquity);

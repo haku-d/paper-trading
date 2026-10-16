@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Bar, type Quote } from "@/lib/market-data/types";
-import { DEFAULT_TRADING_PROFILE } from "@/lib/trading-engine/trading-profile";
+import {
+  DEFAULT_TRADING_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+} from "@/lib/trading-engine/trading-profile";
 
 const mocks = vi.hoisted(() => ({
   monitorAccountDailyLoss: vi.fn(),
@@ -94,6 +97,30 @@ function dailyBars(count = 40, volume = 1_000_000): Bar[] {
   }));
 }
 
+const validMomentumProviderEvidence = {
+  news: {
+    status: "AVAILABLE",
+    source: "news-vendor-a",
+    asOf: "2026-01-15T15:29:00.000Z",
+    catalystPresent: true,
+    headlineCount: 1,
+  },
+  primaryFloat: {
+    status: "AVAILABLE",
+    source: "quote-feed",
+    asOf: "2026-01-15T14:00:00.000Z",
+    floatShares: 10_000_000,
+  },
+  secondaryFloat: {
+    status: "AVAILABLE",
+    source: "float-vendor-b",
+    asOf: "2026-01-15T14:00:00.000Z",
+    floatShares: 11_000_000,
+  },
+  maxNewsAgeMs: 60 * 60_000,
+  maxFloatAgeMs: 24 * 60 * 60_000,
+};
+
 function quote(symbol = "SHOP.TO"): Quote {
   return {
     symbol,
@@ -178,9 +205,11 @@ describe("loadAutonomousChartSignalData", () => {
     expect(marketDataMock.getQuote).toHaveBeenCalledWith("SHOP.TO");
     expect(marketDataMock.getBars).toHaveBeenCalledWith("SHOP.TO", AUTONOMOUS_ENTRY_INTERVAL, AUTONOMOUS_ENTRY_RANGE);
     expect(marketDataMock.getBars).toHaveBeenCalledWith("SHOP.TO", "1d", AUTONOMOUS_DAILY_RANGE);
+
     expect(result.bars.length).toBeGreaterThanOrEqual(30);
     expect(result.dailyBars).toHaveLength(40);
   });
+
 
   it("skips before fetching when market-open enforcement is enabled and market is closed", async () => {
     const result = await loadAutonomousChartSignalData({
@@ -192,6 +221,7 @@ describe("loadAutonomousChartSignalData", () => {
     expect(marketDataMock.getQuote).not.toHaveBeenCalled();
     expect(marketDataMock.getBars).not.toHaveBeenCalled();
   });
+
 
   it("returns insufficient bars when completed entry-interval history is too short", async () => {
     marketDataMock.getBars.mockImplementation(async (symbol: string, interval: string, range: string) => {
@@ -406,6 +436,70 @@ describe("runAutonomousChartSignalForSymbol", () => {
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
   });
 
+  it("blocks v3 entry when news and float evidence is unavailable", async () => {
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      tradingProfile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      asOf,
+    });
+
+    expect(result).toMatchObject({ outcome: "NO_SIGNAL", reason: "NEWS_UNAVAILABLE" });
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it("blocks v3 entry when current-bar volume is below the rolling 4.5x surge threshold", async () => {
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      tradingProfile: ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+      momentumProviderEvidence: validMomentumProviderEvidence,
+      asOf,
+    });
+
+    expect(result).toMatchObject({
+      outcome: "NO_SIGNAL",
+      reason: "INTRADAY_VOLUME_SURGE_BELOW_THRESHOLD",
+    });
+
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
+  it("returns a validated candidate without placing an entry when collection is deferred", async () => {
+    const result = await runAutonomousChartSignalForSymbol({
+      userId: "user-1",
+      accountId: "account-1",
+      symbol: "SHOP.TO",
+      asOf,
+      deferEntryExecution: true,
+    });
+
+    expect(result).toMatchObject({
+      outcome: "ENTRY_CANDIDATE",
+      symbol: "SHOP.TO",
+      signal: expect.objectContaining({ id: "liquidity_sweep_displacement_bullish" }),
+      execution: { analysisId: `chart-signal:SHOP.TO:${bar(29).time}` },
+    });
+    expect(mocks.monitorAccountDailyLoss).toHaveBeenCalledOnce();
+    expect(mocks.qualityDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        outcome: "PASS",
+        reasonCodes: [],
+        inputSnapshot: expect.objectContaining({
+          outcome: "SELECTED_BY_SIGNAL_RANKING",
+          lane: "MAIN",
+          pattern: "liquidity_sweep_displacement_bullish",
+          ranking: expect.objectContaining({ volumeSurge: null, sessionGainPercent: null }),
+          riskBudget: expect.objectContaining({ status: "PENDING_ALLOCATION", maxRiskPct: 2 }),
+          capBinding: { status: "NOT_ALLOCATED", binding: null },
+        }),
+      }),
+    }));
+    expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+  });
+
   it("loads entry-interval data, selects a chart signal, checks sequence and quality, then creates an entry", async () => {
     const result = await runAutonomousChartSignalForSymbol({
       userId: "user-1",
@@ -526,6 +620,20 @@ describe("runAutonomousChartSignalForSymbol", () => {
     const result = await runAutonomousChartSignalForSymbol({ userId: "user-1", accountId: "account-1", symbol: "SHOP.TO", asOf });
     expect(result).toMatchObject({ outcome: "QUALITY_REJECTED" });
     expect(mocks.executeAutonomousPaperEntryFromChartSignal).not.toHaveBeenCalled();
+    expect(mocks.qualityDecisionRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({
+        outcome: "REJECT",
+        reasonCodes: expect.arrayContaining(["STOP_DISTANCE_ABOVE_MAX_ATR"]),
+        inputSnapshot: expect.objectContaining({
+          lane: "NOT_APPLICABLE",
+          pattern: "liquidity_sweep_displacement_bullish",
+          evidence: expect.any(Object),
+          ranking: expect.objectContaining({ fallback: expect.any(String) }),
+          riskBudget: expect.objectContaining({ status: "PENDING_ALLOCATION", maxRiskPct: 2 }),
+          capBinding: { status: "NOT_ALLOCATED", binding: null },
+        }),
+      }),
+    }));
     expect(mocks.scoreCardRecordUpsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({
       factors: expect.arrayContaining([expect.objectContaining({ name: "planPrices", reasons: expect.arrayContaining(["STOP_DISTANCE_ABOVE_MAX_ATR"]), evidence: expect.objectContaining({ atr14: expect.closeTo(0.7), riskDistance: expect.closeTo(1.5) }) })]),
     }) }));

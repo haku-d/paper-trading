@@ -86,6 +86,44 @@ describe("runObservationWindowSweep", () => {
     mocks.journalOrderEvent.mockResolvedValue({ id: "journal-1" });
   });
 
+  it("flattens every open trade at the configured strategy cutoff before its observation deadline", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.positionFindUnique
+      .mockResolvedValueOnce({ quantity: new Decimal("3"), reservedQty: new Decimal("0") })
+      .mockResolvedValueOnce({ quantity: new Decimal("0"), reservedQty: new Decimal("0") });
+
+    const result = await runObservationWindowSweep({
+      now,
+      forcedExitAt: new Date(now.getTime() - 1),
+    });
+
+    expect(result.sweptCount).toBe(1);
+    expect(mocks.orderUpsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ statusMessage: "momentum_exit:flatten_1350" }),
+    }));
+    expect(mocks.exitTradeEpisode).toHaveBeenCalledWith({
+      tradeId: "trade-1",
+      exitReason: "flatten_1350",
+      now,
+    });
+  });
+
+  it("keeps the episode and protective stop open when forced flatten leaves shares", async () => {
+    mocks.tradeEpisodeFindMany.mockResolvedValueOnce([openEpisode()]);
+    mocks.positionFindUnique
+      .mockResolvedValueOnce({ quantity: new Decimal("3"), reservedQty: new Decimal("0") })
+      .mockResolvedValueOnce({ quantity: new Decimal("1"), reservedQty: new Decimal("0") });
+
+    const result = await runObservationWindowSweep({
+      now,
+      forcedExitAt: new Date(now.getTime() - 1),
+    });
+
+    expect(result.sweptCount).toBe(0);
+    expect(mocks.exitTradeEpisode).not.toHaveBeenCalled();
+    expect(mocks.releaseRiskReservation).not.toHaveBeenCalled();
+  });
+
   it("returns zero counts when no episodes are past their deadline", async () => {
     mocks.tradeEpisodeFindMany.mockResolvedValue([]);
     const result = await runObservationWindowSweep({ now });

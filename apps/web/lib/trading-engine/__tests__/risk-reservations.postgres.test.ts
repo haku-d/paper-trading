@@ -20,6 +20,7 @@ const ids = {
   policyVersionId: `${testRunId}:risk-policy`,
   sessionId: `${testRunId}:session`,
   riskDecisionId: `${testRunId}:risk-decision`,
+  competingRiskDecisionId: `${testRunId}:competing-risk-decision`,
   killSwitchId: `${testRunId}:kill-switch`,
 };
 
@@ -38,7 +39,7 @@ async function cleanup(): Promise<void> {
   await prisma.$executeRawUnsafe('DELETE FROM "risk_reservations" WHERE "accountId" = $1', ids.accountId);
   await prisma.$executeRawUnsafe('DELETE FROM "daily_risk_states" WHERE "accountId" = $1', ids.accountId);
   await prisma.$executeRawUnsafe('DELETE FROM "engine_kill_switches" WHERE "id" = $1 OR "accountId" = $2', ids.killSwitchId, ids.accountId);
-  await prisma.$executeRawUnsafe('DELETE FROM "risk_decision_records" WHERE "id" = $1', ids.riskDecisionId);
+  await prisma.$executeRawUnsafe('DELETE FROM "risk_decision_records" WHERE "id" IN ($1, $2)', ids.riskDecisionId, ids.competingRiskDecisionId);
   await prisma.$executeRawUnsafe('DELETE FROM "risk_policy_versions" WHERE "id" = $1', ids.policyVersionId);
   await prisma.$executeRawUnsafe('DELETE FROM "TradingProfileVersion" WHERE "id" = $1', ids.profileVersionId);
   await prisma.$executeRawUnsafe('DELETE FROM "TradingProfile" WHERE "id" = $1', ids.profileId);
@@ -58,7 +59,7 @@ async function seedGraph(): Promise<void> {
     now,
   );
   await prisma.$executeRawUnsafe(
-    'INSERT INTO "Account" ("id", "userId", "mode", "name", "currency", "cashBalance", "reservedCash", "initialBalance", "slippageBps", "active", "createdAt", "updatedAt") VALUES ($1, $2, $3::"AccountMode", $4, $5, $6, $7, $8, $9, $10, $11, $12)',
+    'INSERT INTO "Account" ("id", "userId", "mode", "name", "currency", "cashBalance", "reservedCash", "initialBalance", "slippageBps", "active", "createdAt", "updatedAt") VALUES ($1, $2, $3::"AccountMode", $4, $5, $6::numeric, $7::numeric, $8::numeric, $9, $10, $11, $12)',
     ids.accountId,
     ids.userId,
     "SANDBOX",
@@ -73,13 +74,11 @@ async function seedGraph(): Promise<void> {
     now,
   );
   await prisma.$executeRawUnsafe(
-    'INSERT INTO "TradingProfile" ("id", "userId", "accountId", "name", "status", "config", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5::"TradingProfileStatus", $6::jsonb, $7, $8)',
+    'INSERT INTO "TradingProfile" ("id", "userId", "accountId", "name", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6)',
     ids.profileId,
     ids.userId,
     ids.accountId,
     "Risk Reservation Profile",
-    "ACTIVE",
-    "{}",
     now,
     now,
   );
@@ -118,23 +117,13 @@ async function seedGraph(): Promise<void> {
     now,
     now,
   );
-  await prisma.$executeRawUnsafe(
-    'INSERT INTO "risk_decision_records" ("id", "accountId", "profileVersionId", "policyVersionId", "outcome", "symbol", "approvedQty", "riskAmount", "buyingPowerRequired", "reasonCodes", "inputSnapshot", "decidedAt", "expiresAt", "createdAt") VALUES ($1, $2, $3, $4, $5::"RiskDecisionOutcome", $6, $7, $8, $9, $10::jsonb, $11::jsonb, $12, $13, $14)',
-    ids.riskDecisionId,
-    ids.accountId,
-    ids.profileVersionId,
-    ids.policyVersionId,
-    "APPROVE",
-    "SHOP.TO",
-    "10",
-    "25.0000",
-    "500.0000",
-    "[]",
-    "{}",
-    now,
-    expiresAt,
-    now,
+  const insertRiskDecision = async (id: string, symbol: string) => prisma.$executeRawUnsafe(
+    'INSERT INTO "risk_decision_records" ("id", "accountId", "profileVersionId", "policyVersionId", "outcome", "symbol", "approvedQty", "riskAmount", "buyingPowerRequired", "reasonCodes", "inputSnapshot", "decidedAt", "expiresAt", "createdAt") VALUES ($1, $2, $3, $4, $5::"RiskDecisionOutcome", $6, $7::numeric, $8::numeric, $9::numeric, $10::jsonb, $11::jsonb, $12, $13, $14)',
+    id, ids.accountId, ids.profileVersionId, ids.policyVersionId, "APPROVE", symbol,
+    "10", "25.0000", "500.0000", "[]", "{}", now, expiresAt, now,
   );
+  await insertRiskDecision(ids.riskDecisionId, "SHOP.TO");
+  await insertRiskDecision(ids.competingRiskDecisionId, "RY.TO");
 }
 
 describePostgres("risk reservations against real PostgreSQL", () => {
@@ -186,6 +175,38 @@ describePostgres("risk reservations against real PostgreSQL", () => {
 
     expect(Number(reservations[0]?.count)).toBe(1);
     expect(dailyStates).toEqual([{ openRiskAmount: "25.0000", grossExposureAmount: "500.0000", entriesApproved: 1 }]);
+  });
+
+  it("allows only one distinct symbol reservation when concurrent approvals share a one-position limit", async () => {
+    const attempts = await Promise.all([
+      reserveRiskForApprovedDecision({
+        riskDecisionId: ids.riskDecisionId,
+        idempotencyKey: `${testRunId}:shop-reservation`,
+        accountId: ids.accountId,
+        sessionId: ids.sessionId,
+        symbol: "SHOP.TO",
+        maxOpenPositions: 1,
+        decision: approvedDecision,
+        now,
+      }),
+      reserveRiskForApprovedDecision({
+        riskDecisionId: ids.competingRiskDecisionId,
+        idempotencyKey: `${testRunId}:ry-reservation`,
+        accountId: ids.accountId,
+        sessionId: ids.sessionId,
+        symbol: "RY.TO",
+        maxOpenPositions: 1,
+        decision: approvedDecision,
+        now,
+      }),
+    ]);
+
+    expect(attempts.filter((attempt) => attempt.outcome === "RESERVED" && attempt.created)).toHaveLength(1);
+    expect(attempts.filter((attempt) => attempt.outcome === "REJECTED")).toEqual([
+      { outcome: "REJECTED", reasonCodes: ["RISK_MAX_POSITIONS_EXCEEDED"] },
+    ]);
+    const reservations = await prisma.riskReservation.findMany({ where: { accountId: ids.accountId } });
+    expect(reservations).toHaveLength(1);
   });
 
   it("clears kill switches exactly once", async () => {

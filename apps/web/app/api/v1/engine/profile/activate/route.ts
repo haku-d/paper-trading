@@ -4,7 +4,14 @@ import { canAccessAccountMode, canAccessEngineAdministration } from "@/lib/auth/
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
-import { activateTradingProfileVersion } from "@/lib/trading-engine/trading-profile-repository";
+import {
+  ROSS_CAMERON_TSX_MOMENTUM_ACTIVATION_READY,
+  ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID,
+} from "@/lib/trading-engine/trading-profile";
+import {
+  activateTradingProfileVersion,
+  getTradingProfileVersion,
+} from "@/lib/trading-engine/trading-profile-repository";
 
 const ActivateTradingProfileVersionSchema = z.object({
   versionId: z.string().min(1),
@@ -46,6 +53,30 @@ export async function POST(request: Request) {
       { error: "Validation failed", details: parsed.error.flatten() },
       { status: 422 },
     );
+  }
+
+  const requestedVersion = await getTradingProfileVersion({
+    userId: requestAuth.userId,
+    accountId: account.id,
+    versionId: parsed.data.versionId,
+  });
+  if (!requestedVersion) {
+    return NextResponse.json({ error: "Trading profile version not found" }, { status: 404 });
+  }
+
+  if (requestedVersion.snapshot.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID) {
+    if (account.mode !== "SANDBOX" || account.currency !== "CAD") {
+      return NextResponse.json(
+        { error: "The TSX momentum profile requires a CAD sandbox account" },
+        { status: 409 },
+      );
+    }
+    if (!ROSS_CAMERON_TSX_MOMENTUM_ACTIVATION_READY) {
+      return NextResponse.json(
+        { error: "The TSX momentum profile is not ready for activation" },
+        { status: 409 },
+      );
+    }
   }
 
   const record = await activateTradingProfileVersion({

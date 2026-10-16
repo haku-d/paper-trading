@@ -22,6 +22,7 @@ import { marketDataService } from "@/lib/market-data/market-data-service";
 import {
   getDayGainersMarketSymbols,
   getDayTradingScannerItems,
+  getProfileActivityScannerItems,
   getMandateEligibleMarketSymbols,
   getMostActiveMarketSymbols,
   screenMarketSymbols,
@@ -324,6 +325,23 @@ describe("screenMarketSymbols", () => {
       priceMin: DEFAULT_TRADING_PROFILE.mandate.minPriceCad,
       priceMax: DEFAULT_TRADING_PROFILE.mandate.maxPriceCad,
     });
+  });
+});
+
+describe("getProfileActivityScannerItems", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("propagates provider rate-limit errors so the scanner can back off", async () => {
+    marketDataMock.screenSymbols.mockResolvedValue([makeCandidate("SHOP.TO")]);
+    marketDataMock.getQuote.mockRejectedValue(new Error("HTTP 429 from Yahoo"));
+
+    await expect(getProfileActivityScannerItems({
+      profile: DEFAULT_TRADING_PROFILE,
+      limit: 10,
+      candidateLimit: 30,
+    })).rejects.toThrow("HTTP 429");
   });
 });
 

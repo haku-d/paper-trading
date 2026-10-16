@@ -155,6 +155,7 @@ export async function reserveRiskForApprovedDecision(input: {
   sessionId: string;
   symbol: string;
   strategyVersionId?: string | null;
+  maxOpenPositions?: number;
   decision: RiskDecision;
   now?: Date;
 }): Promise<
@@ -195,6 +196,32 @@ export async function reserveRiskForApprovedDecision(input: {
     const existing = await tx.riskReservation.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (existing) {
       return { outcome: "RESERVED", reservation: existing, created: false };
+    }
+
+    if (input.maxOpenPositions !== undefined) {
+      const [positions, reservations] = await Promise.all([
+        tx.position.findMany({
+          where: { accountId: input.accountId, quantity: { gt: 0 } },
+          select: { symbol: true },
+        }),
+        tx.riskReservation.findMany({
+          where: {
+            accountId: input.accountId,
+            OR: [
+              { status: "CONSUMED" },
+              { status: "ACTIVE", expiresAt: { gt: now } },
+            ],
+          },
+          select: { symbol: true },
+        }),
+      ]);
+      const occupiedSymbols = new Set([
+        ...positions.map((position) => position.symbol),
+        ...reservations.map((reservation) => reservation.symbol),
+      ]);
+      if (occupiedSymbols.size >= input.maxOpenPositions) {
+        return { outcome: "REJECTED", reasonCodes: [RISK_REJECTION_REASON_CODES.maxPositionsExceeded] };
+      }
     }
 
     const reservation = await tx.riskReservation.create({

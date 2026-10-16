@@ -1,19 +1,35 @@
 import { getProfileActivityScannerItems } from "@/lib/trading-engine/market-active-symbols";
 import { getCurrentUserWatchlistSymbols } from "@/lib/trading-engine/watchlist-symbols";
-import { runAutonomousChartSignalForSymbol } from "@/lib/trading-engine/autonomous-chart-signal-runner";
+import {
+  executeCollectedAutonomousChartSignalEntry,
+  persistAutonomousCandidateRanking,
+  runAutonomousChartSignalForSymbol,
+  type AutonomousChartSignalEntryCandidate,
+} from "@/lib/trading-engine/autonomous-chart-signal-runner";
+import { rankMomentumSignals } from "@/lib/trading-engine/momentum-signal-ranking";
 import { journalUniverseScanned } from "@/lib/trading-engine/journal";
 import { runShadowAnalysisForSymbol } from "@/lib/trading-engine/shadow-analysis";
-import { getXtseSession, systemClock, type Clock } from "@/lib/trading-engine/xtse-calendar";
+import {
+  getXtseSession,
+  isXtsePreMarketPreparationWindow,
+  systemClock,
+  type Clock,
+} from "@/lib/trading-engine/xtse-calendar";
 
 const DEFAULT_SCAN_INTERVAL_MS = 60_000;
 const DEFAULT_SYMBOL_LIMIT = 50;
 const DEFAULT_AUTONOMOUS_SYMBOL_LIMIT = 10;
+const MAX_AUTONOMOUS_CANDIDATES_PER_REFRESH = 30;
 const AUTONOMOUS_UNIVERSE_REFRESH_MS = 5 * 60_000;
+const AUTONOMOUS_UNIVERSE_RETRY_BASE_MS = 60_000;
+const AUTONOMOUS_UNIVERSE_RETRY_MAX_MS = 15 * 60_000;
 
 let interval: ReturnType<typeof setInterval> | null = null;
 let runningUserId: string | null = null;
 let tickInFlight = false;
 const autonomousUniverseCache = new Map<string, { expiresAtMs: number; items: Awaited<ReturnType<typeof getProfileActivityScannerItems>> }>();
+const autonomousUniverseFailures = new Map<string, { attempts: number; retryAtMs: number }>();
+const scannerTicksInFlight = new Map<string, Promise<string[]>>();
 
 export type WatchlistScannerOptions = {
   userId: string;
@@ -24,6 +40,10 @@ export type WatchlistScannerOptions = {
   autonomousPaperEngine?: boolean;
   clock?: Clock;
   enforceMarketHours?: boolean;
+  /** Prepare the autonomous candidate universe before open without analyzing symbols. */
+  prepareOnly?: boolean;
+  /** Opt in to the 09:00-09:30 Toronto pre-market preparation window. */
+  prepareWatchlistBeforeOpen?: boolean;
 };
 
 async function getScannerSymbols(options: WatchlistScannerOptions): Promise<string[]> {
@@ -34,15 +54,50 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
     let cached = autonomousUniverseCache.get(cacheKey);
 
     if (!cached || cached.expiresAtMs <= nowMs) {
-      const scanAt = options.clock?.now() ?? new Date();
-      const items = await getProfileActivityScannerItems({
-        userId: options.userId,
-        accountId: options.accountId,
-        limit: symbolLimit,
-        candidateLimit: Math.max(symbolLimit * 3, 30),
+      const failure = autonomousUniverseFailures.get(cacheKey);
+      if (failure && failure.retryAtMs > nowMs) {
+        console.warn("[WatchlistScanner] Deferring universe refresh after provider failure", {
+          accountId: options.accountId ?? null,
+          retryAt: new Date(failure.retryAtMs).toISOString(),
+          attempts: failure.attempts,
+        });
+        return [];
+      }
+
+      const scanAt = new Date(nowMs);
+      const candidateLimit = Math.min(
+        Math.max(symbolLimit * 3, 30),
+        MAX_AUTONOMOUS_CANDIDATES_PER_REFRESH,
+      );
+      let items: Awaited<ReturnType<typeof getProfileActivityScannerItems>>;
+      console.info("[WatchlistScanner] Refreshing autonomous universe within request budget", {
+        accountId: options.accountId ?? null,
+        candidateLimit,
+        maxProviderOperations: 1 + candidateLimit * 3,
+        refreshIntervalMs: AUTONOMOUS_UNIVERSE_REFRESH_MS,
       });
-      cached = { expiresAtMs: nowMs + AUTONOMOUS_UNIVERSE_REFRESH_MS, items };
-      autonomousUniverseCache.set(cacheKey, cached);
+      try {
+        items = await getProfileActivityScannerItems({
+          userId: options.userId,
+          accountId: options.accountId,
+          limit: symbolLimit,
+          candidateLimit,
+        });
+        cached = { expiresAtMs: nowMs + AUTONOMOUS_UNIVERSE_REFRESH_MS, items };
+        autonomousUniverseCache.set(cacheKey, cached);
+        autonomousUniverseFailures.delete(cacheKey);
+      } catch (error) {
+        const attempts = (failure?.attempts ?? 0) + 1;
+        const retryDelayMs = Math.min(
+          AUTONOMOUS_UNIVERSE_RETRY_BASE_MS * 2 ** (attempts - 1),
+          AUTONOMOUS_UNIVERSE_RETRY_MAX_MS,
+        );
+        autonomousUniverseFailures.set(cacheKey, {
+          attempts,
+          retryAtMs: nowMs + retryDelayMs,
+        });
+        throw error;
+      }
 
       if (options.accountId) {
         try {
@@ -50,8 +105,8 @@ async function getScannerSymbols(options: WatchlistScannerOptions): Promise<stri
             userId: options.userId,
             accountId: options.accountId,
             sessionDate: getXtseSession(scanAt).sessionDate,
-            symbols: items.map((item) => item.symbol),
-            rankings: items.map((item) => ({ symbol: item.symbol, rank: item.rank, activityScore: item.activityScore })),
+            symbols: cached.items.map((item) => item.symbol),
+            rankings: cached.items.map((item) => ({ symbol: item.symbol, rank: item.rank, activityScore: item.activityScore })),
             occurredAt: scanAt,
           });
         } catch (error) {
@@ -100,25 +155,49 @@ function autonomousResultLogFields(result: Awaited<ReturnType<typeof runAutonomo
     ...("sequenceOutcome" in result ? { sequenceOutcome: result.sequenceOutcome } : {}),
     ...("quality" in result ? { rejectedReasons: result.quality.rejectedReasons, score: result.quality.score } : {}),
     ...("lifecycle" in result ? { lifecycleOutcome: result.lifecycle.outcome } : {}),
-    ...("error" in result ? { error: result.error } : {}),
+    ...(result.outcome === "ENTRY_CANDIDATE" ? {
+      signalId: result.signal.id,
+      lane: result.ranking.lane,
+      volumeSurge: result.ranking.volumeSurge,
+      sessionGainPercent: result.ranking.sessionGainPercent,
+    } : {}),
+    ...( "error" in result ? { error: result.error } : {}),
   };
 }
 
-export async function runWatchlistScannerTick(options: WatchlistScannerOptions): Promise<string[]> {
-  if (options.enforceMarketHours) {
-    const session = getXtseSession(options.clock ?? systemClock);
-    if (!session.isOpen) {
-      console.log("[WatchlistScanner] Market is closed; skipping scan", {
-        sessionDate: session.sessionDate,
-        status: session.status,
-        reason: session.reason,
-      });
-      return [];
-    }
+async function runWatchlistScannerTickInternal(options: WatchlistScannerOptions): Promise<string[]> {
+  const clock = options.clock ?? systemClock;
+  const needsSession = Boolean(
+    options.enforceMarketHours || options.prepareOnly || options.prepareWatchlistBeforeOpen,
+  );
+  const now = needsSession ? clock.now() : null;
+  const session = now ? getXtseSession(now) : null;
+  const preparingBeforeOpen = Boolean(
+    options.prepareWatchlistBeforeOpen && now
+      && isXtsePreMarketPreparationWindow({ now: () => now }),
+  );
+  if (options.prepareOnly && !preparingBeforeOpen) return [];
+  if (options.enforceMarketHours && !session?.isOpen && !preparingBeforeOpen) {
+    console.log("[WatchlistScanner] Market is closed; skipping scan", {
+      sessionDate: session?.sessionDate,
+      status: session?.status,
+      reason: session?.reason,
+    });
+    return [];
   }
 
   const symbols = await getScannerSymbols(options);
+  if (options.prepareOnly || preparingBeforeOpen) {
+    console.log("[WatchlistScanner] Prepared autonomous candidate universe before open", {
+      sessionDate: session?.sessionDate,
+      count: symbols.length,
+    });
+    return symbols;
+  }
 
+  const entryCandidates: AutonomousChartSignalEntryCandidate[] = [];
+  let exitCreated = false;
+  let collectionIncomplete = false;
   for (const symbol of symbols) {
     const scannedAt = new Date();
     const startedAtMs = Date.now();
@@ -130,7 +209,15 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
           accountId: options.accountId,
           symbol,
           asOf: scannedAt,
+          deferEntryExecution: true,
         });
+        if (result.outcome === "ENTRY_CANDIDATE") {
+          entryCandidates.push(result);
+        }
+        if (result.outcome === "EXIT_CREATED") exitCreated = true;
+        if (result.outcome === "ERROR" || (result.outcome === "NO_SIGNAL" && result.reason === "PROVIDER_ERROR")) {
+          collectionIncomplete = true;
+        }
         console.debug("[WatchlistScanner] Autonomous chart-signal scan completed", {
           symbol,
           scannedAt: scannedAt.toISOString(),
@@ -154,6 +241,7 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
         });
       }
     } catch (error) {
+      if (options.autonomousPaperEngine) collectionIncomplete = true;
       console.debug("[WatchlistScanner] Symbol scan completed", {
         symbol,
         scannedAt: scannedAt.toISOString(),
@@ -165,14 +253,60 @@ export async function runWatchlistScannerTick(options: WatchlistScannerOptions):
     }
   }
 
+  if (options.autonomousPaperEngine && entryCandidates.length > 0 && !exitCreated && !collectionIncomplete) {
+    const ranked = rankMomentumSignals(entryCandidates.map((candidate) => ({
+      candidate,
+      symbol: candidate.symbol,
+      signalId: candidate.signal.id,
+      signalTime: candidate.signal.time,
+      ...candidate.ranking,
+    })));
+    const winner = ranked[0].candidate;
+    for (const [index, rankedCandidate] of ranked.entries()) {
+      await persistAutonomousCandidateRanking({
+        candidate: rankedCandidate.candidate,
+        rank: index + 1,
+        candidateCount: ranked.length,
+        selected: rankedCandidate.candidate === winner,
+      });
+    }
+    const result = await executeCollectedAutonomousChartSignalEntry(winner);
+    console.info("[WatchlistScanner] Ranked autonomous entry candidate selected", {
+      symbol: winner.symbol,
+      signalId: winner.signal.id,
+      lane: winner.ranking.lane,
+      volumeSurge: winner.ranking.volumeSurge,
+      sessionGainPercent: winner.ranking.sessionGainPercent,
+      candidateCount: entryCandidates.length,
+      executionOutcome: result.outcome,
+    });
+  }
+
   return symbols;
+}
+
+export function runWatchlistScannerTick(options: WatchlistScannerOptions): Promise<string[]> {
+  const key = options.accountId ?? `user:${options.userId}`;
+  const inFlight = scannerTicksInFlight.get(key);
+  if (inFlight) return inFlight;
+
+  const tick = runWatchlistScannerTickInternal(options).finally(() => {
+    if (scannerTicksInFlight.get(key) === tick) scannerTicksInFlight.delete(key);
+  });
+  scannerTicksInFlight.set(key, tick);
+  return tick;
 }
 
 function scheduleScannerTick(options: WatchlistScannerOptions): void {
   if (tickInFlight) return;
 
-  const session = getXtseSession(options.clock ?? systemClock);
-  if (!session.isOpen) {
+  const clock = options.clock ?? systemClock;
+  const now = clock.now();
+  const session = getXtseSession(now);
+  const preparingBeforeOpen = Boolean(
+    options.prepareWatchlistBeforeOpen && isXtsePreMarketPreparationWindow({ now: () => now }),
+  );
+  if (!session.isOpen && !preparingBeforeOpen) {
     console.log("[WatchlistScanner] Market is closed; stopping scanner", {
       sessionDate: session.sessionDate,
       status: session.status,
@@ -183,7 +317,10 @@ function scheduleScannerTick(options: WatchlistScannerOptions): void {
   }
 
   tickInFlight = true;
-  runWatchlistScannerTick(options)
+  runWatchlistScannerTick({
+    ...options,
+    prepareOnly: !session.isOpen && preparingBeforeOpen,
+  })
     .catch((error) => {
       console.error("[WatchlistScanner] Poll error:", error);
     })
@@ -195,8 +332,13 @@ function scheduleScannerTick(options: WatchlistScannerOptions): void {
 export function startWatchlistScanner(options: WatchlistScannerOptions): void {
   if (interval) return;
 
-  const session = getXtseSession(options.clock ?? systemClock);
-  if (!session.isOpen) {
+  const clock = options.clock ?? systemClock;
+  const now = clock.now();
+  const session = getXtseSession(now);
+  const preparingBeforeOpen = Boolean(
+    options.prepareWatchlistBeforeOpen && isXtsePreMarketPreparationWindow({ now: () => now }),
+  );
+  if (!session.isOpen && !preparingBeforeOpen) {
     console.log("[WatchlistScanner] Market is closed; scanner not started", {
       sessionDate: session.sessionDate,
       status: session.status,
@@ -217,6 +359,7 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
     accountId: options.accountId,
     symbolLimit,
     autonomousPaperEngine: options.autonomousPaperEngine,
+    prepareWatchlistBeforeOpen: options.prepareWatchlistBeforeOpen,
     clock: options.clock,
   };
   scheduleScannerTick(tickOptions);
@@ -230,6 +373,7 @@ export function startWatchlistScanner(options: WatchlistScannerOptions): void {
 
 export function stopWatchlistScanner(): void {
   autonomousUniverseCache.clear();
+  autonomousUniverseFailures.clear();
   if (!interval) return;
 
   clearInterval(interval);

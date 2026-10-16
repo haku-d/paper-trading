@@ -4,12 +4,17 @@ import { canAccessAccountMode, canAccessEngineAdministration } from "@/lib/auth/
 import { authenticateRequest } from "@/lib/auth/request-auth";
 import { resolveAccount } from "@/lib/auth/resolve-account";
 import { rateLimit } from "@/lib/rate-limit";
-import { TradingProfileSnapshotSchema } from "@/lib/trading-engine/trading-profile";
+import {
+  ROSS_CAMERON_TSX_MOMENTUM_PROFILE,
+  ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID,
+  TradingProfileSnapshotSchema,
+} from "@/lib/trading-engine/trading-profile";
 import { createDraftTradingProfileVersion, listTradingProfileVersions } from "@/lib/trading-engine/trading-profile-repository";
 
-const CreateTradingProfileVersionSchema = z.object({
-  profile: TradingProfileSnapshotSchema,
-});
+const CreateTradingProfileVersionSchema = z.union([
+  z.object({ profile: TradingProfileSnapshotSchema }).strict(),
+  z.object({ preset: z.literal("ROSS_CAMERON_TSX_MOMENTUM.v3") }).strict(),
+]);
 
 export async function GET(request: Request) {
   const requestAuth = await authenticateRequest(request);
@@ -94,10 +99,21 @@ export async function POST(request: Request) {
     );
   }
 
+  const snapshot = "preset" in parsed.data ? ROSS_CAMERON_TSX_MOMENTUM_PROFILE : parsed.data.profile;
+  if (
+    snapshot.strategyId === ROSS_CAMERON_TSX_MOMENTUM_STRATEGY_ID
+    && (account.mode !== "SANDBOX" || account.currency !== "CAD")
+  ) {
+    return NextResponse.json(
+      { error: "The TSX momentum profile requires a CAD sandbox account" },
+      { status: 409 },
+    );
+  }
+
   const record = await createDraftTradingProfileVersion({
     userId: requestAuth.userId,
     accountId: account.id,
-    snapshot: parsed.data.profile,
+    snapshot,
     actorId: requestAuth.userId,
   });
 

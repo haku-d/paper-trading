@@ -172,7 +172,7 @@ describe("POST /api/v1/trade/worker", () => {
     expect(startExecutionPlaneWorkerMock).not.toHaveBeenCalled();
   });
 
-  it("enables account-scoped autonomous paper for the next weekday 7:30 scheduled task", async () => {
+  it("enables autonomous paper and opts into pre-market candidate preparation when requested", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-29T10:00:00.000Z"));
 
@@ -180,6 +180,7 @@ describe("POST /api/v1/trade/worker", () => {
       const res = await POST(jsonRequest({
         action: "enable-autonomous-paper",
         accountId: "acct-1",
+        prepareWatchlistBeforeOpen: true,
       }));
 
       expect(res.status).toBe(200);
@@ -190,6 +191,7 @@ describe("POST /api/v1/trade/worker", () => {
         autonomousPaperEngine: true,
         autonomousPaperStartTime: "07:30",
         autonomousPaperStartTimezone: "America/Toronto",
+        prepareWatchlistBeforeOpen: true,
         runAt: new Date("2026-09-29T11:30:00.000Z"),
       });
     } finally {

@@ -6,6 +6,8 @@ vi.mock("@/lib/db", () => ({
     $transaction: vi.fn(async (fn) => fn(prismaMock)),
     $queryRawUnsafe: vi.fn(),
     tradePlanRecord: { findUnique: vi.fn(), updateMany: vi.fn() },
+    riskReservation: { findUnique: vi.fn() },
+    dailyRiskState: { updateMany: vi.fn() },
     tradeEpisode: { upsert: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     tradeOrderLeg: { upsert: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
     fillAttribution: { upsert: vi.fn(), findMany: vi.fn() },
@@ -14,6 +16,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
+import { ROSS_CAMERON_TSX_MOMENTUM_PROFILE } from "@/lib/trading-engine/trading-profile";
 import {
   applyOcoExitFill,
   attributeFillToTrade,
@@ -30,6 +33,8 @@ const prismaMock = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
   $queryRawUnsafe: ReturnType<typeof vi.fn>;
   tradePlanRecord: Record<string, ReturnType<typeof vi.fn>>;
+  riskReservation: Record<string, ReturnType<typeof vi.fn>>;
+  dailyRiskState: Record<string, ReturnType<typeof vi.fn>>;
   tradeEpisode: Record<string, ReturnType<typeof vi.fn>>;
   tradeOrderLeg: Record<string, ReturnType<typeof vi.fn>>;
   fillAttribution: Record<string, ReturnType<typeof vi.fn>>;
@@ -104,6 +109,8 @@ describe("trade lifecycle", () => {
     prismaMock.$transaction.mockImplementation(async (fn) => fn(prismaMock));
     prismaMock.tradePlanRecord.findUnique.mockResolvedValue(plan);
     prismaMock.tradePlanRecord.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.riskReservation.findUnique.mockResolvedValue({ sessionId: "session-1" });
+    prismaMock.dailyRiskState.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.tradeEpisode.upsert.mockResolvedValue(trade);
     prismaMock.tradeEpisode.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.tradeOrderLeg.upsert.mockImplementation(async ({ create }) => ({ id: `leg-${create.role}`, ...create }));
@@ -253,6 +260,29 @@ describe("trade lifecycle", () => {
     expect(prismaMock.order.updateMany).not.toHaveBeenCalled();
   });
 
+  it("persists closed v3 P&L and stop-out symbol into the matching session risk state", async () => {
+    prismaMock.tradePlanRecord.findUnique.mockResolvedValue({
+      ...plan,
+      profileVersionId: ROSS_CAMERON_TSX_MOMENTUM_PROFILE.profileVersionId,
+    });
+    prismaMock.tradeEpisode.findUnique.mockResolvedValue({ ...trade, orderLegs: [entryLeg, stopLeg, targetLeg] });
+    prismaMock.fillAttribution.findMany.mockResolvedValue([
+      { qty: new Decimal("100"), price: new Decimal("10"), commission: new Decimal("0.1"), orderLeg: { role: "ENTRY" } },
+      { qty: new Decimal("100"), price: new Decimal("9.5"), commission: new Decimal("0.1"), orderLeg: { role: "PROTECTIVE_STOP" } },
+    ]);
+
+    await applyOcoExitFill({ tradeId: "trade-1", filledExitOrderId: "stop-order", exitReason: "stop", now });
+
+    expect(prismaMock.dailyRiskState.updateMany).toHaveBeenCalledWith({
+      where: { accountId: "acct-1", sessionId: "session-1" },
+      data: {
+        realizedPnl: { increment: "-50.2000" },
+        consecutiveLosses: { increment: 1 },
+        stoppedSymbols: { push: "SHOP.TO" },
+      },
+    });
+  });
+
   it("enforces OCO by canceling sibling exits and closing the trade exactly once", async () => {
     prismaMock.tradeEpisode.findUnique.mockResolvedValue({ ...trade, orderLegs: [entryLeg, stopLeg, targetLeg] });
 
@@ -344,6 +374,19 @@ describe("trade lifecycle", () => {
 
     expect(result).toEqual([{ tradeId: "trade-1", symbol: "SHOP.TO", unprotectedQty: "15.00000000" }]);
     expect(prismaMock.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining("HAVING"), new Decimal("0.0001"));
+    expect(prismaMock.$queryRawUnsafe).toHaveBeenCalledWith(expect.stringContaining("o.\"status\" IN ('ACCEPTED', 'OPEN', 'PARTIALLY_FILLED')"), new Decimal("0.0001"));
+  });
+
+  it("scopes unprotected-trade checks to the selected paper account", async () => {
+    prismaMock.$queryRawUnsafe.mockResolvedValue([]);
+
+    await findUnprotectedOpenTrades({ accountId: "acct-1" });
+
+    expect(prismaMock.$queryRawUnsafe).toHaveBeenCalledWith(
+      expect.stringContaining('AND t."accountId" = $2'),
+      new Decimal(0),
+      "acct-1",
+    );
   });
 
   it("force-closes an open trade past the observation window and cancels its stop", async () => {
