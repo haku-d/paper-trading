@@ -48,9 +48,16 @@ services:
       dockerfile: apps/web/Dockerfile
       target: runner
     restart: unless-stopped
-    environment: *web-environment
-    ports:
-      - "${WEB_PORT:-3000}:3000"
+    environment:
+      <<: *web-environment
+      VIRTUAL_HOST: ${VIRTUAL_HOST:?Set VIRTUAL_HOST in .env.production}
+      LETSENCRYPT_HOST: ${LETSENCRYPT_HOST:?Set LETSENCRYPT_HOST in .env.production}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:?Set LETSENCRYPT_EMAIL in .env.production}
+    networks:
+      # Keep the compose default network so the `postgres` service name stays
+      # resolvable, and join the host's shared network for outside access.
+      - default
+      - worktraqserver_worktraq
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,3 +72,7 @@ services:
 
 volumes:
   postgres_data:
+
+networks:
+  worktraqserver_worktraq:
+    external: true
