@@ -40,9 +40,9 @@ for (const fileName of [".env.local", ".env"]) {
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: workspaceRoot,
+  serverExternalPackages: ["@prisma/client", "prisma"],
   turbopack: {
     root: workspaceRoot,
-    serverExternalPackages: ["@prisma/client", "prisma"],
   },
 };
 

@@ -11,6 +11,8 @@ x-web-environment: &web-environment
   SNAPTRADE_CLIENT_ID: ${SNAPTRADE_CLIENT_ID:-}
   SNAPTRADE_CONSUMER_KEY: ${SNAPTRADE_CONSUMER_KEY:-}
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@paper-trading.local}
+  ADMIN_NAME: ${ADMIN_NAME:-Administrator}
 
 services:
   postgres:
@@ -36,7 +38,18 @@ services:
       dockerfile: apps/web/Dockerfile
       target: migrator
     restart: "no"
-    environment: *web-environment
+    environment:
+      <<: *web-environment
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        pnpm --filter web run db:deploy
+        if [ -n "$$ADMIN_PASSWORD" ]; then
+          pnpm --filter web run db:seed
+        fi
     depends_on:
       postgres:
         condition: service_healthy

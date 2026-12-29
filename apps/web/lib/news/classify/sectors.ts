@@ -6,6 +6,7 @@ const SECTOR_KEYWORDS: Record<NewsTopicKey, string[]> = {
   gold: ["gold", "bullion", "precious metals", "gold futures", "gold miners", "safe haven", "inflation hedge", "gld", "gdx", "newmont", "barrick"],
   ai: ["ai", "artificial intelligence", "generative ai", "llm", "large language model", "gpu", "openai", "copilot", "gemini", "deepmind", "nvidia ai", "apple intelligence"],
   semiconductor: ["semiconductor", "chip", "chips", "foundry", "wafer", "fab", "memory", "dram", "nand", "hbm", "tsmc", "micron", "amd", "intel", "broadcom"],
+  technologyServices: ["technology services", "software", "saas", "cloud computing", "it services", "enterprise software", "microsoft", "alphabet", "meta", "salesforce", "servicenow"],
 };
 
 export type SectorClassification = {

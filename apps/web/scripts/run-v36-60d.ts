@@ -92,7 +92,7 @@ async function main(): Promise<number> {
   for (const symbol of SYMBOLS) {
     const daily = dailyBySymbol.get(symbol) ?? [];
     const perDay: DailyRow[] = [];
-    let carriedEquity = perSymbol;
+    let carriedEquity = String(perSymbol);
     for (const date of dates) {
       const intraday = await getDay(symbol, date);
       if (intraday.length === 0) {
@@ -102,7 +102,6 @@ async function main(): Promise<number> {
       const r = buildChartSignalDayReplay({
         profile, symbol, date, initialBalance: carriedEquity,
         intradayBars: intraday, dailyBars: daily,
-        chartExit: { enabled: true, requireProfit: true, minProfitBps: 5 },
       });
       const closedTrades = r.trades.filter((t) => t.exitReason !== "open" && t.exitReason !== null);
       perDay.push({
@@ -111,7 +110,7 @@ async function main(): Promise<number> {
         realizedPnl: Number(r.summary.realizedPnl),
         endingEquity: Number(r.summary.endingEquity),
       });
-      carriedEquity = r.summary.endingEquity;
+      carriedEquity = String(r.summary.endingEquity);
     }
     const trades = perDay.reduce((acc, r) => acc + r.trades, 0);
     const realizedPnl = perDay.reduce((acc, r) => acc + r.realizedPnl, 0);

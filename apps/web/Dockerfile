@@ -23,13 +23,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY . .
 
-RUN pnpm --filter web exec prisma generate
 RUN pnpm --filter web build
 
 FROM builder AS migrator
 
 ENV NODE_ENV=production
-CMD ["pnpm", "--filter", "web", "exec", "prisma", "migrate", "deploy"]
+CMD ["pnpm", "--filter", "web", "run", "db:deploy"]
 
 FROM node:20-alpine AS runner
 

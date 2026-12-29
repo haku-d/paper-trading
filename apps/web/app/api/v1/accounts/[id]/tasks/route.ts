@@ -67,7 +67,7 @@ export async function GET(
   const tasks = await prisma.scheduledTask.findMany({
     where: {
       accountId: id,
-      type: { in: ACCOUNT_SCHEDULED_TASK_TYPES },
+      type: { in: [...ACCOUNT_SCHEDULED_TASK_TYPES] },
     },
     select: {
       id: true,

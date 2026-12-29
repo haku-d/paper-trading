@@ -677,7 +677,7 @@ describe("runAutonomousChartSignalForSymbol", () => {
       ...DEFAULT_TRADING_PROFILE,
       profileId: "supplied-profile",
       profileVersionId: "supplied-version",
-      autonomous: { entryInterval: "2m" as const },
+      autonomous: { ...DEFAULT_TRADING_PROFILE.autonomous, entryInterval: "2m" as const },
     };
 
     await runAutonomousChartSignalForSymbol({

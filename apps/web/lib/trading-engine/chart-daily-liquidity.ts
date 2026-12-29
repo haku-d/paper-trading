@@ -3,6 +3,8 @@ import { areChartBarsValid } from "./chart-market-snapshot";
 import type { TradingProfileSnapshot } from "./trading-profile";
 import { getZonedPartsForTimeZone, XTSE_TIMEZONE } from "./xtse-calendar";
 
+export type ChartDailyLiquidityEvidence = ReturnType<typeof evaluateChartDailyLiquidity>["evidence"];
+
 export type ChartDailyLiquidityReason =
   | "DAILY_HISTORY_UNAVAILABLE"
   | "INSUFFICIENT_DAILY_BARS"

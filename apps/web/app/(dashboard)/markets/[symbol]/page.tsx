@@ -29,6 +29,7 @@ function getMarketStateBadge(state: MarketState) {
     POST: { label: "AFTER-HOURS", variant: "warning" },
     POSTPOST: { label: "AFTER-HOURS", variant: "warning" },
     CLOSED: { label: "CLOSED", variant: "secondary" },
+    HALTED: { label: "HALTED", variant: "warning" },
   };
   return variants[state] ?? { label: state, variant: "secondary" };
 }

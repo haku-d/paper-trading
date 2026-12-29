@@ -22,7 +22,13 @@ import { authenticateRequest } from "@/lib/auth/request-auth";
 import { prisma } from "@/lib/db";
 
 const mockAuth = vi.mocked(authenticateRequest);
-const mockPrisma = vi.mocked(prisma);
+const mockPrisma = prisma as unknown as {
+  account: { findFirst: ReturnType<typeof vi.fn> };
+  scheduledTask: {
+    findMany: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+};
 
 function mockSession(userId = "user-1", accountId = "acct-1") {
   mockAuth.mockResolvedValue({ userId, accountId, scopes: ["read", "write"], mode: "session" });

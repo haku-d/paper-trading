@@ -12,7 +12,7 @@ This project can run as a Vercel-hosted Next.js app with Supabase/Railway Postgr
 
 ```powershell
 $env:DATABASE_URL="postgresql://..."
-pnpm --filter web prisma migrate deploy
+pnpm --filter web db:deploy
 ```
 
 6. Configure cron or a worker process for recurring alert/order-monitor jobs if those are not handled by request-time triggers.
@@ -27,7 +27,7 @@ pnpm --filter web prisma migrate deploy
 
 ## Docker Compose
 
-Use the production compose file when you want one host to run both the app and database. It builds a standalone Next.js runtime image, waits for PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the `web` service.
+Use the production compose file when you want one host to run both the app and database. It builds a standalone Next.js runtime image without requiring database access at build time, waits for PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the `web` service. The `migrate` service also runs `db:seed` when `ADMIN_PASSWORD` is set, which creates or updates the administrator account.
 
 The `web` service does not publish a host port. It joins the external Docker network `worktraqserver_worktraq` (declared as `external: true`, so Compose attaches to the network that already exists on the host) alongside the Compose default network, which keeps the `postgres` service name resolvable. Traffic reaches the app only through the reverse proxy on that external network, so the network must exist before `up` and the proxy must know how to route the host in `VIRTUAL_HOST`.
 
@@ -51,6 +51,7 @@ Optional values:
 
 - `NEXT_PUBLIC_MARKET_STREAM_WS_URL` — optional first-choice market WebSocket URL. Clients try this URL first when set, then fall back to the same-origin WebSocket endpoint at `/api/v1/market/ws`, then to the SSE endpoint at `/api/v1/market/stream`.
 - `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY`, and `ENCRYPTION_KEY` — required only when live brokerage mode is enabled.
+- `ADMIN_PASSWORD` — optional; when set, the `migrate` service seeds the administrator account (8–100 characters). `ADMIN_EMAIL` and `ADMIN_NAME` default to `admin@paper-trading.local` and `Administrator`.
 
 Useful deployment commands:
 
